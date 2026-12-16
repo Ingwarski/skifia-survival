@@ -8,6 +8,8 @@ How much of the island can you bring home before dark? How far can you go tomorr
 
 This is the gameplay reference for **Скіфія**. It covers the full design, with the first playable release defined in chapter 14. Use the Q numbers to find approved decisions. A **Proposal** is a candidate for playtesting. Examples illustrate behaviour. Neither changes an approved decision. The **Native check** at the end of each chapter is a test to run on a future Mac build. No engine has been chosen and no playtest results are claimed.
 
+Project policies live separately in [decisions Q169–Q193](../decisions/04-governance.md). Q202–Q203 identify the follow-up documents.
+
 Start with the first outing in [01](#gdd-01), try the [harbour recovery](#gdd-04) and trace a [first-night budget](#gdd-15). For a late-game example, follow [a full crate and a draining battery](#gdd-09).
 
 <a id="contents"></a>
@@ -448,7 +450,7 @@ Changing mode requires a confirmed reset. A map wipe replaces the island and pos
 | --- | --- | --- |
 | Reading a map, sorting a chest or queuing work | Advances | A lit furnace can run out of fuel during the interaction. |
 | Away from home, including an unloaded region | Advances | Reconstruct each production stop in time order, including full storage. |
-| Paused, in photo mode, unfocused or closed | Frozen | No resource delta, missed events or shortened recovery timer. |
+| Paused, in photo mode, unfocused or closed | Frozen | Stocks and recovery times are unchanged. No events have passed. |
 
 Apply each interval once, even when the player saves during travel. Resume from the stored time remaining. Changing the system clock cannot finish a crop or expire a backpack.
 
@@ -491,7 +493,7 @@ The ferry timetable in chapter 02 ties the halt to the harbour. Neither a vehicl
 
 ### Count distinct results
 
-Use wood, stone, plant fibre, cloth, leather, animal fat, metal ore, HQM, scrap, mechanical parts, electronic parts and food as the first resource set. Make potatoes, corn and berries available through gathering and food crates. The oil lamp can use animal fat. Test all recipes with hand tools or the first two workbench tiers, without a powered machine. Count each recipe output once. A colour variant or a higher material tier cannot fill a missing slot.
+Use wood, stone, plant fibre, cloth, leather, animal fat, metal ore, HQM, scrap, mechanical parts, electronic parts and food as the first resource set. Make potatoes, corn and berries available through gathering and food crates. The oil lamp can use animal fat. Check that hand tools, a campfire, a furnace and the first two workbench tiers suffice for every recipe without electricity. Count each recipe output once. A colour variant or a higher material tier cannot fill a missing slot.
 
 | Five groups of 10 craftable items | Candidate outputs |
 | --- | --- |
