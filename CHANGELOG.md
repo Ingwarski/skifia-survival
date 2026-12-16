@@ -1,0 +1,9 @@
+# Change history
+
+## 2026-12-17 · Product definition
+
+- Established the Скіфія vision in English and Ukrainian and indexed decisions Q001–Q204.
+- Defined the floating recovery backpack, independent sinking item, single world and 10 GB installed limit.
+- Established hosted specification checks, a package measurement utility and a native M1 evaluation plan.
+
+There is no game release or engine selection at this stage.

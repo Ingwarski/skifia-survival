@@ -1,0 +1,30 @@
+name: Design baseline
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Verify on ${{ matrix.os }}
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the decision index and both editions
+        run: python3 tools/check_spec.py
+      - name: Exercise the installed-size measurement with synthetic files
+        run: python3 -m unittest discover -s tests -v

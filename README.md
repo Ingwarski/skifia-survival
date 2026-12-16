@@ -1,0 +1,31 @@
+# Скіфія
+
+**One island. One persistent world. A home built by hand.**
+
+Скіфія is a first-person, single-player survival game in design for Apple Silicon. Start on a beach, learn the island and build a home worth coming back to. A fictional occupation force holds the industrial sites. Your time away from the game costs you nothing.
+
+[Product Idea and Game Vision](docs/product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Ідея та бачення гри](docs/product/VISION_UK.md) · [204 design decisions](docs/decisions/README.md)
+
+| Project status | Current position |
+| --- | --- |
+| Phase | Product definition. No playable build yet. |
+| Engine | Open. Compare Godot and Unity URP in matched trials. |
+| Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
+| Size | Installed game and required content together must fit within **10 GB**. |
+| Languages | Ukrainian and English, with independent interface and voice selection. |
+| Verification | [Hosted checks](https://github.com/Ingwarski/skifia-survival/actions/workflows/baseline.yml) cover the specification and measurement tools. Gameplay, thermal behaviour and visual quality await a native build. |
+
+## Development
+
+This is a public solo project. External contributions and Discussions are closed. See [project policy](CONTRIBUTING.md), [working agreement](AGENTS.md), [resource and verification plan](docs/testing/RESOURCE_PLAN.md) and [change history](CHANGELOG.md).
+
+Run the current checks from the repository root with Git and Python 3.9 or newer. No engine installation or package downloads are needed.
+
+```sh
+python3 tools/check_spec.py
+python3 -m unittest discover -s tests
+```
+
+## Rights
+
+[MIT](LICENSE) covers original source code. [Content licensing](CONTENT_LICENSE.md) covers the documentation, artwork, brand and third-party material.
