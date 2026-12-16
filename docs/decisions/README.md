@@ -2,6 +2,8 @@
 
 [Product Idea and Game Vision](../product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Ідея та бачення гри](../product/VISION_UK.md)
 
+[Game Design Document](../game-design/GDD.md) · [Дизайн-документ гри](../game-design/GDD_UK.md)
+
 These are the approved requirements at the start of the project. A decision number identifies a design commitment, including exclusions and later corrections. It says nothing about how much of the game has been built.
 
 | Decisions | Scope |

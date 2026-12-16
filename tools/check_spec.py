@@ -73,10 +73,51 @@ def check_editions():
     require(numbers(english) == numbers(ukrainian), "Check numeric parity in the two editions")
 
 
+def check_game_design():
+    """Compare chapter-level commitments. Translation quality needs editorial review."""
+    folder = root / "docs/game-design"
+    pattern = r'^<a id="gdd-(\d{2})"></a>\n\n## \1 · (.+)$'
+    editions = []
+    for name, other, test, proposal in [
+        ("GDD.md", "GDD_UK.md", "Native check", "Proposal"),
+        ("GDD_UK.md", "GDD.md", "Перевірка на Mac", "Пропозиція"),
+    ]:
+        source = read(folder / name)
+        index, *pieces = re.split(pattern, source, flags=re.M)
+        require(pieces[::3] == [f"{n:02}" for n in range(1, 17)],
+                f"{name} chapter numbering or anchors changed")
+        require('<a id="contents"></a>' in index, f"{name} has no contents anchor")
+        chapters = {}
+        for number, title, body in zip(pieces[::3], pieces[1::3], pieces[2::3]):
+            label = f"{name} chapter {number}"
+            require(f"[{number} · {title}](#gdd-{number})" in index,
+                    f"{label} missing from contents")
+            require(f"]({other}#gdd-{number})" in body and "](#contents)" in body,
+                    f"{label} missing navigation")
+            require(body.count(f"**{test}.**") == 1, f"{label} needs a native check")
+            refs = re.findall(r"^\*Q[^\n]+\*$", body, re.M)
+            require(len(refs) == 1, f"{label} needs decision references")
+            chapters[number] = {
+                "references": refs,
+                "headings": body.count("\n### "),
+                "table columns": [row.count("|") for row in body.splitlines() if row.startswith("|")],
+                "proposals": body.count(f"**{proposal}.**"),
+                "numbers": [v.replace(",", ".") for v in re.findall(r"\d+(?:[.,]\d+)?", body)],
+            }
+        editions.append(chapters)
+    english, ukrainian = editions
+    for number in sorted(english.keys() & ukrainian.keys()):
+        for key in english[number]:
+            require(english[number][key] == ukrainian[number][key],
+                    f"GDD chapter {number} needs review for {key}")
+    print(f"Compared {len(english)} game design chapters in English and Ukrainian")
+
+
 if __name__ == "__main__":
     check_links()
     check_register()
     check_editions()
+    check_game_design()
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

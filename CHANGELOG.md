@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Game design
+
+- Added the [English](docs/game-design/GDD.md) and [Ukrainian](docs/game-design/GDD_UK.md) editions with matching chapter links and native playtest scenarios.
+- Distinguished proposed island content and first-night costs from the approved release minimums.
+- Extended specification checks to compare the two editions chapter by chapter.
+
 ## 2026-12-17 · Product definition
 
 - Established the Скіфія vision in English and Ukrainian and indexed decisions Q001–Q204.

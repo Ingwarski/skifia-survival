@@ -1,6 +1,6 @@
 # Скіфія · Working agreement
 
-Read the [product vision](docs/product/PRODUCT_IDEA_AND_GAME_VISION.md) and [decision register](docs/decisions/README.md) before changing scope. Maintain the English and Ukrainian editions together.
+Read the [product vision](docs/product/PRODUCT_IDEA_AND_GAME_VISION.md), [decision register](docs/decisions/README.md) and [Game Design Document](docs/game-design/GDD.md) before changing scope. Maintain the English and Ukrainian editions together.
 
 ## Project method
 
