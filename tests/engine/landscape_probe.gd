@@ -222,17 +222,19 @@ func _dive_probe(player: Walker) -> void:
 	# timed player's transform and the shared replay untouched.
 	var swimmer := Walker.new()
 	root.add_child(swimmer)
-	swimmer.build(game.land, {"position_m": [708.984375, 0, 1321.2890625],
+	# The input pair is east and south. Walker samples elevation itself.
+	swimmer.build(game.land, {"position_m": [708.984375, 1321.2890625],
 			"camera": {"vertical_fov_deg": 65, "yaw_deg": 0, "pitch_deg": 0}})
 	var initial := swimmer.global_position
-	for i in range(210):
+	check(initial.distance_to(Vector3(708.984375, -3.1375, 1321.2890625)) < 0.01, "Swimmer spawn sample")
+	for i in range(150):
 		await physics_frame
 		swimmer.step_player(1.0 / 60.0)
 	var surface := swimmer.camera.global_position.y
 	print("FLOAT_CHECK initial=", initial, " position=", swimmer.global_position, " eye=", surface, " swim=", swimmer.swimming)
 	check(swimmer.swimming and surface > 0.0, "Swimmer did not reach the surface")
 	_key(KEY_CTRL, true)
-	for i in range(36):
+	for i in range(30):
 		await physics_frame
 		swimmer.step_player(1.0 / 60.0)
 	var deep := swimmer.camera.global_position.y
