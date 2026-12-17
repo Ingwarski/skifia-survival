@@ -22,7 +22,6 @@
     "generated_frames": false
   },
   "safety": {
-    "startup_reserve_bytes": 10000000000,
     "nominal_before_start_s": 300,
     "memory_pressure_at_start": "green",
     "sample_interval_s": 1,

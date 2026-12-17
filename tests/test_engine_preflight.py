@@ -34,15 +34,22 @@ class EnginePreflightTests(unittest.TestCase):
 
     def test_exact_fit_and_one_byte_short_for_either_reading(self):
         args = ["--peak-bytes", "2000000000"]
-        code, report = self.snapshot(args)
+        code, report = self.snapshot(args, volume=2_000_000_000, container=2_000_000_000)
         self.assertEqual(code, 0)
-        self.assertEqual(report["required_bytes"], 12_000_000_000)
+        self.assertEqual(report["required_bytes"], 2_000_000_000)
         self.assertEqual(report["shortfall_bytes"], 0)
         for reading in ("volume", "container"):
             with self.subTest(reading=reading):
-                code, report = self.snapshot(args, **{reading: 11_999_999_999})
+                code, report = self.snapshot(args, **{reading: 1_999_999_999})
                 self.assertEqual(code, 1)
                 self.assertEqual(report["shortfall_bytes"], 1)
+
+    def test_installation_limit_is_never_added_to_working_space(self):
+        code, report = self.snapshot(["--peak-bytes", "300000000"],
+                                     volume=7_900_000_000, container=7_900_000_000)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["required_bytes"], report["peak_bytes"])
+        self.assertNotIn("reserve_bytes", report)
 
     def test_bad_disk_reading_holds(self):
         for value in (b"invalid", plistlib.dumps({}), plistlib.dumps({"APFSContainerFree": True}),

@@ -24,7 +24,7 @@ Can the player cross the island, enter a crowded harbour and get home through a 
 
 ## 01 · What counts as a pass
 
-The [engine and release decisions](../decisions/03-release.md) Q114–Q129 and Q139–Q147 define the experiment. [Q199–Q201](../decisions/04-governance.md) set the comparison order and final budgets. The route, settings, storage reserve, sampling intervals and scoring procedure below are **proposed test conditions**. Version any change and repeat affected tests for both candidates.
+The [engine and release decisions](../decisions/03-release.md) Q114–Q129 and Q139–Q147 define the experiment. [Q199–Q201](../decisions/04-governance.md) set the comparison order and final budgets. The route, settings, storage estimates, sampling intervals and scoring procedure below are **proposed test conditions**. Version any change and repeat affected tests for both candidates.
 
 | Scene | Target FPS | Minimum FPS |
 | --- | ---: | ---: |
@@ -48,7 +48,7 @@ Use decimal GB throughout. Measure two different quantities.
 | Question | Measurement | Action |
 | --- | --- | --- |
 | Does the game fit? | On staging, count the unpacked app and every required external runtime path once. | Above 10 000 000 000 bytes, fail the package. Include any mandatory first-launch downloads and flag the offline failure. |
-| Can the Mac stage and run it? | On each storage pool, find the largest sum of **additional** bytes present together across download, extraction, installation, first launch, play, rollback and archival. | Keep **10 GB free on the startup disk** after that peak. This is a proposed operating margin. It is independent of the installed limit and does not guarantee sufficient swap space. |
+| Can the Mac stage and run it? | On each storage pool, find the largest sum of **additional** bytes present together across download, extraction, installation, first launch, play, rollback and archival. | Compare the peak estimate, including uncertainty, with the free space on each pool. The installed size limit applies only to the game. There is no fixed free-space reserve. |
 
 Run the [size utility](../../tools/size_budget.py) on the build host. Append separate mandatory paths to the command. Report allocated disk use separately. A compressed archive alone cannot establish installed size.
 
@@ -58,14 +58,14 @@ python3 tools/size_budget.py "/staging/Скіфія.app"
 
 List archive, extraction scratch, new app copies, separately stored content, additional rollback and migration copies, saves, import or shader caches, possible swap growth, logs and archive sync staging. Allow for uncertainty. Existing files already reduce free space. Count new copies while they coexist. [APFS volumes can share space](https://support.apple.com/guide/disk-utility/file-system-formats-dsku19ed921c/mac). Never add their free-space readings. Check each destination's quota as well. An external drive still leaves some writes on the startup disk.
 
-**Worked example.** A 2 GB download overlaps a 4 GB expanded app, 1 GB of other temporary writes and 0.1 GB of evidence. Assuming no other new copies, peak growth is 7.1 GB. The Mac needs at least **17.1 GB free** before starting. Replace the example with a measured upper estimate. Unknown costs or a shortfall put local work on hold.
+**Worked example.** A 2 GB download overlaps a 4 GB expanded app, 1 GB of other temporary writes and 0.1 GB of evidence. If these figures include uncertainty and cover all concurrent writes, the Mac needs **7.1 GB free** for this operation. Replace the example with a measured upper estimate. Unknown costs or a shortfall put local work on hold.
 
 ```sh
 python3 tools/engine_preflight.py
 python3 tools/engine_preflight.py --peak-bytes 7100000000
 ```
 
-The [read-only check](../../tools/engine_preflight.py) samples startup disk space and the current thermal state. Without `--peak-bytes` it reports a snapshot and returns `HOLD`. Supply a positive whole number of additional bytes. Only a `nominal` reading and enough free space for peak growth plus reserve yield `READY_FOR_REVIEW`. Missing readings return `HOLD`. Exit 1 means hold, 2 means invalid input and 0 means `READY_FOR_REVIEW`. Check other volumes, memory pressure and the cooling period yourself. The tool cannot start or monitor a run.
+The [read-only check](../../tools/engine_preflight.py) samples startup disk space and the current thermal state. Without `--peak-bytes` it reports a snapshot and returns `HOLD`. Supply the upper estimate of peak additional bytes as a positive whole number. Only a `nominal` reading and enough free space for that peak yield `READY_FOR_REVIEW`. Missing readings return `HOLD`. Exit 1 means hold, 2 means invalid input and 0 means `READY_FOR_REVIEW`. Check other volumes, memory pressure and the cooling period yourself. The tool cannot start or monitor a run.
 
 Use free standard GitHub-hosted runners where licensing and resources permit. Download only the standalone build needed for the next trial. Obtain owner approval before incurring any cost. Keep editors, imports and duplicate asset libraries off the Mac where possible. Preserve the working app, saves and rollback copy. Archive and verify the first trial before staging the next. Measure free space again with every retained build in place. Budget any new rollback copies and sync staging. Never delete personal files to make a trial fit.
 
@@ -87,7 +87,7 @@ Throughout the trial, sample state, memory, swap and active workload every secon
 | `fair` | Mark onset and duration. Follow the current script, watch for deterioration and add no extra load. Wait for the full cool period before another stage. |
 | [`serious`](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum/serious) | End the timed run immediately. Suspend the workload or cap it at 30 FPS while exiting. Record a thermal stop. |
 | [`critical`](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum/critical) or system heat warning | Stop the workload immediately. Skip captures and further trials. Let the Mac cool and investigate before a new session. |
-| Red memory pressure, yellow for 30 seconds, lost safety signals, or insufficient free space for reserve plus remaining growth | Stop and retain the partial record. Check swap, background activity and the revised peak before retrying. |
+| Red memory pressure, yellow for 30 seconds, lost safety signals, or insufficient free space for the remaining peak growth | Stop and retain the partial record. Check swap, background activity and the revised peak before retrying. |
 
 If the Mac feels uncomfortably hot, stop immediately regardless of telemetry. Never continue just to finish a time target. After a stop, correct the cause, repeat preflight and start a fresh run. Never stitch together interrupted intervals.
 

@@ -32,6 +32,17 @@ ARTIFACTS = ("terrain_and_biomes", "asset_register", "placements_and_paths", "in
              "matched_settings")
 BUILDS = ("godot_build", "unity_build")
 WEATHER = ("clear_dawn", "clear_daylight", "dusk_before_storm", "storm_clearing_to_dawn")
+SAFETY = {
+    "nominal_before_start_s": 300,
+    "memory_pressure_at_start": "green",
+    "sample_interval_s": 1,
+    "max_disk_check_interval_s": 30,
+    "stop_thermal_states": ["serious", "critical"],
+    "stop_on_red_memory_pressure": True,
+    "stop_on_yellow_memory_pressure_s": 30,
+    "stop_on_missing_signals": True,
+    "stop_on_insufficient_space": True,
+}
 
 
 def check(record, label, **expected):
@@ -93,11 +104,9 @@ def validate(plan):
     check(plan.get("rendering"), "rendering", driver="Metal", scene_px=[1600, 1000],
           output_and_ui_px=[2560, 1600], cap_fps=60, dynamic_resolution=False,
           automatic_quality=False, generated_frames=False)
-    check(plan.get("safety"), "safety", startup_reserve_bytes=10_000_000_000,
-          nominal_before_start_s=300, memory_pressure_at_start="green", sample_interval_s=1,
-          max_disk_check_interval_s=30, stop_thermal_states=["serious", "critical"],
-          stop_on_red_memory_pressure=True, stop_on_yellow_memory_pressure_s=30,
-          stop_on_missing_signals=True, stop_on_insufficient_space=True)
+    check(plan.get("safety"), "safety", **SAFETY)
+    if plan["safety"].keys() != SAFETY.keys():
+        raise ValueError("Unexpected safety fields in island workload")
     check(plan.get("island"), "island", size_m=[1500, 1500], industrial_sites=1,
           furnished_bases=1, vehicles=1, continuous_production=True, reset_between_laps=False)
 

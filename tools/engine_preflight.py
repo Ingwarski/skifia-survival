@@ -8,7 +8,6 @@ from xml.parsers.expat import ExpatError
 
 
 DATA = "/System/Volumes/Data"
-RESERVE = 10_000_000_000  # Proposed testing headroom, independent of the installed size cap.
 THERMAL = {b"0": "nominal", b"1": "fair", b"2": "serious", b"3": "critical"}
 
 
@@ -42,23 +41,22 @@ def thermal_state():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--peak-bytes", type=int, metavar="N",
-                        help="peak additional bytes on startup disk across overlapping tasks")
+                        help="peak additional bytes on the startup disk including overlapping copies and uncertainty")
     peak = parser.parse_args(argv).peak_bytes
     if peak is not None and peak <= 0:
         parser.error("--peak-bytes requires a positive integer")
 
     free = startup_free()
     thermal = thermal_state()
-    required = None if peak is None else RESERVE + peak
-    shortfall = None if required is None or free is None else max(0, required - free)
+    # The installation limit applies to the game payload alone (size_budget.py).
+    shortfall = None if peak is None or free is None else max(0, peak - free)
     ready = shortfall == 0 and thermal == "nominal"
     print(json.dumps({
         "status": "READY_FOR_REVIEW" if ready else "HOLD",
         "thermal_state": thermal,
         "free_bytes": free,
-        "reserve_bytes": RESERVE,
         "peak_bytes": peak,
-        "required_bytes": required,
+        "required_bytes": peak,
         "shortfall_bytes": shortfall,
     }))
     return 0 if ready else 1

@@ -1,5 +1,9 @@
 # Change history
 
+## 2026-12-17 · Disk budget correction
+
+- The 10 GB limit applies to the installed game and mandatory runtime content. Removed the separate fixed reserve from the island workload, preflight and both editions of the testing guides and roadmap. Check free space against the estimated peak of additional writes, including uncertainty. Thermal and memory checks still apply.
+
 ## 2026-12-17 · Prototype A mouse and landscape fixes
 
 - Handle captured motion before the HUD can consume it. Restore look after pausing or losing capture, keep sensitivity consistent in scaled windows and allow free look during the guided walk.

@@ -8,13 +8,11 @@ import unittest
 from unittest.mock import patch
 
 from tools.check_island import PLAN, expected_after, load_plan, main, schedule, validate
-from tools.engine_preflight import RESERVE
 
 
 class IslandPlanTests(unittest.TestCase):
-    def test_schedule_matches_protocol_and_preflight(self):
+    def test_schedule_matches_protocol(self):
         plan = load_plan()
-        self.assertEqual(plan["safety"]["startup_reserve_bytes"], RESERVE)
         path = Path(__file__).resolve().parents[1] / "docs/testing/ENGINE_EVALUATION_PROTOCOL.md"
         text = path.read_text(encoding="utf-8")
         route = re.findall(r"^\| (\d+)–(\d+) \| (\w+) \|", text, re.M)
@@ -83,6 +81,8 @@ class IslandPlanTests(unittest.TestCase):
             (("candidates", 0, "renderer"), "Mobile"),
             (("host", "build"), "editor"),
             (("rendering", "dynamic_resolution"), True),
+            (("safety", "startup_reserve_bytes"), 10_000_000_000),
+            (("safety", "stop_on_insufficient_space"), False),
             (("safety", "nominal_before_start_s"), 0),
             (("safety", "stop_thermal_states"), ["critical"]),
             (("safety", "sample_interval_s"), True),
