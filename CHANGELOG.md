@@ -1,5 +1,12 @@
 # Change history
 
+## 2026-12-17 · Prototype A mouse and landscape fixes
+
+- Handle captured motion before the HUD can consume it. Restore look after pausing or losing capture, keep sensitivity consistent in scaled windows and allow free look during the guided walk.
+- Reshaped the pines and boulders, softened the lighting on steep slopes and revised ground cover and foam. The optional sharper setting raises the scene limit from 1600 × 1000 to 1920 × 1200. Both keep the 30 FPS cap.
+- [GitHub run 50057955839](https://github.com/Ingwarski/skifia-survival/actions/runs/50057955839) checked source `65c6890`. Both operating systems passed 50 tests and synthetic mouse checks. All 300 movement checkpoints passed. The verified Apple Silicon app is 71,676,263 bytes, with a 28,303,615-byte ZIP.
+- A previous hosted Metal run timed out on the virtual GPU. The Mac input check uses a window with drawing disabled and OpenGL through ANGLE. The Linux images use software Vulkan. Physical mouse feel, the Metal image, frame pacing and heat on the M1 remain open. Some cliff edges remain angular.
+
 ## 2026-12-17 · Prototype A on Godot
 
 - Built an isolated first-person island with Jolt collisions, a guided route, animated water, distance-based foliage, generated sound and a bilingual pause menu. See the [English](docs/testing/GODOT_LANDSCAPE.md) or [Ukrainian](docs/testing/GODOT_LANDSCAPE_UK.md) playtest guide.
