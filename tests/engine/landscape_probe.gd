@@ -214,9 +214,11 @@ func _mouse_probe() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_motion(Vector2(200, 100))
 	_click(root.get_visible_rect().get_center())
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Click did not recapture mouse")
 	_motion(Vector2.ZERO, Vector2(-120, 60))
-	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_equal_approx(player.yaw_deg, heading)
-			and is_equal_approx(player.pitch_deg, pitch), "Recapture and relative input")
+	print("RELATIVE_CHECK window=", root.size, " scale=", root.get_screen_transform().get_scale(),
+			" yaw_error=", player.yaw_deg - heading, " pitch_error=", player.pitch_deg - pitch)
+	check(is_equal_approx(player.yaw_deg, heading) and is_equal_approx(player.pitch_deg, pitch), "Relative input after recapture")
 	ui.scale_bar.value = 1
 	_key(KEY_T, true)
 	_key(KEY_T, false)

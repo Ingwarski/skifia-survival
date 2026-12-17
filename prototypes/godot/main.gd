@@ -112,7 +112,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: Vector2 = event.screen_relative
 		if motion.is_zero_approx():
-			motion = event.relative
+			# The fallback is in stretched viewport units. Restore the physical
+			# pixel delta so Retina and scaled windows have the same sensitivity.
+			motion = get_viewport().get_screen_transform().basis_xform(event.relative)
 		if motion.is_finite() and not motion.is_zero_approx():
 			guide_free_look = guided
 			walker.look(motion * sensitivity)
