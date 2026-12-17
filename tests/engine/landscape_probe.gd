@@ -224,18 +224,27 @@ func _dive_probe(player: Walker) -> void:
 	root.add_child(swimmer)
 	swimmer.build(game.land, {"position_m": [708.984375, 0, 1321.2890625],
 			"camera": {"vertical_fov_deg": 65, "yaw_deg": 0, "pitch_deg": 0}})
-	for i in range(150):
+	var initial := swimmer.global_position
+	for i in range(210):
 		await physics_frame
 		swimmer.step_player(1.0 / 60.0)
 	var surface := swimmer.camera.global_position.y
+	print("FLOAT_CHECK initial=", initial, " position=", swimmer.global_position, " eye=", surface, " swim=", swimmer.swimming)
+	check(swimmer.swimming and surface > 0.0, "Swimmer did not reach the surface")
 	_key(KEY_CTRL, true)
-	for i in range(30):
+	for i in range(36):
 		await physics_frame
 		swimmer.step_player(1.0 / 60.0)
+	var deep := swimmer.camera.global_position.y
+	print("WATER_CHECK position=", swimmer.global_position, " eye=", deep, " swim=", swimmer.swimming,
+			" crouch=", swimmer.crouching, " ctrl=", Input.is_physical_key_pressed(KEY_CTRL))
 	_key(KEY_CTRL, false)
-	check(swimmer.swimming and not swimmer.crouching and surface > 0.0
-			and swimmer.camera.global_position.y < 0.0, "Control must still dive while swimming")
+	check(swimmer.swimming and not swimmer.crouching and deep < 0.0, "Control must still dive while swimming")
 	_check_stance(swimmer, 1.80, 1.62)
+	for i in range(120):
+		await physics_frame
+		swimmer.step_player(1.0 / 60.0)
+	check(swimmer.swimming and swimmer.camera.global_position.y > 0.0, "Release Control to float back up")
 	swimmer.queue_free()
 	player.camera.current = true
 	if failure.is_empty():
