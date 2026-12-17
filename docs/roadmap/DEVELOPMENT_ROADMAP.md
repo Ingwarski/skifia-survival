@@ -6,7 +6,7 @@
 
 The first playable promise is a trip home. Start on the beach, put food and a bed under a roof, risk a visit to the harbour and return with something worth keeping. Each later release gives that same home a new use. By the end, a storm that once forced the player indoors can supply water and power while they are away.
 
-**Now · 0.0.** The design and comparison protocol are in Git. The proposed workload now has a repeatable schedule and expected workshop output. A Godot landscape build has passed hosted checks. Both candidates await target Mac testing. The first owner decision is which engine and visual treatment to carry into production, once native evidence is available.
+**Now · 0.0.** The design and comparison protocol are in Git. The proposed workload now has a repeatable schedule and expected workshop output. The owner confirmed movement in Godot. Unity has a landscape implementation and awaits Editor activation. The matched native comparison is open. The first owner decision is which engine and visual treatment to carry into production, once native evidence is available.
 
 The [release order and minimum scope](../decisions/03-release.md) come from Q129–Q147. The work breakdown, examples and order within each release are proposals. Estimate dates after measuring the first working builds, import costs and native test turnaround. Keep a missed feature visible until delivered or explicitly changed by the owner.
 
@@ -70,9 +70,9 @@ Run `python3 tools/check_island.py` from the repository root. Add `--schedule su
 
 **Shared trial.** The [initial world, movement and camera replay, tolerances and settings](../testing/TRIAL_REPLAY.md) are proposed. Both engines receive the same commands. The atlas previews the expected path.
 
-**Prototype A.** The [Godot landscape and movement guide](../testing/GODOT_LANDSCAPE.md) describes the private arm64 build, controls and hosted checks.
+**Prototype A.** The [Godot landscape and movement guide](../testing/GODOT_LANDSCAPE.md) describes the private arm64 build, controls and hosted checks. The [Unity guide](../testing/UNITY_LANDSCAPE.md) covers the same island and movement, activation and private builds.
 
-**Next.** Check disk and thermal headroom before the native Godot rehearsal. Record real settings, route drift, heat and any seams or stalls. Prepare the equivalent Unity landscape trial before progressing to interactions.
+**Next.** Run the activated Unity physics checks and export its Mac app. Check disk and thermal headroom before each native session. Record real settings, route drift, heat and any seams or stalls in both engines before progressing to interactions.
 
 **Exit.** Show the owner paired gameplay, stills, recordings, late-session results, development overhead and visual compromises. Explain blockers before dropping either candidate. If neither qualifies, pause full production and revisit architecture. Record the chosen version, visual approval, exceptions and reasons to reopen the decision before starting 0.1.
 

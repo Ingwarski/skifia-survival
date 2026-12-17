@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Unity Prototype A
+
+- Added the Unity 6 URP landscape, 60 Hz controller, first-person view, bilingual controls, animated coast, forest and original procedural sound. The existing Godot app and shared island inputs are unchanged.
+- [GitHub checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50162869760) exercised C# movement rules and compared the terrain and replay using substitute types. Linux and macOS passed 55 Python tests each.
+- Prepared the owner-only Editor physics checks, Apple Silicon export and sealed delivery. [Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) is required before the first Editor run. Native play and visual approval remain open.
+
 ## 2026-12-17 · Prototype A movement
 
 - Increased manual walking from 3.0 to 3.5 m/s and sprinting from 5.5 to 6.4 m/s. Kept the shared comparison route and swimming speed unchanged.

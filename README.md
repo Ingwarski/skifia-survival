@@ -14,7 +14,7 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot Prototype A has an Apple Silicon test build. The target Mac playtest and engine comparison remain open. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype A has source and hosted checks. The Unity app awaits Editor activation. The matched comparison remains open. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -28,6 +28,12 @@
 Explore with WASD and an external mouse. Hold **Shift** to sprint or **Control** or **C** to crouch. In water, hold **Control** to dive and **Space** to surface. Press **Escape** to choose hold or toggle controls for sprint and crouch, adjust mouse sensitivity or enable **Sharper image**.
 
 Press **T** at spawn for a guided walk. Move the mouse to look around. If the cursor reappears during play, left-click to capture it. The private playtest caps gameplay at 30 FPS. The graphics and audio are provisional.
+
+## Prototype A · Unity 6 URP
+
+[Landscape, movement and Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) · [Ландшафт, пересування й налаштування Unity Personal](docs/testing/UNITY_LANDSCAPE_UK.md) · [Hosted verification](https://github.com/Ingwarski/skifia-survival/actions/runs/50162869760)
+
+Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The owner-only Mac workflow runs after activation. It checks collisions and the route before exporting an offline Apple Silicon app. No Unity Editor installation is needed on the target Mac.
 
 ## Test island · 1701
 

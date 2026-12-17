@@ -8,7 +8,7 @@ For milestone 0.0, follow the [Engine Evaluation Protocol](ENGINE_EVALUATION_PRO
 
 | Place | Run here | Keep out |
 | --- | --- | --- |
-| Standard GitHub-hosted runners | Specification, preflight and size tests, Godot movement and rendering checks, compilation and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
+| Standard GitHub-hosted runners | Specification, preflight and size tests, Godot movement and rendering checks, [Unity movement and reference checks](UNITY_LANDSCAPE.md), activated builds and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
 | Physical M1 MacBook Air | Thin working copy, direct interaction, visual review, offline launch, save recovery and sustained performance of standalone builds. | Public CI jobs, simultaneous editor imports, unrelated builds during profiling and duplicate asset trees. |
 | Private archive | Verified results, short clips, source masters and selected historic builds. | Required build inputs, runtime dependencies, signing secrets and irreplaceable single copies. |
 

@@ -230,6 +230,7 @@ if __name__ == "__main__":
     check_guide("SHARED_TERRAIN")
     check_guide("TRIAL_REPLAY")
     check_guide("GODOT_LANDSCAPE")
+    check_guide("UNITY_LANDSCAPE")
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")
