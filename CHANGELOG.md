@@ -1,5 +1,10 @@
 # Change history
 
+## 2026-12-17 · Island replay and comparison settings
+
+- Prepared the disposable world, movement and camera controls, checkpoint tolerances and proposed matched settings. See the [English](docs/testing/TRIAL_REPLAY.md) and [Ukrainian](docs/testing/TRIAL_REPLAY_UK.md) guides.
+- Added both input samplers, automated comparisons and an offline timeline. Native builds, gameplay, graphics, heat and performance remain unverified.
+
 ## 2026-12-17 · Shared test island
 
 - Bound the original terrain and surface grids, [asset register](tests/fixtures/engine-evaluation/asset_register.json), site placements and timed route to seed 1701.

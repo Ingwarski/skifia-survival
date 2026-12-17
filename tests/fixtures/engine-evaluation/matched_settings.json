@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "seed": 1701,
+  "candidates": [
+    {
+      "engine": "Godot 4.8",
+      "renderer": "Forward+"
+    },
+    {
+      "engine": "Unity 6",
+      "renderer": "URP Forward"
+    }
+  ],
+  "host": {
+    "model": "MacBook Air M1",
+    "unified_memory_gb": 16,
+    "internal_display_hz": 60,
+    "input": [
+      "keyboard",
+      "external_mouse"
+    ],
+    "build": "offline_arm64_release"
+  },
+  "rendering": {
+    "driver": "Metal",
+    "scene_px": [
+      1600,
+      1000
+    ],
+    "output_and_ui_px": [
+      2560,
+      1600
+    ],
+    "cap_fps": 60,
+    "dynamic_resolution": false,
+    "automatic_quality": false,
+    "generated_frames": false
+  },
+  "presentation": {
+    "scaling_filter": "bilinear",
+    "scene_msaa_samples": 2,
+    "vsync_interval": 1,
+    "ui_after_upscale": true
+  },
+  "simulation": {
+    "physics_hz": 60,
+    "input": "input_and_camera_replay",
+    "movement": "normal_physics",
+    "weather": "simulation_and_weather",
+    "first_run_recorded_separately": true,
+    "warmup_laps": 0,
+    "clear_caches_between_laps": false
+  },
+  "camera": {
+    "view": "first_person",
+    "vertical_fov_deg": 65,
+    "near_m": 0.05,
+    "far_m": 1500,
+    "shake": false,
+    "head_bob": false,
+    "input_smoothing": false
+  },
+  "workload": {
+    "directional_lights": 1,
+    "shadow_distance_m": 80,
+    "shadow_cascades": 2,
+    "directional_shadow_atlas_px": [
+      2048,
+      2048
+    ],
+    "home_interior_lights": 1,
+    "material_anisotropy": 4,
+    "material_mipmaps": true,
+    "biome_filter": "nearest",
+    "fog": "distance",
+    "ocean": "animated",
+    "reflections": "sky_cubemap",
+    "storm_rain": true,
+    "spatial_audio": true
+  },
+  "postprocessing": {
+    "exposure_multiplier": 1,
+    "auto_exposure": false,
+    "motion_blur": false,
+    "chromatic_aberration": false,
+    "film_grain": false,
+    "depth_of_field": false
+  },
+  "native_evidence_required_per_candidate": [
+    "host_os_display_input_and_power_state",
+    "revision_and_executable_sha256",
+    "editor_patch_export_tools_packages_backend_and_build_flags",
+    "native_arm64_offline_release_without_profiler",
+    "actual_renderer_and_driver_without_fallback",
+    "actual_scene_ui_and_output_pixels",
+    "actual_scaling_msaa_vsync_and_frame_cap",
+    "effective_camera_postprocessing_and_physics_step",
+    "asset_and_exported_placement_path_digests",
+    "mesh_collision_lod_texture_and_compression_settings",
+    "lighting_water_weather_effects_and_audio_settings",
+    "cache_state_and_first_launch_costs",
+    "replay_transforms_active_counts_streaming_and_completed_work",
+    "placeholders_visible_differences_and_unmatched_controls"
+  ]
+}

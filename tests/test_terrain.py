@@ -143,5 +143,9 @@ class TerrainTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(source["height"]), (FOLDER / "heights.r16").read_bytes())
         self.assertEqual(base64.b64decode(source["biome"]), self.biomes)
         self.assertEqual(source["route"], [[p["east_m"], p["south_m"]] for p in self.route])
+        replay = json.loads((FOLDER / "input_and_camera_replay.json").read_bytes())
+        for name in ("motion", "camera", "actions", "tick_hz", "lap_ticks", "vertical_fov_deg"):
+            self.assertEqual(source["replay"][name], replay[name])
+        self.assertEqual(source["replay"]["waypoints_s"], [p["t_s"] for p in self.route])
         self.assertNotIn("fetch(", html)
         self.assertNotIn("<script src=", html)

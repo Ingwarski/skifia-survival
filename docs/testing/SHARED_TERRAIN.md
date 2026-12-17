@@ -50,7 +50,7 @@ Both helpers take source column then row for vertex lookup. At column 222 and ro
 
 ## Repeat the route
 
-The 600-second lap covers about 1982 m in plan. Use the [timed scenes](ENGINE_EVALUATION_PROTOCOL.md#eval-06) and the `t_s` waypoints as targets for normal locomotion. Repeated positions reserve time for an action. Never teleport between points or reset the simulation at a lap boundary. The reference path still needs a recorded input and camera replay.
+The 600-second lap covers about 1982 m in plan. Use the [timed scenes](ENGINE_EVALUATION_PROTOCOL.md#eval-06) and the `t_s` waypoints as targets for normal locomotion. Repeated positions reserve time for an action. Never teleport between points or reset the simulation at a lap boundary. Preview the [movement and camera commands](TRIAL_REPLAY.md) in the atlas. Rehearse them in each native build.
 
 The placement file specifies 1800 pine and 240 boulder transforms. Each row is east and south in metres, clockwise yaw from north in degrees and uniform scale in percent. The centres stay at least 4 m apart and 6 m from the player route. Project them onto the terrain. Match 20 guard positions, 3 wildlife paths, the parked vehicle and workshop. Recheck clearance with the final meshes, actor sizes and collision shapes. A list of positions cannot show that AI is active or that a vehicle can complete a turn.
 

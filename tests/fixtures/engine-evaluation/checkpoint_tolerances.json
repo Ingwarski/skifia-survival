@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "seed": 1701,
+  "status": "proposed",
+  "interval_ticks": 60,
+  "include_action_and_following_tick": true,
+  "horizontal_m": {
+    "idle": 0.5,
+    "walk": 1.5,
+    "run": 2,
+    "swim": 2,
+    "drive": 3
+  },
+  "precision_m": 0.5,
+  "precision_windows_s_inclusive": [
+    [
+      0,
+      0
+    ],
+    [
+      367,
+      402
+    ],
+    [
+      474,
+      480
+    ],
+    [
+      550,
+      550
+    ],
+    [
+      574,
+      581
+    ]
+  ],
+  "yaw_deg": 2,
+  "pitch_deg": 2,
+  "vertical_fov_deg": 0.2,
+  "elapsed_s": 0.25,
+  "active_actor_horizontal_m": 1,
+  "exact": [
+    "tick",
+    "mode",
+    "locomotion",
+    "weather",
+    "energy",
+    "blanks",
+    "fittings",
+    "player_scrap",
+    "storage_scrap",
+    "storage_open",
+    "door_open",
+    "vehicle_occupied",
+    "actions_done"
+  ]
+}

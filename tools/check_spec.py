@@ -203,9 +203,9 @@ def check_roadmap():
     print(f"Compared the roadmap overview and {len(english) - 1} releases in English and Ukrainian")
 
 
-def check_terrain_guide():
+def check_guide(stem):
     editions = []
-    for name in ("SHARED_TERRAIN.md", "SHARED_TERRAIN_UK.md"):
+    for name in (stem+".md", stem+"_UK.md"):
         source = read("docs/testing/" + name)
         editions.append({
             "values": numbers(source),
@@ -213,10 +213,11 @@ def check_terrain_guide():
             "commands": re.findall(r"^```sh\n(.*?)^```", source, re.M | re.S),
             "surface IDs": re.findall(r"^\| (\d) \|", source, re.M),
         })
-        require(editions[-1]["surface IDs"] == list("01234567"), f"{name} needs all terrain IDs")
+        if stem == "SHARED_TERRAIN":
+            require(editions[-1]["surface IDs"] == list("01234567"), f"{name} needs all terrain IDs")
     for key in editions[0]:
-        require(editions[0][key] == editions[1][key], f"Terrain guides differ in {key}")
-    print("Compared the shared terrain guides in English and Ukrainian")
+        require(editions[0][key] == editions[1][key], f"{stem} guides differ in {key}")
+    print(f"Compared {stem} in English and Ukrainian")
 
 
 if __name__ == "__main__":
@@ -226,7 +227,8 @@ if __name__ == "__main__":
     check_game_design()
     check_engine_protocol()
     check_roadmap()
-    check_terrain_guide()
+    check_guide("SHARED_TERRAIN")
+    check_guide("TRIAL_REPLAY")
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

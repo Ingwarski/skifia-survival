@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "seed": 1701,
+  "scope": "offline_disposable_timed_trial",
+  "persistent_writes": false,
+  "coordinates": "east_south_m_from_northwest_project_to_ground",
+  "clock": {
+    "step_hz": 60,
+    "tick": 0,
+    "start": "first_controllable_frame",
+    "lap_s": 600,
+    "reset_between_laps": false,
+    "pause_or_focus_loss": "freeze_and_invalidate",
+    "weather": "clear_dawn",
+    "weather_schedule": "simulation_and_weather.json",
+    "weather_loop_s": 600
+  },
+  "player": {
+    "id": "player",
+    "position_m": [786, 1280],
+    "stance": "standing",
+    "speed_m_s": 0,
+    "camera": {
+      "yaw_deg": 244.59,
+      "pitch_deg": -6,
+      "vertical_fov_deg": 65
+    },
+    "held": null,
+    "equipped": [],
+    "scrap": 0,
+    "scrap_capacity": 9,
+    "health_pct": 100,
+    "survival_drain": false,
+    "damage": false
+  },
+  "storage": {
+    "id": "harbour_storage", "open": false,
+    "interaction_m": [985, 1104],
+    "scrap": 9,
+    "transfer_per_lap": 1,
+    "destination": "player",
+    "refills": false
+  },
+  "door": {
+    "id": "home_door", "retain_handle_within_m": 2,
+    "position_m": [861, 1236],
+    "open": false,
+    "locked": false
+  },
+  "vehicle": {
+    "id": "vehicle", "reference": "boarding_point",
+    "position_m": [960, 1264],
+    "yaw_deg": 77,
+    "occupied": false,
+    "parked": true,
+    "speed_m_s": 0,
+    "condition_pct": 100,
+    "cargo": [],
+    "energy": "unlimited_trial_only",
+    "refills": false
+  },
+  "workshop": {
+    "id": "machine",
+    "position_m": [851, 1232],
+    "enabled": true,
+    "energy": 360,
+    "blanks": 180,
+    "fittings": 0,
+    "output_capacity": 90,
+    "first_batch_tick": 3600,
+    "run_when_unloaded": true,
+    "refills": false
+  },
+  "patrols": {
+    "placements": "placements_and_paths.json",
+    "order": "ids_match_source_order",
+    "path": "reverse_at_endpoints",
+    "distance": "horizontal",
+    "start": "first_point",
+    "distant": "advance_on_global_clock",
+    "combat": false,
+    "guards": {
+      "source": "actors.guard",
+      "ids": ["guard_01", "guard_02", "guard_03", "guard_04", "guard_05", "guard_06", "guard_07", "guard_08", "guard_09", "guard_10", "guard_11", "guard_12", "guard_13", "guard_14", "guard_15", "guard_16", "guard_17", "guard_18", "guard_19", "guard_20"],
+      "end_offset_m": [2, 0],
+      "speed_m_s": 1,
+      "full_activity": "industrial"
+    },
+    "wildlife": {
+      "source": "actors.wildlife_paths",
+      "ids": ["wildlife_01", "wildlife_02", "wildlife_03"],
+      "speed_m_s": 1.5,
+      "full_activity": "dense"
+    }
+  }
+}

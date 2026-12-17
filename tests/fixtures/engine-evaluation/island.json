@@ -74,11 +74,11 @@
     "terrain_and_biomes_sha256": "681a56902c93b4faec573216a1ce3c7888aec35be4505f7acea23a9c21b2bc22",
     "asset_register_sha256": "e464f3450a48a8d9050ff8294c121ee955c3ea441da6042ca31f5e195418995a",
     "placements_and_paths_sha256": "81764514193afa9ffbcabea44c37569c66d29ce657d2ed8ce3e8c8e30aaa7e15",
-    "initial_world_sha256": null,
-    "input_and_camera_replay_sha256": null,
+    "initial_world_sha256": "e2c9d2bb1e7751319c6340b81e9e16fab48a1990e208f15ff16122d02b957f44",
+    "input_and_camera_replay_sha256": "87be4e3af85dd8ef32e8beffd248bfe9d66a1703de021cbf281afa45efc5e9e1",
     "simulation_and_weather_sha256": "2d09f539ff2fc608398901076b2823b8f13b8980cd7c9cd2b506fd11957a20d5",
-    "checkpoint_tolerances_sha256": null,
-    "matched_settings_sha256": null,
+    "checkpoint_tolerances_sha256": "4811a853a33b70fe7f3fc788bfdb50509db2e2dd5e0176ed87ff8142ed3ad120",
+    "matched_settings_sha256": "53a4b6e9ca225834d67b7897f833d1f41ebb694718504f2cfdd848da09e0bc5a",
     "godot_build_sha256": null,
     "unity_build_sha256": null
   }

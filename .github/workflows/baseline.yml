@@ -28,7 +28,55 @@ jobs:
         run: python3 tools/check_spec.py
       - name: Validate the proposed island workload
         run: python3 tools/check_island.py
+      - name: Check both replay schedules without launching a game
+        run: |
+          python3 tools/check_replay.py --trial sustained
+          python3 tools/check_replay.py --trial thermal
       - name: Reproduce terrain and placements byte for byte
         run: python3 tools/build_terrain.py
-      - name: Test package size, Mac preflight, terrain and island schedules
+      - name: Test package size, Mac preflight, terrain and replay
         run: python3 -m unittest discover -s tests -v
+
+  controls:
+    name: Godot headless and isolated C# replay checks
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      GODOT_SILENCE_ROOT_WARNING: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate one reference lap and its seam on the runner
+        run: |
+          mkdir "$RUNNER_TEMP/gd" "$RUNNER_TEMP/cs"
+          python3 tools/replay_vectors.py > "$RUNNER_TEMP/reference.tsv"
+          for folder in gd cs; do
+            cp "$RUNNER_TEMP/reference.tsv" tests/fixtures/engine-evaluation/input_and_camera_replay.json "$RUNNER_TEMP/$folder/"
+          done
+      - name: Check the C# sampler with test substitutes for Unity types
+        run: |
+          cd "$RUNNER_TEMP/cs"
+          dotnet new console --no-restore --name Probe --output .
+          cp "$GITHUB_WORKSPACE/tests/engine/ReplayProbe.cs" Program.cs
+          cp "$GITHUB_WORKSPACE/prototypes/unity/SharedReplay.cs" .
+          dotnet run --configuration Release > results.txt
+          grep -Fx CSHARP_REPLAY_OK results.txt
+      - name: Check Godot 4.8 controls and terrain headlessly
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip' -o godot.zip
+          echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip' | sha256sum -c -
+          unzip -q godot.zip Godot_v4.8-stable_linux.x86_64
+          engine="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          cd gd
+          cp "$GITHUB_WORKSPACE"/prototypes/godot/shared_*.gd "$GITHUB_WORKSPACE/tests/engine/replay_probe.gd" .
+          cp "$GITHUB_WORKSPACE"/tests/fixtures/engine-evaluation/{heights.r16,biomes.r8} .
+          printf 'config_version=5\n[application]\nconfig/name="Replay probe"\n' > project.godot
+          "$engine" --headless --editor --quit
+          timeout 60 "$engine" --headless --script res://replay_probe.gd 2>&1 | tee results.txt
+          grep -Fx GODOT_REPLAY_OK results.txt
+          if grep -E 'SCRIPT ERROR:|^ERROR:' results.txt; then exit 1; fi

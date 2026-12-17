@@ -8,8 +8,14 @@ import sys
 
 if __package__:
     from .terrain_assets import validate_register
+    from .trial_replay import validate_replay
+    from .trial_settings import validate_settings
+    from .trial_world import validate_world
 else:
     from terrain_assets import validate_register
+    from trial_replay import validate_replay
+    from trial_settings import validate_settings
+    from trial_world import validate_world
 
 
 PLAN = Path(__file__).resolve().parents[1] / "tests/fixtures/engine-evaluation/island.json"
@@ -37,6 +43,13 @@ def check(record, label, **expected):
             raise ValueError(f"{label}.{key} must be {value!r}")
 
 
+def unique_object(pairs):
+    result = dict(pairs)
+    if len(pairs) != len(result):
+        raise ValueError("Duplicate JSON field")
+    return result
+
+
 def read_bindings(bindings):
     """Resolve fixed JSON filenames. Only record provenance for external builds."""
     check(bindings, "bindings", seed=1701)
@@ -58,8 +71,8 @@ def read_bindings(bindings):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f"SHA-256 mismatch for {path.name}")
-        resolved[name] = json.loads(data)
-    for name in ("asset_register", "terrain_and_biomes", "placements_and_paths", "simulation_and_weather"):
+        resolved[name] = json.loads(data, object_pairs_hook=unique_object)
+    for name in ARTIFACTS:
         if not isinstance(resolved.get(name), dict):
             raise ValueError(f"Missing shared fixture {name}")
     register = resolved["asset_register"]
@@ -67,7 +80,7 @@ def read_bindings(bindings):
     check(resolved["terrain_and_biomes"], "terrain", seed=bindings["seed"],
           files={a["file"]: a["sha256"] for a in register["assets"]})
     check(resolved["placements_and_paths"], "placements", seed=bindings["seed"], status="proposed")
-    return resolved["simulation_and_weather"]
+    return resolved
 
 
 def validate(plan):
@@ -105,7 +118,8 @@ def validate(plan):
             check(scene, name, active_site_npcs=20)
         start = end
 
-    simulation = read_bindings(plan.get("bindings"))
+    inputs = read_bindings(plan.get("bindings"))
+    simulation = inputs["simulation_and_weather"]
     check(simulation, "simulation_and_weather", status="proposed", weather_loop_s=plan["lap_seconds"])
     segments = simulation.get("segments")
     if not isinstance(segments, list) or len(segments) != len(scenes):
@@ -116,6 +130,9 @@ def validate(plan):
     check(simulation.get("production"), "production", reset_between_laps=False, tick_s=60,
           energy_per_tick=4, blanks_per_tick=2, fittings_per_tick=1, initial_energy=360,
           initial_blanks=180, output_capacity=90)
+    validate_world(inputs["initial_world"], inputs["placements_and_paths"], simulation)
+    validate_settings(inputs["matched_settings"], plan)
+    validate_replay(inputs)
     return simulation
 
 
@@ -131,7 +148,7 @@ def expected_after(production, elapsed_s):
 
 
 def load_plan():
-    plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    plan = json.loads(PLAN.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     validate(plan)
     return plan
 

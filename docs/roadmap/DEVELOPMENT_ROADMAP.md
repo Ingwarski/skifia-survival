@@ -68,7 +68,9 @@ Run `python3 tools/check_island.py` from the repository root. Add `--schedule su
 
 **Shared terrain.** The [heightmap, biome layout and asset register](../testing/SHARED_TERRAIN.md) are available with proposed site positions, timed paths and source decoders. The native comparison is still open.
 
-**Next.** Record and verify movement and camera inputs against the reference path. Establish the initial world state, checkpoint tolerances and actual rendering settings. Match each build to its digest. Keep unresolved inputs visible until the files exist and have been checked.
+**Shared trial.** The [initial world, movement and camera replay, tolerances and settings](../testing/TRIAL_REPLAY.md) are proposed. Both engines receive the same commands. The atlas previews the expected path.
+
+**Next.** Pin the build tools. Prepare the landscape test in Godot first, then Unity. Inspect the packages before transfer to the Mac. Record build hashes, actual rendering settings and any route drift during native rehearsal.
 
 **Exit.** Show the owner paired gameplay, stills, recordings, late-session results, development overhead and visual compromises. Explain blockers before dropping either candidate. If neither qualifies, pause full production and revisit architecture. Record the chosen version, visual approval, exceptions and reasons to reopen the decision before starting 0.1.
 

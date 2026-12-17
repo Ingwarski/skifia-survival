@@ -1,11 +1,51 @@
 """Create a bilingual, self-contained field map of the shared island samples."""
 import base64
 import json
+import math
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SITES = ("spawn", "ridge", "harbour", "jetty", "home")
+MODES = ("walk", "swim", "run", "idle", "drive")
+ACTIONS = ("open_storage", "take_scrap", "close_storage", "board", "park_exit",
+           "open_in", "close_in", "open_out", "close_out")
+
+
+def replay_inputs(folder, route):
+    """Only embed numeric fields and known tokens in the offline script."""
+    replay = json.loads((folder / "input_and_camera_replay.json").read_bytes())
+    if replay["tick_hz"] != 60 or replay["lap_ticks"] != 36000:
+        raise ValueError("Expected one 600 s lap at 60 Hz")
+
+    def number(v):
+        if type(v) not in (int, float) or not math.isfinite(v):
+            raise ValueError("Invalid replay number")
+        return v
+
+    def track(key, fields, token=None, allowed=()):
+        rows = []
+        for source in replay[key]:
+            t = source["tick"]
+            end = replay["lap_ticks"] - (key == "actions")
+            if type(t) is not int or not 0 <= t <= end or (rows and t <= rows[-1]["tick"]):
+                raise ValueError(f"Invalid {key} tick")
+            row = {"tick": t, **{name: number(source[name]) for name in fields}}
+            if token:
+                if source[token] not in allowed:
+                    raise ValueError(f"Unknown {token}")
+                row[token] = source[token]
+            rows.append(row)
+        if key != "actions" and (not rows or rows[0]["tick"] != 0 or rows[-1]["tick"] != 36000):
+            raise ValueError(f"Incomplete {key} track")
+        return rows
+
+    return {"tick_hz": replay["tick_hz"], "lap_ticks": replay["lap_ticks"],
+            "vertical_fov_deg": number(replay["vertical_fov_deg"]),
+            "waypoints_s": [number(p["t_s"]) for p in route],
+            "motion": track("motion", ("east_mps", "south_mps"), "mode", MODES),
+            "camera": track("camera", ("yaw_deg", "pitch_deg")),
+            "actions": track("actions", (), "action", ACTIONS)}
 
 
 def write_inspector(folder, destination):
@@ -29,8 +69,10 @@ def write_inspector(folder, destination):
             "sites": [sites[key] for key in SITES]}
     if len(set(map(tuple, data["route"]))) < 2:
         raise ValueError("Route must include distinct positions")
+    data["replay"] = replay_inputs(folder, plan["route"])
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(PAGE.replace("__SAMPLES__", json.dumps(data)), encoding="utf-8")
+    payload = json.dumps(data, allow_nan=False, separators=(",", ":"))
+    destination.write_text(PAGE.replace("__SAMPLES__", payload), encoding="utf-8")
 
 
 PAGE = r'''<!doctype html>
@@ -66,6 +108,7 @@ canvas{width:100.1953125%;height:100.1953125%;inset:-.09765625%}
 #pins span{box-shadow:0 1px 3px #1239}
 #probe.pinned{width:30px;height:30px;background:transparent;border-color:#ff8742}
 #probe{width:13px;height:13px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1.5px #182b2c;background:#fc6933}
+#heading{position:absolute;pointer-events:none;width:88px;height:88px}
 .mark,.north,.ruler{font:bold 12px ui-monospace,monospace;color:white;text-shadow:0 1px 3px #112e3a}
 .north{left:7%;top:8%;text-align:center} .north:after{content:"";display:block;background:white;
  clip-path:polygon(50% 0,100% 100%,50% 73%,0 100%);width:18px;height:26px;margin:auto}
@@ -79,6 +122,16 @@ section{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
 .choices button{flex:1;padding:8px 3px}
 label{font-size:13px;display:flex;align-items:center;gap:4px}
 input{accent-color:var(--rust);margin:0;width:15px;height:15px}
+#replay{padding:10px 12px;background:#e3e8db;border:1px solid #cdd6c7;font-size:13px}
+#replay label{font-weight:700;gap:7px}
+#replay p{font-size:12px;margin-top:4px}
+#replay button{font-size:19px;line-height:1;background:var(--paper);padding:5px 8px}
+#replay button:hover:enabled{color:white;background:var(--ink)}
+#replay button:disabled{opacity:.45;cursor:default}
+#scrub{width:100%;min-width:0;cursor:pointer;height:24px}
+#event{display:block;margin:4px 0;color:#93391d}
+#timeline .row{gap:6px;flex-wrap:wrap}
+#timeline .row:first-child{flex-wrap:nowrap;gap:10px;margin:7px 0}
 #ramp{height:18px;margin-bottom:6px;background:linear-gradient(90deg,#204962,#5e9b9d 30%,#467459 30%,#c99861 65%,#f2f2e7)}
 #legend{display:grid;grid-template-columns:1fr 1fr;gap:10px 15px;font-size:13px}
 #legend div{gap:6px} #legend b{height:13px;width:13px;flex-shrink:0;border:1px solid #163b3b20}
@@ -109,7 +162,15 @@ footer{font-size:11px;border-top:1px solid var(--line);padding:9px 0;margin-top:
 <span class="mark" style="left:96%;top:50%" data-t="E|Сх"></span>
 <span class="mark" style="left:50%;top:96%" data-t="S|Пд"></span>
 <div class="ruler" data-t="250 m|250 м"></div>
-<div id="pins"></div><div id="probe"></div></div>
+<div id="pins"></div>
+<div id="heading" aria-hidden="true">
+<svg viewBox="-44 -44 88 88" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M0 -14V-40 M-5 -33L0 -40L5 -33 M14 0a14 14 0 1 0 -28 0a14 14 0 1 0 28 0"
+ stroke="#172e30" stroke-width="6"/>
+<path d="M0 -14V-40 M-5 -33L0 -40L5 -33 M14 0a14 14 0 1 0 -28 0a14 14 0 1 0 28 0"
+ stroke="#fbe766" stroke-width="3"/>
+</svg></div>
+<div id="probe"></div></div>
 <div id="read" class="row"><b id="surface"></b><span id="position" class="mono"></span></div>
 <p id="hint" data-t="Point at the map or use arrow keys to inspect a sample. Heights are relative to sea level.|Наведіть вказівник на карту або скористайтеся стрілками. Висоти подано відносно рівня моря."></p>
 </div>
@@ -119,6 +180,20 @@ footer{font-size:11px;border-top:1px solid var(--line);padding:9px 0;margin-top:
 <div class="row" style="margin-top:12px">
 <label><input type="checkbox" id="showRoute" checked><span data-t="Route &amp; sites|Шлях і точки"></span></label>
 <label><input type="checkbox" id="contour" checked><span data-t="10 m contours|Горизонталі 10 м"></span></label></div>
+<section id="replay">
+<div class="row">
+<label><input type="checkbox" id="showReplay" checked aria-controls="timeline heading">
+<span data-t="Proposed replay|Пропоновані команди"></span></label>
+<span class="mono" id="elapsed"></span></div>
+<div id="timeline">
+<div class="row">
+<button id="prevStop">←</button>
+<input id="scrub" type="range" min="0" max="600" value="0">
+<button id="nextStop">→</button></div>
+<div class="row"><b id="movement"></b><span class="mono" id="angles"></span></div>
+<span id="event"></span>
+<p data-t="The arrow shows camera direction. Positions are calculated from inputs without game physics.|Стрілка показує напрямок камери. Позиції обчислено за командами руху без ігрової фізики."></p>
+</div></section>
 <section id="elevation" hidden><h2 data-t="Height above sea level|Висота над рівнем моря"></h2>
 <div id="ramp"></div><div id="range" class="row mono"></div></section>
 <section id="cover"><h2 data-t="Surface · Share of samples|Поверхня · Частка точок"></h2><div id="legend"></div></section>
@@ -175,6 +250,64 @@ function paint(){
   ctx.putImageData(out,0,0);
 }
 const locate=(el,x,y)=>Object.assign(el.style,{left:x/15+"%",top:y/15+"%"});
+const replay=data.replay, hz=replay.tick_hz, scrub=$("scrub");
+const stops=[...new Set([...replay.waypoints_s.map(s=>s*hz),...replay.actions.map(a=>a.tick)])]
+  .sort((a,b)=>a-b);
+const movementNames={walk:"Walk|Хода",swim:"Swim|Плавання",run:"Run|Біг",idle:"Still|Зупинка",drive:"Drive|За кермом"};
+const actionNames={
+  open_storage:"Open storage|Відкрити сховище",take_scrap:"Take scrap|Взяти брухт",
+  close_storage:"Close storage|Закрити сховище",board:"Board vehicle|Сісти в авто",
+  park_exit:"Park and exit|Припаркуватися й вийти",open_in:"Open door to enter|Відчинити двері для входу",
+  close_in:"Close door inside|Зачинити двері зсередини",open_out:"Open door to leave|Відчинити двері для виходу",
+  close_out:"Close door outside|Зачинити двері ззовні"
+};
+function clock(tick){
+  const s=tick/hz;
+  return String(Math.floor(s/60)).padStart(2,"0")+":"+(s%60).toFixed(3).padStart(6,"0").replace(".",lang?",":".");
+}
+function preview(tick){
+  // Trapezoids integrate the velocity ramp, including a partial final interval.
+  let [x,y]=data.route[0], motion=replay.motion[0];
+  for(const next of replay.motion.slice(1)){
+    const dt=Math.min(tick,next.tick)-motion.tick, u=dt/(next.tick-motion.tick);
+    x+=dt/hz*(motion.east_mps+(next.east_mps-motion.east_mps)*u/2);
+    y+=dt/hz*(motion.south_mps+(next.south_mps-motion.south_mps)*u/2);
+    if(tick<next.tick) break;
+    motion=next;
+  }
+  const keys=replay.camera, i=Math.max(1,keys.findIndex(k=>k.tick>=tick)), a=keys[i-1], b=keys[i];
+  const u=(tick-a.tick)/(b.tick-a.tick), f=u*u*(3-2*u);
+  const wrap=v=>((v%360)+360)%360;
+  const yaw=wrap(a.yaw_deg+f*(wrap(b.yaw_deg-a.yaw_deg+180)-180));
+  return {x,y,mode:motion.mode,yaw,tilt:a.pitch_deg+f*(b.pitch_deg-a.pitch_deg)};
+}
+function seek(tick){
+  const p=preview(tick), marker=$("heading");
+  locate(marker,p.x,p.y);
+  marker.style.transform="translate(-50%,-50%) rotate("+p.yaw+"deg)";
+  const angle=n=>n.toFixed(1).replace(".",lang?",":".")+"°";
+  $("movement").textContent=text(movementNames[p.mode]);
+  $("angles").textContent=text("Bearing |Азимут ")+angle(Math.round(p.yaw*10)%3600/10)
+    +text(" · Pitch | · Нахил ")+angle(p.tilt);
+  $("angles").title=text("Vertical field of view |Вертикальний кут огляду ")+angle(replay.vertical_fov_deg);
+  const event=replay.actions.find(a=>a.tick>=tick);
+  $("event").textContent=event
+    ? (event.tick===tick?text("Now|Зараз"):text("Next |Далі ")+clock(event.tick))+" · "+text(actionNames[event.action])
+    : text("No more actions this lap|До кінця кола дій немає");
+  $("elapsed").textContent=clock(tick)+" / 10:00";
+  scrub.value=tick/hz;
+  scrub.setAttribute("aria-valuetext",[clock(tick),$("movement").textContent,$("angles").textContent,$("event").textContent].join(", "));
+  $("prevStop").disabled=tick===0;
+  $("nextStop").disabled=tick===replay.lap_ticks;
+}
+const currentTick=()=>Math.round(Number(scrub.value)*hz);
+scrub.step=1/hz;
+scrub.oninput=()=>seek(currentTick());
+$("prevStop").onclick=()=>seek(stops.filter(t=>t<currentTick()).pop()??0);
+$("nextStop").onclick=()=>seek(stops.find(t=>t>currentTick())??replay.lap_ticks);
+$("showReplay").onchange=()=>{
+  $("timeline").hidden=$("heading").hidden=$("elapsed").hidden=!$("showReplay").checked;
+};
 function inspect(x,y){
   cursor=[x,y].map(n=>Math.max(0,Math.min(1500,Math.round(n/pitch)*pitch)));
   const i=sample(...cursor);
@@ -217,6 +350,11 @@ function localise(index){
   document.querySelectorAll("[data-t]").forEach(el=>el.textContent=text(el.dataset.t));
   $("uk").setAttribute("aria-pressed",!!lang); $("en").setAttribute("aria-pressed",!lang);
   $("chart").setAttribute("aria-label",text("Island sample grid|Сітка висот острова"));
+  scrub.setAttribute("aria-label",text("Elapsed time in seconds|Час від початку кола в секундах"));
+  $("prevStop").title=text("Previous waypoint or action|Попередня точка або дія");
+  $("nextStop").title=text("Next waypoint or action|Наступна точка або дія");
+  for(const id of ["prevStop","nextStop"]) $(id).setAttribute("aria-label",$(id).title);
+  seek(currentTick());
   $("legend").replaceChildren(); $("pins").replaceChildren(); $("places").replaceChildren();
   classes.forEach((name,i)=>{
     const row=document.createElement("div"); row.className="row";
