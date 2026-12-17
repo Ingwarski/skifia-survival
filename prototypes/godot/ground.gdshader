@@ -28,8 +28,13 @@ void fragment() {
 	float region = grain(q * 0.026);
 	float mottle = grain(p * 0.17 + 2.5 * region);
 	float clump = grain(q * 0.87 + 1.3 * mottle);
-	float chips = grain((p + vec2(h, -h * 0.42)) * 4.6);
-	float grit = grain(q * 16.0 + chips);
+	// Cross the grain on steeper faces. This field also breaks up the
+	// snow edge at a scale independent of the heightfield triangles.
+	vec2 strata = vec2(dot(p, vec2(0.44, 0.9)), h + dot(p, vec2(0.16, -0.09)));
+	float weathering = grain(strata * vec2(0.31, 0.71) + vec2(mottle, clump) * 0.65);
+	float outcrop = grain(vec2(q.y * 0.74, h * 2.25 - q.x * 0.13) + 0.84 * weathering);
+	float chips = grain((p + vec2(clump, weathering) * 0.23) * 4.6);
+	float grit = grain(q * 16.0 + 0.54 * chips);
 	float flecks = grain(p * 54.0);
 
 	// Break up the painted edges without changing the underlying class IDs.
@@ -37,8 +42,12 @@ void fragment() {
 	vec4 mask = smoothstep(vec4(0.12), vec4(0.88),
 		COLOR + COLOR * (1.0 - COLOR) * variation * vec4(3.0, -3.0, 3.0, -3.0));
 	float dry = smoothstep(0.15, 0.85, UV.x + UV.x * (1.0 - UV.x) * variation * 3.0);
-	float rock = max(mask.b, smoothstep(0.09, 0.31, steepness + variation * 0.09));
-	float snow = mask.a * (1.0 - smoothstep(0.13, 0.38, steepness + variation * 0.09));
+	float drift = weathering * 0.45 + clump * 0.28 + mottle * 0.27 + outcrop * 0.22;
+	float rock = max(mask.b, smoothstep(0.04, 0.32, steepness + variation * 0.12));
+	// Gradual drift deposits cover the base of the cliffs. Blending height
+	// with the biome keeps the transition off the grid-aligned cell edges.
+	float alpine = smoothstep(72.0, 94.0, h + 9.0 * COLOR.a + 20.0 * drift);
+	float snow = alpine * (1.0 - smoothstep(0.035, 0.54, steepness + drift * 0.72));
 	float sand = mask.r;
 	float wet = sand * (1.0 - smoothstep(-0.2, 0.7, h + 0.18 * clump + 0.06 * chips));
 
@@ -49,32 +58,32 @@ void fragment() {
 	land = mix(land, mix(vec3(0.193, 0.149, 0.046), vec3(0.397, 0.276, 0.126), growth), dry);
 	land *= 1.0 + clump * 0.39 + chips * 0.48 + grit * 0.41;
 
-	// Tilted beds of cool shale and weathered iron oxide. Fine lines fade
-	// out as their spacing approaches the pixel footprint.
-	float beds = h + dot(p, vec2(0.093, -0.065)) + 1.15 * mottle + 0.11 * clump;
-	float ledge = wave(beds * 9.3 + 1.1 * chips, -VERTEX.z);
-	float fault = smoothstep(0.56, 0.96, ledge);
+	// Broken seams of shale and weathered iron oxide.
+	float fault = smoothstep(0.09, 0.33, outcrop - 0.43 * weathering + 0.16 * chips);
 	vec3 stone = mix(vec3(0.130, 0.140, 0.153), vec3(0.251, 0.198, 0.151),
-		clamp(0.46 - region + mottle + 0.23 * ledge, 0.0, 1.0));
-	stone *= 1.0 - 0.26 * fault + 0.41 * chips + 0.30 * grit;
+		clamp(0.40 - region + 0.65 * mottle + weathering, 0.0, 1.0));
+	stone *= 0.94 - 0.34 * fault + 0.32 * weathering + 0.32 * chips + 0.21 * grit;
 	land = mix(land, stone, rock);
-	vec3 frost = vec3(0.775, 0.806, 0.848) * (1.0 + mottle * 0.09 + grit * 0.14);
+	vec3 frost = vec3(0.622, 0.682, 0.742) * (1.0 + clump * 0.14 + grit * 0.13);
 	land = mix(land, frost, snow);
 
-	float ripple = wave(dot(q, vec2(24.0, 7.0)) + 5.8 * clump + 1.7 * chips, -VERTEX.z * 1.8);
+	float ripple = wave(dot(q, vec2(18.0, 8.0)) + 7.4 * clump + 1.1 * chips, -VERTEX.z * 3.1);
 	float shingle = smoothstep(0.16, 0.33, grit - 0.24 * chips);
-	vec3 tide = vec3(0.518, 0.398, 0.249) * (1.0 + ripple * 0.056 + chips * 0.18 + grit * 0.17);
+	vec3 tide = vec3(0.418, 0.312, 0.191) * (1.0 + ripple * 0.041 + chips * 0.18 + grit * 0.17);
 	tide = mix(tide, stone, shingle * (0.41 + 0.45 * clump));
 	tide = mix(tide, vec3(0.081, 0.106, 0.084), UV.y);
 	land = mix(land, tide, sand);
 	ALBEDO = min(vec3(1.0), land * (1.0 + region * 0.19 + mottle * 0.22 + flecks * 0.23 - wet * 0.49));
-	ROUGHNESS = clamp(0.9 - 0.13 * rock - 0.11 * snow - 0.54 * wet + chips * 0.07, 0.25, 1.0);
+	// Reflect the sun on exposed wet sand only. Submerged sand is diffuse.
+	float exposed = smoothstep(-0.11, 0.12, h);
+	SPECULAR = exposed * (0.22 + 0.16 * wet);
+	ROUGHNESS = clamp(0.91 - 0.11 * rock - 0.07 * snow - 0.42 * wet * exposed + chips * 0.07, 0.4, 1.0);
 
 	// Height gradients in view space perturb the normal without displacing
 	// shared collision vertices or requiring a tangent buffer.
-	float relief = mix(0.025 * chips + 0.011 * grit, 0.064 * chips - 0.019 * fault, rock);
+	float relief = mix(0.025 * chips + 0.011 * grit, 0.026 * chips + 0.038 * weathering - 0.013 * fault, rock);
 	relief = mix(relief, 0.005 * grit + 0.009 * chips, snow);
-	relief = mix(relief, 0.004 * ripple + 0.006 * shingle + 0.003 * grit, sand);
+	relief = mix(relief, 0.002 * ripple + 0.004 * shingle + 0.003 * grit, sand);
 	relief += 0.0028 * flecks;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);

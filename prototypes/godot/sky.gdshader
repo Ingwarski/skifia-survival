@@ -31,19 +31,19 @@ float cloud_field(vec2 p) {
 vec3 dawn(vec3 ray) {
 	float elevation = clamp(ray.y, 0.0, 1.0);
 	float facing = max(dot(ray, sun_direction), 0.0);
-	vec3 horizon = mix(vec3(0.72, 0.82, 0.90), vec3(1.55, 0.96, 0.52), pow(facing, 3.0));
-	vec3 zenith = vec3(0.072, 0.225, 0.50);
-	vec3 air = mix(horizon, zenith, 1.0 - exp(-3.5 * elevation));
-	air += vec3(1.0, 0.68, 0.37) * (0.40 * pow(facing, 8.0) + 1.10 * pow(facing, 54.0));
+	vec3 horizon = mix(vec3(0.26, 0.363, 0.49), vec3(0.62, 0.315, 0.13), pow(facing, 6.0));
+	vec3 zenith = vec3(0.026, 0.105, 0.256);
+	vec3 air = mix(horizon, zenith, 1.0 - exp(-6.3 * elevation));
+	air += vec3(1.0, 0.54, 0.19) * (0.034 * pow(facing, 14.0) + 0.135 * pow(facing, 72.0));
 
 	// Project a high, uneven cloud deck. The sunward edge catches the morning light.
 	vec2 p = ray.xz * vec2(1.7, 2.45) / (elevation + 0.075) + vec2(13.0, 31.0);
 	float cloud = cloud_field(p);
 	float edge = clamp((cloud - cloud_field(p + 0.092 * sun_direction.xz)) * 6.0, 0.0, 1.0);
-	float cover = smoothstep(0.49, 0.68, cloud) * smoothstep(0.025, 0.24, elevation);
-	vec3 shade = mix(vec3(0.84, 0.84, 0.83), vec3(0.46, 0.54, 0.63),
+	float cover = smoothstep(0.50, 0.65, cloud) * smoothstep(0.02, 0.16, elevation);
+	vec3 shade = mix(vec3(0.37, 0.375, 0.387), vec3(0.159, 0.197, 0.247),
 		smoothstep(0.52, 0.88, cloud));
-	vec3 lit = shade + vec3(1.0, 0.85, 0.67) * (0.70 * edge + 0.76 * pow(facing, 6.0));
+	vec3 lit = shade + vec3(1.0, 0.54, 0.22) * (0.24 * edge + 0.105 * pow(facing, 8.0));
 	air = mix(air, lit, 0.92 * cover);
 	return mix(vec3(0.09, 0.105, 0.10), air, smoothstep(-0.20, 0.0, ray.y));
 }
@@ -54,8 +54,8 @@ void sky() {
 		COLOR = dawn(EYEDIR);
 	} else {
 		float to_sun = length(EYEDIR - sun_direction);
-		float disc = 1.0 - smoothstep(0.0042, 0.0058, to_sun);
-		float aureole = 0.00052 / (to_sun * to_sun + 0.00012);
-		COLOR = texture(RADIANCE, EYEDIR).rgb + vec3(1.0, 0.80, 0.53) * (12.0 * disc + aureole);
+		float disc = 1.0 - smoothstep(0.0070, 0.0087, to_sun);
+		float aureole = 0.00038 / (to_sun * to_sun + 0.00055);
+		COLOR = texture(RADIANCE, EYEDIR).rgb + vec3(1.0, 0.59, 0.224) * (3.3 * disc + aureole);
 	}
 }

@@ -46,8 +46,8 @@ void fragment() {
 	NORMAL = mat3(VIEW_MATRIX) * (FRONT_FACING ? n : -n);
 	float incidence = clamp(dot(VIEW, NORMAL), 0.0, 1.0);
 	float fresnel = pow(1.0 - incidence, 5.0);
-	SPECULAR = 0.27;
-	ROUGHNESS = mix(0.135, 0.29, smoothstep(8.0, 230.0, range_m));
+	SPECULAR = 0.21;
+	ROUGHNESS = mix(0.185, 0.35, smoothstep(14.0, 210.0, range_m));
 	if (submerged) {
 		// Above the critical angle the water reflects almost all of the incident light.
 		ALBEDO = vec3(0.025, 0.19, 0.21);
@@ -59,12 +59,17 @@ void fragment() {
 		vec3 bottom = hit.xyz / max(hit.w, 0.000001);
 		float optical = length(bottom - VERTEX);
 		float depth_m = max(surface.y - (INV_VIEW_MATRIX * vec4(bottom, 1.0)).y, 0.0);
-		float band = sin(27.0 * depth_m + 2.45 * seconds + 5.8 * wind.z);
-		float froth = smoothstep(0.44, 0.72, 0.50 * wind.z + 0.50 * chop.z + 0.18 * band);
-		float foam = (1.0 - smoothstep(0.015, 0.47, depth_m)) * froth;
-		vec3 water = mix(vec3(0.027, 0.30, 0.255), vec3(0.006, 0.077, 0.128),
+		// Two moving lines of breakers, with a loose lace of bubbles against the sand.
+		float beach = depth_m + 0.16 * (wind.z - 0.5) + 0.045 * (chop.z - 0.5);
+		float wash = 0.14 + 0.067 * sin(1.42 * seconds + dot(p, vec2(0.48, 0.19)));
+		float band = sin(18.0 * beach + 2.45 * seconds + 1.74 * wind.z);
+		float crest = smoothstep(0.33, 0.96, band) * (1.0 - smoothstep(0.23, 0.90, beach));
+		float bubbles = smoothstep(0.25, 0.65, wind.z * 0.42 + chop.z * 0.58);
+		float foam = clamp((1.0 - smoothstep(0.0, wash, beach)) * 0.85
+			+ crest * (0.12 + bubbles * 0.73), 0.0, 1.0);
+		vec3 water = mix(vec3(0.026, 0.24, 0.219), vec3(0.004, 0.052, 0.104),
 			1.0 - exp(-0.155 * optical));
-		ALBEDO = mix(water, vec3(0.84, 0.92, 0.90), foam);
+		ALBEDO = mix(water, vec3(0.63, 0.75, 0.74), foam);
 		ROUGHNESS = mix(ROUGHNESS, 0.78, foam);
 		float opacity = 1.0 - exp(-0.29 * optical);
 		ALPHA = clamp(0.04 + opacity + fresnel * 0.82 + foam, 0.0, 1.0);

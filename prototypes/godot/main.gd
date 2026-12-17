@@ -5,11 +5,17 @@ const LIMIT_TICKS := 15 * 60 * 60
 
 var land := Landscape.new()
 var grove := Grove.new()
+var cover := Undergrowth.new()
 var walker := Walker.new()
 var coast := Coast.new()
 var sound := IslandSound.new()
 var hud := FieldDisplay.new()
 var tick := 0
+var replay: SharedReplay
+var guided := false
+var guide_tick := 0
+var at_start := true
+var origin: Vector3
 var suspended := false
 var initialized := false
 var sensitivity := 1.0
@@ -22,7 +28,8 @@ func _ready() -> void:
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA + "placements_and_paths.json"))
 	var field := SharedTerrain.decode(FileAccess.get_file_as_bytes(DATA + "heights.r16"),
 			FileAccess.get_file_as_bytes(DATA + "biomes.r8"))
-	if not field or world.get("seed") != 1701 or layout.get("seed") != 1701:
+	replay = SharedReplay.decode(FileAccess.get_file_as_string(DATA + "input_and_camera_replay.json"))
+	if not field or not replay or world.get("seed") != 1701 or layout.get("seed") != 1701:
 		push_error("Invalid island data.")
 		get_tree().quit(1)
 		return
@@ -30,11 +37,15 @@ func _ready() -> void:
 	land.build(field)
 	add_child(grove)
 	grove.build(land, layout.scatter)
+	add_child(cover)
+	cover.build(land)
 	add_child(coast)
 	coast.build()
 	add_child(walker)
 	walker.build(land, world.player)
+	origin = walker.global_position
 	grove.update_focus(walker.global_position)
+	cover.update_focus(walker.global_position, 0.0)
 	coast.update_view(walker.camera.global_position, 0.0)
 	add_child(sound)
 	sound.build()
@@ -57,6 +68,7 @@ func set_suspended(value: bool) -> void:
 	if not initialized or (not value and tick >= LIMIT_TICKS):
 		return
 	suspended = value
+	Engine.max_fps = 10 if value else 30
 	sound.pause_sound(value)
 	if not _headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
@@ -72,7 +84,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not initialized:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match event.physical_keycode:
+			KEY_T:
+				if not suspended:
+					toggle_guide()
+			KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_CTRL:
+				if not suspended:
+					guided = false
+					at_start = false
 			KEY_ESCAPE:
 				set_suspended(not suspended)
 			KEY_F1:
@@ -83,26 +102,42 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh()
 			KEY_H:
 				hud.toggle_display()
-	if not suspended and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if not suspended and not guided and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		walker.look(event.screen_relative * sensitivity)
+
+
+func toggle_guide() -> void:
+	if guided:
+		guided = false
+	elif at_start and walker.global_position.distance_to(origin) < 0.15:
+		guided = true
+		at_start = false
+	_refresh()
 
 
 func _refresh() -> void:
 	var p := walker.global_position
-	hud.update_readout(walker, land.class_at(p.x, p.z), tick, grove.active_cells)
+	hud.update_readout(walker, land.class_at(p.x, p.z), tick, grove.active_cells, guided, at_start)
 
 
 func _physics_process(delta: float) -> void:
 	advance(delta)
 
 
-func advance(delta: float, frame: Dictionary = {}) -> void:
+func advance(delta: float) -> void:
 	if suspended or not initialized:
 		return
-	walker.step_player(delta, frame)
+	if guided:
+		walker.step_player(delta, replay.sample(guide_tick))
+		guide_tick += 1
+		if guide_tick == 300 * SharedReplay.TICK_HZ:
+			guided = false
+	else:
+		walker.step_player(delta)
 	tick += 1
 	var p := walker.global_position
 	grove.update_focus(p, float(tick) / 60.0)
+	cover.update_focus(p, float(tick) / 60.0)
 	coast.update_view(walker.camera.global_position, float(tick) / 60.0)
 	sound.listen(p, walker.is_on_floor(), walker.swimming, land.class_at(p.x, p.z), delta)
 	if tick % 3 == 0:

@@ -4,7 +4,7 @@ extends Node3D
 ## One frozen dawn for both free exploration and the landscape rehearsal.
 const WATER := preload("res://ocean.gdshader")
 const DAWN := preload("res://sky.gdshader")
-const SUN_DIRECTION := Vector3(-0.9155, 0.3907, 0.0962)
+const SUN_DIRECTION := Vector3(-0.7464, 0.2250, 0.6263)
 
 var environment := Environment.new()
 var sea := MeshInstance3D.new()
@@ -16,8 +16,9 @@ func build() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "MorningSun"
 	sun.basis = Basis.looking_at(-SUN_DIRECTION.normalized(), Vector3.UP)
-	sun.light_color = Color(1.0, 0.885, 0.73)
-	sun.light_energy = 1.75
+	sun.light_color = Color(1.0, 0.855, 0.70)
+	sun.light_energy = 2.1
+	sun.light_specular = 0.47
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 80.0
@@ -34,7 +35,7 @@ func build() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.8
+	environment.ambient_light_energy = 1.40
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = 1.0
@@ -74,10 +75,10 @@ func build() -> void:
 func _set_submerged(value: bool) -> void:
 	underwater = value
 	water.set_shader_parameter("submerged", value)
-	environment.fog_light_color = Color(0.11, 0.44, 0.51) if value else Color(0.82, 0.86, 0.90)
-	environment.fog_density = 0.12 if value else 0.00072
-	environment.fog_sky_affect = 0.90 if value else 0.14
-	environment.fog_sun_scatter = 0.02 if value else 0.15
+	environment.fog_light_color = Color(0.11, 0.44, 0.51) if value else Color(0.64, 0.73, 0.80)
+	environment.fog_density = 0.12 if value else 0.00051
+	environment.fog_sky_affect = 0.90 if value else 0.025
+	environment.fog_sun_scatter = 0.02 if value else 0.025
 
 
 func update_view(camera_position: Vector3, time_s: float) -> void:

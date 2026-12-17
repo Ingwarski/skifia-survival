@@ -66,7 +66,7 @@ func _exercise() -> void:
 	for i in range(6):
 		await physics_frame
 		game.advance(1.0 / 60.0)
-	check(game.tick == 30 and player.global_position == saved and game.hud.panel.visible, "Pause")
+	check(game.tick == 30 and player.global_position == saved and game.hud.panel.visible and Engine.max_fps == 10, "Pause")
 	game.hud.switch_language()
 	check(game.hud.back.text == "Resume", "English controls")
 	game.hud.switch_language()
@@ -74,7 +74,9 @@ func _exercise() -> void:
 	game.set_suspended(false)
 	player.look(Vector2(1250, 1300))
 	check(absf(player.pitch_deg + 89.0) < 0.001 and absf(player.yaw_deg - 9.59) < 0.01, "Camera wrap/clamp")
-	var replay := SharedReplay.decode(FileAccess.get_file_as_string("res://fixture/input_and_camera_replay.json"))
+	_key(KEY_T, true)
+	_key(KEY_T, false)
+	check(game.guided, "Start guided movement at spawn")
 	var route: Array = JSON.parse_string(FileAccess.get_file_as_string("res://route.json"))
 	var peak_error := 0.0
 	var high_y := 0.0
@@ -84,8 +86,7 @@ func _exercise() -> void:
 	var misses := 0
 	for t in range(18000):
 		await physics_frame
-		var command := replay.sample(t)
-		game.advance(1.0 / 60.0, command)
+		game.advance(1.0 / 60.0)
 		var p := player.global_position
 		if not p.is_finite() or p.y < -6:
 			check(false, "Lost contact at tick %d" % t)
@@ -111,10 +112,50 @@ func _exercise() -> void:
 	check(misses == 0, "Movement exceeded requested limits")
 	check(high_y >= 93.0 and wet_ticks > 2300 and not player.swimming, "Incomplete sea to ridge traversal")
 	check(min_cells > 0 and min_cells < max_cells, "No change in streaming")
+	check(game.guide_tick == 18000 and not game.guided, "Guided leg must hand back control")
+	game.toggle_guide()
+	check(not game.guided, "Cannot restart by teleporting to the beach")
+	await _manual_input(player)
 	game.tick = game.LIMIT_TICKS - 1
 	game.advance(1.0 / 60.0)
 	game.set_suspended(false)
 	check(game.suspended and not game.hud.back.visible, "Test must stop at fifteen minutes")
+
+
+func _key(code: Key, pressed: bool) -> void:
+	var input := InputEventKey.new()
+	input.keycode = code
+	input.physical_keycode = code
+	input.pressed = pressed
+	Input.parse_input_event(input)
+	Input.flush_buffered_events()
+
+
+func _manual_input(player: Walker) -> void:
+	# Exercise the keyboard path only after the timed reference has finished.
+	var start := player.global_position
+	_key(KEY_W, true)
+	for t in range(60):
+		await physics_frame
+		game.advance(1.0/60.0)
+	var mid := player.global_position
+	_key(KEY_SHIFT, true)
+	for t in range(60):
+		await physics_frame
+		game.advance(1.0/60.0)
+	var finish := player.global_position
+	_key(KEY_SHIFT, false)
+	_key(KEY_W, false)
+	_key(KEY_SPACE, true)
+	var lift := 0.0
+	for t in range(75):
+		await physics_frame
+		game.advance(1.0/60.0)
+		lift = maxf(lift, player.global_position.y - finish.y)
+	_key(KEY_SPACE, false)
+	print("CONTROL_CHECK walk_m=%.2f run_m=%.2f jump_m=%.2f" % [start.distance_to(mid), mid.distance_to(finish), lift])
+	check(start.distance_to(mid) > 2.5 and mid.distance_to(finish) > 5.0, "Physical walk or run input")
+	check(lift > 0.65 and player.is_on_floor(), "Physical jump and landing")
 
 
 func _views() -> void:
@@ -131,7 +172,9 @@ func _views() -> void:
 		camera.global_position = Vector3(pose[1], y, pose[2])
 		camera.rotation_degrees = Vector3(pose[4], -pose[3], 0)
 		game.grove.update_focus(camera.global_position)
+		game.cover.update_focus(camera.global_position, 5)
 		game.coast.update_view(camera.global_position, 5)
+		check(game.coast.underwater == (pose[0] == "below"), "Waterline transition")
 		game.hud.overlay.visible = pose[0] == "beach"
 		game.hud.menu(pose[0] == "menu", false)
 		for i in range(4):

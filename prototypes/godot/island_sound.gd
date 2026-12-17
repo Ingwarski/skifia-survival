@@ -19,6 +19,9 @@ var _previous := Vector3.ZERO
 var _tracking := false
 var _was_swimming := false
 var _paused := false
+# The server and software renderer have no audio device draining the mix.
+# Generate the same samples there without queuing playback on a dummy driver.
+var _audible := DisplayServer.get_name() != "headless" and not OS.get_cmdline_args().has("Dummy")
 
 
 func build() -> void:
@@ -32,7 +35,7 @@ func build() -> void:
 	_wind.stream = _air(60000, false)
 	for voice in [_surf, _wind]:
 		voice.volume_db = -80.0
-		voice.autoplay = true
+		voice.autoplay = _audible
 		add_child(voice)
 	for foot in _feet:
 		add_child(foot)
@@ -100,7 +103,8 @@ func listen(position_m: Vector3, grounded: bool, swimming: bool, biome: int, del
 	foot.stream = _sounds[surface]
 	foot.volume_db = -12.0 + pace * 3.0 - submerged * 11.0 + _rng.randf_range(-1.0, 1.0)
 	foot.pitch_scale = _rng.randf_range(0.94, 1.07) * (1.0 - 0.4 * submerged)
-	foot.play()
+	if _audible:
+		foot.play()
 
 
 func _wave(bytes: PackedByteArray, loop: bool) -> AudioStreamWAV:

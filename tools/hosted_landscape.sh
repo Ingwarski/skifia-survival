@@ -14,7 +14,7 @@ verify() {
   printf '%s  %s\n' "$1" "$2" | shasum -a 256 -c -
 }
 check_log() {
-  if grep -Ei 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|Parse Error:' "$1"; then exit 1; fi
+  if grep -Ei 'SCRIPT ERROR:|SHADER ERROR:|ObjectDB instances were leaked|^ERROR:|Parse Error:' "$1"; then exit 1; fi
 }
 for notice in LICENSE.txt COPYRIGHT.txt; do
   fetch "$legal/$notice" "$scratch/legal/$notice"
@@ -28,7 +28,7 @@ case "$1" in
     cd "$scratch/project"
     "$engine" --headless --editor --quit 2>&1 | tee ../import.log
     check_log ../import.log
-    timeout 150 "$engine" --headless --fixed-fps 60 --script res://landscape_probe.gd 2>&1 | tee ../route.log
+    timeout 150 "$engine" --verbose --headless --fixed-fps 60 --script res://landscape_probe.gd 2>&1 | tee ../route.log
     grep -Fx ISLAND_PROBE_OK ../route.log
     check_log ../route.log
     ;;
@@ -40,7 +40,7 @@ case "$1" in
       sudo apt-get -qq update
       sudo apt-get -qq install -y xvfb xauth mesa-vulkan-drivers
     fi
-    timeout 150 xvfb-run -a "$engine" --windowed --resolution 960x600 --rendering-method forward_plus \
+    timeout 150 xvfb-run -a "$engine" --verbose --windowed --resolution 960x600 --rendering-method forward_plus \
       --rendering-driver vulkan --audio-driver Dummy --script res://landscape_probe.gd -- --views 2>&1 | tee ../render.log
     grep -Fx ISLAND_PROBE_OK ../render.log
     grep -F 'RENDER_CHECK forward_plus vulkan' ../render.log
@@ -65,7 +65,7 @@ case "$1" in
     "$engine" --headless --path "$scratch/project" --export-release macOS "$out/Скіфія.app" 2>&1 | tee "$scratch/export.log"
     check_log "$scratch/export.log"
     python3 tools/package_prototype.py "$out/Скіфія.app" "$out/Skifia-Prototype-A.zip" | tee "$out/package.json"
-    "$out/Скіфія.app/Contents/MacOS/Скіфія" --headless --fixed-fps 60 --quit-after 100 2>&1 | tee "$scratch/smoke.log"
+    "$out/Скіфія.app/Contents/MacOS/Скіфія" --verbose --headless --fixed-fps 60 --quit-after 100 2>&1 | tee "$scratch/smoke.log"
     grep -F 'ISLAND_A_READY seed=1701 fps_cap=30 physics_hz=60 tiles=64 trees=1800 rocks=240' "$scratch/smoke.log"
     check_log "$scratch/smoke.log"
     ;;

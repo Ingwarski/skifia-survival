@@ -38,7 +38,11 @@ func _label(parent: Node, label: Label, size: int, color: Color = PAPER) -> void
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_shadow_color", Color(0.015, 0.04, 0.045, 0.9))
-	label.add_theme_constant_override("shadow_outline_size", 3)
+	label.add_theme_constant_override("shadow_outline_size", 1)
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	label.add_theme_color_override("font_outline_color", Color(0.008, 0.024, 0.019, 0.85))
+	label.add_theme_constant_override("outline_size", 4)
 
 
 func _button(button: Button, action: Callable, primary := false) -> void:
@@ -82,7 +86,7 @@ func build() -> void:
 
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.color = Color(0.022, 0.06, 0.069, 0.84)
+	panel.color = Color(0.022, 0.06, 0.069, 0.74)
 	var center := CenterContainer.new()
 	panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -129,6 +133,8 @@ func switch_language() -> void:
 
 func menu(open: bool, finished: bool) -> void:
 	panel.visible = open
+	if not open:
+		get_viewport().gui_release_focus()
 	_finished = finished
 	back.visible = not finished
 	back.text = _text("Продовжити", "Resume")
@@ -142,7 +148,7 @@ func menu(open: bool, finished: bool) -> void:
 			"WASD   Move         Shift   Run         Mouse   Look\nSpace   Jump or surface         Ctrl   Dive\nF1   Statistics         F2   Language         H   Interface")
 
 
-func update_readout(player: Walker, biome: int, tick: int, cells: int) -> void:
+func update_readout(player: Walker, biome: int, tick: int, cells: int, guided: bool, at_start: bool) -> void:
 	var yaw := player.yaw_deg
 	var directions := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 	if lang == 0:
@@ -157,7 +163,11 @@ func update_readout(player: Walker, biome: int, tick: int, cells: int) -> void:
 			"WASD   Move     Shift   Run     Space   Jump     Esc   Menu     F2   Українська")
 	if player.swimming:
 		hints.text = _text("Ctrl   Пірнути     Пробіл   Спливти", "Ctrl   Dive     Space   Surface")
-	hints.visible = tick < 720 or player.swimming
+	if at_start:
+		hints.text += _text("     T   Маршрут", "     T   Guided route")
+	if guided:
+		hints.text = _text("Маршрут   /   T   Перейти до ручного керування", "Guided route   /   T   Take control")
+	hints.visible = tick < 720 or player.swimming or guided or at_start
 	stats.visible = diagnostics
 	if diagnostics:
 		stats.text = "%02d:%02d    %d FPS\nX %.1f   Z %.1f\n%s %d" % [tick / 3600, (tick / 60) % 60,
