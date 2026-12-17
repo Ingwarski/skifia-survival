@@ -33,7 +33,7 @@ Press **T** at spawn for a guided walk. Move the mouse to look around. If the cu
 
 [Landscape, movement and Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) · [Ландшафт, пересування й налаштування Unity Personal](docs/testing/UNITY_LANDSCAPE_UK.md) · [Hosted verification](https://github.com/Ingwarski/skifia-survival/actions/runs/50162869760)
 
-Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The owner-only Mac workflow runs after activation. It checks collisions and the route before exporting an offline Apple Silicon app. No Unity Editor installation is needed on the target Mac.
+Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The owner-only Mac workflow checks two environment secrets before requesting a Unity Personal seat on GitHub. It checks collisions and the route before exporting an offline Apple Silicon app. No Unity Editor installation is needed on the target Mac.
 
 ## Test island · 1701
 

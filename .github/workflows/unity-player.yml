@@ -25,24 +25,35 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' && github.event.repository.private == false &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    environment:
+      name: unity-personal
+      deployment: false
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - name: Check activation and temporary runner space before download
+      - name: Check for both secrets and enough temporary runner space
         env:
           BUILD: ${{ inputs.approved }}
-          READY: ${{ secrets.UNITY_LICENSE != '' && secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
+          READY: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
           REVIEW_CERT: ${{ inputs.review_certificate }}
         run: |
           if [[ "$BUILD" == true && "$READY" != true ]]; then
-            echo "::error::Unity Personal setup required. See docs/testing/UNITY_LANDSCAPE.md"
+            echo "::error::Add both Unity ID secrets to the unity-personal environment. See docs/testing/UNITY_LANDSCAPE.md"
             exit 1
           fi
           if [[ -n "$REVIEW_CERT" ]]; then
             printf '%s' "$REVIEW_CERT" | openssl base64 -A -d | openssl x509 -noout -checkend 86400
           fi
           test "$(uname -m)" = arm64
-          echo "Host architecture $(uname -m). Activation configured $READY. Build requested $BUILD."
+          echo "Host architecture $(uname -m). Both secrets present $READY. Build requested $BUILD."
+          if [[ "$BUILD" != true ]]; then
+            echo 'Preflight only. No Unity sign-in, Editor installation or build.' >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$READY" == true ]]; then
+              echo 'Both Unity ID secrets are present.' >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo 'Unity ID setup is incomplete. Check the unity-personal environment.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           python3 - <<'PY'
           import shutil
           # Hosted installer plus expanded Editor, module, import, app and packaging.
@@ -59,10 +70,11 @@ jobs:
       - name: Import URP, run character and island probes, export the offline app
         if: inputs.approved
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6
+        # On macOS, GameCI v0.1.82 selects Personal with just these two
+        # credentials. Supplying a .ulf would select file activation first.
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           cliVersion: v0.1.82
           projectPath: UnityTrial

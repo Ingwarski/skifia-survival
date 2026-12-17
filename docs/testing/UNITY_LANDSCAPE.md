@@ -8,22 +8,22 @@ This is the second implementation of the south beach, shallows, forest and snowy
 
 ## Set up Unity Personal once
 
-The owner handles the account and terms. Keep the Editor, platform modules, project import and build cache on GitHub. The Mac needs only [Unity Hub](https://unity.com/download) for this activation method. Skip the Editor download and project creation prompts. Check the [available space and temperature](ENGINE_EVALUATION_PROTOCOL.md#eval-02) before downloading even the Hub.
+Keep the Editor, import cache and builds on GitHub. On macOS the pinned [GameCI v0.1.82 activation script](https://github.com/game-ci/cli/blob/v0.1.82/dist/platforms/mac/steps/activate.sh#L234-L351) can request a Personal seat with a Unity ID. Supplying a license file changes the [activation method](https://github.com/game-ci/cli/blob/v0.1.82/dist/platforms/mac/steps/licensing_method.sh#L59-L82). Leave the file out. Start without installing anything on the target Mac.
 
-1. Check [Personal eligibility](https://unity.com/products/unity-personal). Sign in with a Unity ID in the Hub. Open **Settings → Licenses**. If Personal is missing, choose **Add license → Get a free personal license**. Review the terms before agreeing. See [Unity's license instructions](https://docs.unity.com/en-us/hub/manage-license).
-2. In Finder press **Shift + Command + G** and enter `/Library/Application Support/Unity/`. Find `Unity_lic.ulf`. Keep the full file private. If it is missing, refresh Licenses and check [GameCI activation](https://game.ci/docs/github/activation/).
-3. Open this repository's [Actions secrets](https://github.com/Ingwarski/skifia-survival/settings/secrets/actions). Choose **New repository secret** for each row. Use the Secrets tab. Never put these values in chat, issue text, repository files, variables, workflow inputs or Drive. A trusted workflow and its dependencies can read the credentials during activation. Review the [pinned build workflow](../../.github/workflows/unity-player.yml) before granting access.
+1. Check [Personal eligibility](https://unity.com/products/unity-personal) and review the [Unity Editor terms](https://unity.com/legal/editor-terms-of-service/software). Sign in with a Unity ID that has its own password and a Personal entitlement. A social login alone cannot answer the runner's password prompt. Keep account security enabled.
+2. Open [GitHub Environments](https://github.com/Ingwarski/skifia-survival/settings/environments) and select `unity-personal`. Under **Environment secrets**, choose **Add environment secret** for each row. The environment allows the `main` branch only. Keep the values out of chat, variables, repository files, workflow inputs and Drive. Only enter them on GitHub. The [build action](../../.github/workflows/unity-player.yml) and its dependencies receive them during an approved run. Review changes to that workflow before running it.
 
 | Secret name | Private value |
 | --- | --- |
-| `UNITY_LICENSE` | Full plain text of `Unity_lic.ulf`, including its XML tags |
-| `UNITY_EMAIL` | Email address of the same Unity ID |
-| `UNITY_PASSWORD` | That Unity ID's password |
+| `UNITY_EMAIL` | Unity ID email address |
+| `UNITY_PASSWORD` | Password for the same Unity ID |
 
-4. Clear any clipboard copy. Sign out of the Hub after saving the license to release the local Personal seat. Close the Hub. Leave account security enabled. If sign-in fails, stop and review the activation error privately.
-5. Tell the assistant only that setup is complete. Review the terms for installation on the hosted runner before authorizing a build. The owner-only [Mac workflow](https://github.com/Ingwarski/skifia-survival/actions/workflows/unity-player.yml) runs manually on `main`. Its installer accepts the Editor terms during installation. Leave the approval box clear to check the hosted Mac and stage inputs without installing the Editor. Ordinary pushes use no Unity credentials.
+3. Run the [Mac workflow](https://github.com/Ingwarski/skifia-survival/actions/workflows/unity-player.yml) on `main` with approval **unchecked**. This reports whether both secrets exist, checks the hosted Mac's available space and stages the project. It cannot verify the password or activate Unity.
+4. When ready, the owner may approve the hosted installation and build. The installer accepts the Editor terms automatically. Close other Unity Editor sessions using this seat first. Only the owner can dispatch the workflow. It runs one build at a time. GameCI [attempts to return the seat](https://github.com/game-ci/cli/blob/v0.1.82/dist/platforms/mac/entrypoint.sh#L59-L87) at the end. Routine pushes use no Unity credentials.
 
-For a private app, supply only the owner's **public** review certificate in the workflow's certificate field. The assistant can prepare this when arranging the build. With the field blank, the workflow tests the app and discards it. With a certificate it keeps only the encrypted ZIP for 1 day. Keep the private key off GitHub. Remove the repository secrets when hosted Unity builds are no longer needed.
+If Unity asks for device verification or a second factor, stop and review the account privately. If there is no Personal entitlement, follow [Unity's Hub instructions](https://docs.unity.com/en-us/hub/manage-license) after checking [space and temperature](ENGINE_EVALUATION_PROTOCOL.md#eval-02). Skip the Editor download and sign out of the Hub to release the local seat. Never share a password, verification code or license file in a support request.
+
+For a private app use the owner's **public** review certificate in the certificate field. With the field blank, the workflow tests the app and discards it. With a certificate it keeps only the encrypted ZIP for 1 day. Keep the private key off GitHub. Remove the environment secrets when hosted builds are no longer needed.
 
 ## Play the comparison
 

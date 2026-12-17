@@ -1,5 +1,10 @@
 # Change history
 
+## 2026-12-18 · Unity Personal on the hosted Mac
+
+- Restricted the manual Unity workflow to the `unity-personal` environment on `main`. The pinned macOS client can request a Personal seat with a Unity ID. Removed the local license file requirement.
+- The default run checks secret presence and runner space and stages the project. Sign-in, installation and export require separate owner approval. See the [English](docs/testing/UNITY_LANDSCAPE.md) and [Ukrainian](docs/testing/UNITY_LANDSCAPE_UK.md) setup guides.
+
 ## 2026-12-17 · Unity Prototype A
 
 - Added the Unity 6 URP landscape, 60 Hz controller, first-person view, bilingual controls, animated coast, forest and original procedural sound. The existing Godot app and shared island inputs are unchanged.
