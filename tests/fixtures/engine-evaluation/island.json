@@ -1,0 +1,85 @@
+{
+  "protocol_edition": 1,
+  "status": "proposed",
+  "candidates": [
+    {"engine": "Godot 4.8", "renderer": "Forward+"},
+    {"engine": "Unity 6", "renderer": "URP Forward"}
+  ],
+  "host": {
+    "model": "MacBook Air M1",
+    "unified_memory_gb": 16,
+    "internal_display_hz": 60,
+    "input": ["keyboard", "external_mouse"],
+    "build": "offline_arm64_release"
+  },
+  "rendering": {
+    "driver": "Metal",
+    "scene_px": [1600, 1000],
+    "output_and_ui_px": [2560, 1600],
+    "cap_fps": 60,
+    "dynamic_resolution": false,
+    "automatic_quality": false,
+    "generated_frames": false
+  },
+  "safety": {
+    "startup_reserve_bytes": 10000000000,
+    "nominal_before_start_s": 300,
+    "memory_pressure_at_start": "green",
+    "sample_interval_s": 1,
+    "max_disk_check_interval_s": 30,
+    "stop_thermal_states": ["serious", "critical"],
+    "stop_on_red_memory_pressure": true,
+    "stop_on_yellow_memory_pressure_s": 30,
+    "stop_on_missing_signals": true,
+    "stop_on_insufficient_space": true
+  },
+  "island": {
+    "size_m": [1500, 1500],
+    "industrial_sites": 1,
+    "furnished_bases": 1,
+    "vehicles": 1,
+    "continuous_production": true,
+    "reset_between_laps": false
+  },
+  "lap_seconds": 600,
+  "trials": {
+    "sustained": {"laps": 6},
+    "thermal": {"laps": 9}
+  },
+  "scenes": [
+    {
+      "id": "ordinary", "start_s": 0, "end_s": 120,
+      "target_fps": 60, "minimum_fps": 50,
+      "work": ["clear_dawn", "beach_walk", "swim", "animated_ocean", "forest_path"]
+    },
+    {
+      "id": "dense", "start_s": 120, "end_s": 300,
+      "target_fps": 60, "minimum_fps": 45,
+      "work": ["run", "pines", "rocks", "snowy_ridge", "streaming", "moving_wildlife"]
+    },
+    {
+      "id": "industrial", "start_s": 300, "end_s": 480,
+      "target_fps": 50, "minimum_fps": 40,
+      "active_site_npcs": 20,
+      "work": ["harbour_dusk", "yard_crossing", "inventory_transfer", "board_at_jetty"]
+    },
+    {
+      "id": "exceptional", "start_s": 480, "end_s": 600,
+      "target_fps": 45, "minimum_fps": 30,
+      "work": ["storm", "drive_circuit", "park_at_jetty", "production", "door", "return_to_beach"]
+    }
+  ],
+  "bindings": {
+    "seed": 1701,
+    "terrain_and_biomes_sha256": null,
+    "asset_register_sha256": null,
+    "placements_and_paths_sha256": null,
+    "initial_world_sha256": null,
+    "input_and_camera_replay_sha256": null,
+    "simulation_and_weather_sha256": "2d09f539ff2fc608398901076b2823b8f13b8980cd7c9cd2b506fd11957a20d5",
+    "checkpoint_tolerances_sha256": null,
+    "matched_settings_sha256": null,
+    "godot_build_sha256": null,
+    "unity_build_sha256": null
+  }
+}

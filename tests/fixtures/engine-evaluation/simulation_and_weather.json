@@ -1,0 +1,20 @@
+{
+  "status": "proposed",
+  "weather_loop_s": 600,
+  "segments": [
+    {"scene": "ordinary", "start_s": 0, "end_s": 120, "weather": "clear_dawn"},
+    {"scene": "dense", "start_s": 120, "end_s": 300, "weather": "clear_daylight"},
+    {"scene": "industrial", "start_s": 300, "end_s": 480, "weather": "dusk_before_storm"},
+    {"scene": "exceptional", "start_s": 480, "end_s": 600, "weather": "storm_clearing_to_dawn"}
+  ],
+  "production": {
+    "reset_between_laps": false,
+    "tick_s": 60,
+    "energy_per_tick": 4,
+    "blanks_per_tick": 2,
+    "fittings_per_tick": 1,
+    "initial_energy": 360,
+    "initial_blanks": 180,
+    "output_capacity": 90
+  }
+}
