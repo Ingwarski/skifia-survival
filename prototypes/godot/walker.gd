@@ -5,9 +5,12 @@ extends CharacterBody3D
 const RADIUS := 0.32
 const HEIGHT := 1.80
 const EYE_HEIGHT := 1.62
+const CROUCH_HEIGHT := 1.20
+const STANCE_SPEED := 4.0
 const FLOAT_Y := -1.30
-const WALK_SPEED := 3.0
-const RUN_SPEED := 5.5
+const WALK_SPEED := 3.5
+const RUN_SPEED := 6.4
+const CROUCH_SPEED := 1.8
 const SWIM_SPEED := 2.1
 const GRAVITY := 19.6
 const LOOK_DEGREES_PER_PIXEL := 0.10
@@ -16,7 +19,15 @@ var camera: Camera3D
 var yaw_deg: float
 var pitch_deg: float
 var swimming := false
+var crouching := false
 var locomotion := "foot"
+var _capsule := CapsuleShape3D.new()
+var _collider := CollisionShape3D.new()
+var _headroom := PhysicsShapeQueryParameters3D.new()
+var _toggle_crouch := false
+var _toggle_sprint := false
+var _crouch_latched := false
+var _sprint_latched := false
 var _land: Landscape
 var _stride := Vector3.ZERO
 var _space_held := false
@@ -28,13 +39,19 @@ func build(land: Landscape, player: Dictionary) -> void:
 	floor_constant_speed = true
 	floor_snap_length = 0.28
 
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = RADIUS
-	capsule.height = HEIGHT
-	var collider := CollisionShape3D.new()
-	collider.shape = capsule
-	collider.position.y = HEIGHT * 0.5
-	add_child(collider)
+	_capsule.radius = RADIUS
+	_capsule.height = HEIGHT
+	_collider.shape = _capsule
+	_collider.position.y = HEIGHT * 0.5
+	add_child(_collider)
+	# Sweep the top hemisphere from crouch to standing. Keep the feet and
+	# terrain out of the query so the floor cannot block standing up.
+	var overhead := CapsuleShape3D.new()
+	overhead.radius = RADIUS
+	overhead.height = HEIGHT - CROUCH_HEIGHT + 2.0 * RADIUS
+	_headroom.shape = overhead
+	_headroom.exclude = [get_rid()]
+	_headroom.collision_mask = collision_mask
 
 	var x: float = player.position_m[0]
 	var z: float = player.position_m[1]
@@ -61,12 +78,55 @@ func look(relative: Vector2) -> void:
 			pitch_deg - relative.y * LOOK_DEGREES_PER_PIXEL)
 
 
+func set_crouch_toggle(enabled: bool) -> void:
+	_toggle_crouch = enabled
+	_crouch_latched = false
+
+
+func set_sprint_toggle(enabled: bool) -> void:
+	_toggle_sprint = enabled
+	_sprint_latched = false
+
+
+func press_modifier(key: Key) -> void:
+	if swimming:
+		return
+	if (key == KEY_CTRL or key == KEY_C) and _toggle_crouch:
+		_crouch_latched = not _crouch_latched
+	elif key == KEY_SHIFT and _toggle_sprint:
+		_sprint_latched = not _sprint_latched
+
+
+func _update_stance(delta: float, manual: bool) -> void:
+	if swimming or not manual:
+		_crouch_latched = false
+		_sprint_latched = false
+	var held := Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C)
+	var lower := manual and not swimming and (_crouch_latched if _toggle_crouch else held)
+	if not lower and not crouching:
+		return
+	if not lower:
+		var centre := global_position + Vector3.UP * ((HEIGHT + CROUCH_HEIGHT) * 0.5 - RADIUS)
+		_headroom.transform = Transform3D(Basis.IDENTITY, centre)
+		lower = not get_world_3d().direct_space_state.intersect_shape(_headroom, 1).is_empty()
+	var target := CROUCH_HEIGHT if lower else HEIGHT
+	if not is_equal_approx(_capsule.height, target):
+		# The eye and collision volume move together, with the feet fixed.
+		_capsule.height = move_toward(_capsule.height, target, STANCE_SPEED * delta)
+		_collider.position.y = 0.5 * _capsule.height
+		camera.position.y = _capsule.height - (HEIGHT - EYE_HEIGHT)
+	crouching = not is_equal_approx(_capsule.height, HEIGHT)
+
+
 func _keyboard_wish() -> Vector3:
 	var x := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
 	var z := int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
-	var speed := RUN_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else WALK_SPEED
+	var sprint := _sprint_latched if _toggle_sprint else Input.is_physical_key_pressed(KEY_SHIFT)
+	var speed := RUN_SPEED if sprint else WALK_SPEED
 	if swimming:
 		speed = SWIM_SPEED
+	elif crouching:
+		speed = CROUCH_SPEED
 	var local := Vector3(x, 0.0, z).normalized()
 	return local.rotated(Vector3.UP, -deg_to_rad(yaw_deg)) * speed
 
@@ -105,6 +165,7 @@ func _ground_velocity() -> Vector3:
 func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> void:
 	_water_state()
 	var manual := frame.is_empty()
+	_update_stance(delta, manual)
 	var wish: Vector3
 	if manual:
 		wish = _keyboard_wish()
@@ -113,7 +174,7 @@ func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> v
 			_aim(frame.yaw_deg, frame.pitch_deg)
 		wish = frame.wish_velocity
 	var pressed := manual and Input.is_physical_key_pressed(KEY_SPACE)
-	var jump := pressed and not _space_held and is_on_floor() and not swimming
+	var jump := pressed and not _space_held and is_on_floor() and not swimming and not crouching
 	_space_held = pressed
 	var acceleration := 24.0 if is_on_floor() else 6.0
 	if swimming:

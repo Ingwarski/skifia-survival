@@ -54,13 +54,14 @@ func pause_sound(paused: bool) -> void:
 		foot.stream_paused = paused
 
 
-func listen(position_m: Vector3, grounded: bool, swimming: bool, biome: int, delta: float) -> void:
+func listen(player: Walker, biome: int, delta: float) -> void:
 	if _paused or delta <= 0.0 or _sounds.is_empty():
 		return
 	_time += delta
+	var position_m := player.global_position
+	var swimming := player.swimming
 	var y := position_m.y
-	# Feet at -1.30 m when floating. The player's eye is 1.62 m above them.
-	var submerged := smoothstep(1.55, 1.85, -y)
+	var submerged := smoothstep(-0.07, 0.23, -player.camera.global_position.y)
 	var shore := 1.0 - smoothstep(0.0, 10.0, y)
 	var swell := sin(_time * 0.95) * 3.5 + sin(_time * 1.41) * 1.6
 	var gust := sin(_time * 0.45) * 2.8 + sin(_time * 1.16)
@@ -78,13 +79,16 @@ func listen(position_m: Vector3, grounded: bool, swimming: bool, biome: int, del
 		_tracking = true
 		_distance = 0.0
 		return
-	if not swimming and not grounded:
+	if not swimming and not player.is_on_floor():
 		_distance = 0.0
 		return
 	var travel := movement.length() if swimming else Vector2(movement.x, movement.z).length()
 	var speed := travel / delta
 	var pace := smoothstep(2.0, 5.8, speed)
 	var stride := 1.35 if swimming else lerpf(0.88, 1.65, pace)
+	var soft_step := player.crouching and not swimming
+	if soft_step:
+		stride = 0.70
 	if speed <= 0.12 and not entered:
 		return
 	_distance += travel
@@ -102,6 +106,8 @@ func listen(position_m: Vector3, grounded: bool, swimming: bool, biome: int, del
 	_next_foot = 1 - _next_foot
 	foot.stream = _sounds[surface]
 	foot.volume_db = -12.0 + pace * 3.0 - submerged * 11.0 + _rng.randf_range(-1.0, 1.0)
+	if soft_step:
+		foot.volume_db -= 6.0
 	foot.pitch_scale = _rng.randf_range(0.94, 1.07) * (1.0 - 0.4 * submerged)
 	if _audible:
 		foot.play()

@@ -12,17 +12,22 @@ Use the verified owner build only after the [space and temperature checks](ENGIN
 
 | Input | Effect |
 | --- | --- |
-| W A S D and external mouse | Walk and look around. If the pointer is visible during play, left-click once in the game to capture it again. |
-| Hold Shift | Run |
+| W A S D and external mouse | Walk at 3.5 m/s or swim at 2.1 m/s. Move the mouse to look around. If the pointer appears during play, left-click to capture it again. |
+| Hold Shift on land | Sprint at 6.4 m/s. |
+| Hold Ctrl or C on land | Crouch and move at 1.8 m/s, even with Shift held. Release to stand once there is room overhead. |
 | Space | Jump on land or surface in water |
-| Hold Control in water | Dive. Release to float back up. |
-| T at the start | Follow the first 5 minutes of the [shared replay](TRIAL_REPLAY.md) under normal physics. Move the mouse to look around while the walk continues. Press T again or use movement keys to take over walking. |
-| Escape | Pause, resume, adjust mouse sensitivity, toggle **Sharper image**, change language or quit |
+| Hold Ctrl while swimming | Dive. Release to float back up. |
+| T at the start | Follow the first 5 minutes of the [shared replay](TRIAL_REPLAY.md) at the recorded pace. Move the mouse to look around. Press T again, move or crouch to take control. |
+| Escape | Pause, resume, change sprint and crouch controls, adjust mouse sensitivity, toggle **Sharper image**, change language or quit |
 | F1 / F2 / H | Toggle statistics, switch Ukrainian and English, or hide the display. Use Fn with the function keys if required. |
 
 **First trip.** On the beach, turn left and right, then look up and down with the interface visible. Check the compass. Press Escape, move the sensitivity slider and click Resume. Check that moving the mouse in the menu left the view still and that you can turn again. Repeat after switching away from the app and returning. When paused or unfocused the simulation clock, listener and wind stop. Resume explicitly.
 
-Start the guided leg before walking. Leave the mouse still for the scripted camera. Moving it gives you control of the view for the rest of the trip. The walk ends at the harbour approach. Turning it off keeps the current position. Relaunch to start a new route. On a separate manual trip, jump, swim, dive and turn quickly across the forest edge. After 15 minutes of simulation the test ends. Exit and let the Mac cool. A stopped or interrupted run cannot count toward acceptance.
+Start the guided leg before walking. Leave the mouse still for the scripted camera. Moving it gives you control of the view for the rest of the trip. The walk ends at the harbour approach. Turning it off keeps the current position. Relaunch to start a new route.
+
+**Manual movement.** Walk, sprint and crouch along the same stretch of beach. Check that the view lowers smoothly and your feet stay planted when changing stance in place. Stand and jump, then swim, dive and try sharp turns at the forest edge. In the pause menu, try the separate toggle options for sprint and crouch. Tap once to start and again to stop. Both default to hold on each launch. Diving always requires holding Ctrl.
+
+After 15 minutes of simulation the test ends. Exit and let the Mac cool. A stopped or interrupted run cannot count toward acceptance.
 
 **Picture.** The default scene fits within 1600 × 1000 pixels. Smaller windows use their full resolution. **Sharper image** raises the ceiling to 1920 × 1200 for this session and can increase power use. The interface stays at output resolution. Both modes use 2× MSAA and FXAA. Compare pine tips, stone edges, the snow line and the surf while turning slowly. Record the setting and any remaining shimmer or sharp corners.
 
@@ -35,6 +40,7 @@ The [workflow](../../.github/workflows/baseline.yml) uses standard public runner
 | Check | Evidence and boundary |
 | --- | --- |
 | Godot 4.8 stable on Linux | Replay 18000 ticks of Jolt physics. Compare 300 one-second positions, swimming state and view angles with the shared reference. Check seam, tree and rock contacts, pause, language, movement input and return to manual control. |
+| Manual movement in Godot | Check the walking, sprinting and crouching speeds. Crouching reduces the collision capsule height from 1.8 to 1.2 m and eye height from 1.62 to 1.02 m. Request standing under a low ceiling. The player should stay crouched until clear. |
 | Forward+ software Vulkan | Capture the beach, forest, ridge, underwater view and menu with an independent inspection camera. Check for rendering errors and empty frames. Review the images separately. Return to the player camera for the mouse check. |
 | Mouse input on Linux and macOS | Send synthetic motion and clicks through a game window with the interface visible. Check normal look, sensitivity, resume, pointer recapture, simulated focus loss and guided look. The hosted Mac window uses OpenGL with drawing disabled for input testing. The exported game still requests Metal. |
 | macOS arm64 export | Use the [export preset](../../prototypes/godot/export_presets.cfg) with the matching template. [Check](../../tools/package_prototype.py) the executable architecture, bundle, ad hoc signature, unpacked size, hashes and ZIP round trip. Launch the packaged app headlessly to verify startup and floor contact. |

@@ -118,6 +118,9 @@ func _exercise() -> void:
 	game.toggle_guide()
 	check(not game.guided, "Cannot restart by teleporting to the beach")
 	await _manual_input(player)
+	await _clearance_probe(player)
+	await _stance_controls(player)
+	await _dive_probe(player)
 	game.tick = game.LIMIT_TICKS - 1
 	game.advance(1.0 / 60.0)
 	game.set_suspended(false)
@@ -133,21 +136,34 @@ func _key(code: Key, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
+func _advance_ticks(count: int) -> void:
+	for t in range(count):
+		await physics_frame
+		game.advance(1.0 / 60.0)
+
+
+func _metres_in_one_second(player: Walker) -> float:
+	await _advance_ticks(18) # Allow acceleration and changes of posture to settle.
+	var start := player.global_position
+	await _advance_ticks(60)
+	var displacement := player.global_position - start
+	return Vector2(displacement.x, displacement.z).length()
+
+
 func _manual_input(player: Walker) -> void:
 	# Exercise the keyboard path only after the timed reference has finished.
-	var start := player.global_position
 	_key(KEY_W, true)
-	for t in range(60):
-		await physics_frame
-		game.advance(1.0/60.0)
-	var mid := player.global_position
+	var walked := await _metres_in_one_second(player)
 	_key(KEY_SHIFT, true)
-	for t in range(60):
-		await physics_frame
-		game.advance(1.0/60.0)
-	var finish := player.global_position
+	var ran := await _metres_in_one_second(player)
+	_key(KEY_CTRL, true)
+	var low := await _metres_in_one_second(player)
+	check(player.crouching and absf(low - 1.8) < 0.05, "Crouch overrides held sprint")
+	_key(KEY_CTRL, false)
 	_key(KEY_SHIFT, false)
 	_key(KEY_W, false)
+	await _advance_ticks(18)
+	var finish := player.global_position
 	_key(KEY_SPACE, true)
 	var lift := 0.0
 	for t in range(75):
@@ -155,9 +171,75 @@ func _manual_input(player: Walker) -> void:
 		game.advance(1.0/60.0)
 		lift = maxf(lift, player.global_position.y - finish.y)
 	_key(KEY_SPACE, false)
-	print("CONTROL_CHECK walk_m=%.2f run_m=%.2f jump_m=%.2f" % [start.distance_to(mid), mid.distance_to(finish), lift])
-	check(start.distance_to(mid) > 2.5 and mid.distance_to(finish) > 5.0, "Physical walk or run input")
+	print("CONTROL_CHECK walk_m=%.2f run_m=%.2f crouch_m=%.2f jump_m=%.2f" % [walked, ran, low, lift])
+	check(absf(walked - 3.5) < 0.05 and absf(ran - 6.4) < 0.05, "Physical walk or sprint pace")
 	check(lift > 0.65 and player.is_on_floor(), "Physical jump and landing")
+
+
+func _stance_controls(player: Walker) -> void:
+	var ui: FieldDisplay = game.hud
+	check(not ui.toggle_sprint.button_pressed and not ui.toggle_crouch.button_pressed, "Default hold controls")
+	_key(KEY_C, true)
+	await _advance_ticks(3)
+	var eye := player.camera.position.y
+	check(eye > 1.02 and eye < 1.62, "Crouch should lower the view gradually")
+	game.set_suspended(true)
+	_key(KEY_C, false)
+	await _advance_ticks(12)
+	check(is_equal_approx(player.camera.position.y, eye), "Stance changed during pause")
+	ui.toggle_crouch.button_pressed = true
+	ui.toggle_sprint.button_pressed = true
+	game.set_suspended(false)
+	await _advance_ticks(12)
+	_check_stance(player, 1.80, 1.62)
+	_key(KEY_C, true)
+	_key(KEY_C, false)
+	await _advance_ticks(12)
+	check(player.crouching and ui.region.text.contains("У присіді"), "Toggle crouch and HUD")
+	_key(KEY_CTRL, true)
+	_key(KEY_CTRL, false)
+	await _advance_ticks(12)
+	_check_stance(player, 1.80, 1.62)
+	_key(KEY_SHIFT, true)
+	_key(KEY_SHIFT, false)
+	_key(KEY_S, true)
+	await _advance_ticks(20)
+	check(absf(Vector2(player.velocity.x, player.velocity.z).length() - 6.4) < 0.1, "Latched sprint")
+	_key(KEY_SHIFT, true)
+	_key(KEY_SHIFT, false)
+	await _advance_ticks(12)
+	check(absf(Vector2(player.velocity.x, player.velocity.z).length() - 3.5) < 0.1, "Toggle sprint off")
+	_key(KEY_S, false)
+	ui.toggle_crouch.button_pressed = false
+	ui.toggle_sprint.button_pressed = false
+	await _advance_ticks(15)
+	if failure.is_empty():
+		print("STANCE_CHECK hold smooth pause crouch_toggle sprint_toggle")
+
+
+func _dive_probe(player: Walker) -> void:
+	# A separate swimmer starts on the submerged reference sample. Leave the
+	# timed player's transform and the shared replay untouched.
+	var swimmer := Walker.new()
+	root.add_child(swimmer)
+	swimmer.build(game.land, {"position_m": [708.984375, 0, 1321.2890625],
+			"camera": {"vertical_fov_deg": 65, "yaw_deg": 0, "pitch_deg": 0}})
+	for i in range(150):
+		await physics_frame
+		swimmer.step_player(1.0 / 60.0)
+	var surface := swimmer.camera.global_position.y
+	_key(KEY_CTRL, true)
+	for i in range(30):
+		await physics_frame
+		swimmer.step_player(1.0 / 60.0)
+	_key(KEY_CTRL, false)
+	check(swimmer.swimming and not swimmer.crouching and surface > 0.0
+			and swimmer.camera.global_position.y < 0.0, "Control must still dive while swimming")
+	_check_stance(swimmer, 1.80, 1.62)
+	swimmer.queue_free()
+	player.camera.current = true
+	if failure.is_empty():
+		print("DIVE_CHECK control_underwater")
 
 
 func _motion(delta: Vector2, scaled: Vector2 = Vector2.ZERO) -> void:
@@ -201,6 +283,9 @@ func _mouse_probe() -> void:
 	_motion(Vector2(200, 120))
 	check(player.camera.global_basis.is_equal_approx(view), "View moved during pause")
 	ui.scale_bar.value = 0.5
+	_click(ui.toggle_crouch.get_global_rect().get_center())
+	check(ui.toggle_crouch.button_pressed and not ui.toggle_sprint.button_pressed, "Independent toggle controls")
+	_click(ui.toggle_crouch.get_global_rect().get_center())
 	_click(ui.detail.get_global_rect().get_center())
 	check(ui.detail.button_pressed and game.suspended, "Sharper image menu switch")
 	check(is_equal_approx(game.scene_scale(Vector2i(2560, 1600), true), 0.75)
@@ -227,8 +312,11 @@ func _mouse_probe() -> void:
 	game.advance(1.0 / 60.0)
 	check(game.guided and game.guide_tick == 1 and is_equal_approx(player.yaw_deg, heading + 7)
 			and is_equal_approx(player.pitch_deg, pitch + 4), "Guided view snapped back")
-	_key(KEY_T, true)
-	_key(KEY_T, false)
+	_key(KEY_C, true)
+	await physics_frame
+	game.advance(1.0 / 60.0)
+	check(not game.guided and player.crouching, "Crouch must take over the guided walk")
+	_key(KEY_C, false)
 	_motion(Vector2(-70, 40))
 	game._refresh()
 	check(not game.guided and is_equal_approx(player.yaw_deg, heading), "Manual look after guided mode")
@@ -282,3 +370,65 @@ func _views() -> void:
 	game.hud.menu(false, false)
 	game.hud.overlay.visible = true
 	await _mouse_probe()
+
+
+func _check_stance(player: Walker, height: float, eye: float) -> void:
+	check(absf(player.camera.position.y - eye) < 0.01, "Unexpected eye height for stance")
+	for child in player.get_children():
+		var collider := child as CollisionShape3D
+		if collider == null or collider.disabled or not collider.shape is CapsuleShape3D:
+			continue
+		var capsule := collider.shape as CapsuleShape3D
+		check(absf(capsule.height - height) < 0.01, "Unexpected capsule height for stance")
+		check(absf(collider.position.y - capsule.height * 0.5) < 0.01, "Capsule left the feet")
+		return
+	check(false, "Missing active player capsule")
+
+
+func _clearance_probe(player: Walker) -> void:
+	# Keep the player at the end of the manual walk. Only the test ceiling moves.
+	check(player.is_on_floor() and not player.crouching, "Clearance test must start standing")
+	_check_stance(player, 1.80, 1.62)
+	var feet := player.global_position
+	_key(KEY_CTRL, true)
+	for i in range(15):
+		await physics_frame
+		game.advance(1.0 / 60.0)
+	check(player.crouching, "Control must lower the player")
+	_check_stance(player, 1.20, 1.02)
+
+	# The underside is 1.40 m above the feet, between the two capsule heights.
+	var ceiling := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(3.0, 0.20, 3.0)
+	collider.shape = slab
+	ceiling.add_child(collider)
+	ceiling.position = feet + Vector3.UP * 1.50
+	root.add_child(ceiling)
+	await physics_frame
+	game.advance(1.0 / 60.0)
+	var ray := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 1.25, feet + Vector3.UP * 1.75)
+	ray.exclude = [player.get_rid()]
+	check(root.world_3d.direct_space_state.intersect_ray(ray).get("collider") == ceiling, "Missing low ceiling")
+	_key(KEY_CTRL, false)
+	for i in range(30):
+		if i == 15:
+			_key(KEY_SPACE, true)
+		if i == 17:
+			_key(KEY_SPACE, false)
+		await physics_frame
+		game.advance(1.0 / 60.0)
+		check(player.crouching, "Stood under a low ceiling")
+		check(player.global_position.distance_to(feet) < 0.03, "Moved or jumped under a low ceiling")
+		_check_stance(player, 1.20, 1.02)
+
+	ceiling.queue_free()
+	for i in range(18):
+		await physics_frame
+		game.advance(1.0 / 60.0)
+	check(not player.crouching and player.is_on_floor(), "Did not stand after clearing the ceiling")
+	check(player.global_position.distance_to(feet) < 0.03, "Standing displaced the player")
+	_check_stance(player, 1.80, 1.62)
+	if failure.is_empty():
+		print("CLEARANCE_CHECK crouch blocked_stand blocked_jump auto_stand")

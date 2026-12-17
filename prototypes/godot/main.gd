@@ -55,6 +55,8 @@ func _ready() -> void:
 	hud.resume.connect(set_suspended.bind(false))
 	hud.leave.connect(get_tree().quit)
 	hud.adjust.connect(_adjust)
+	hud.toggle_crouch.toggled.connect(walker.set_crouch_toggle)
+	hud.toggle_sprint.toggled.connect(walker.set_sprint_toggle)
 	initialized = true
 	if not _headless:
 		hud.detail.toggled.connect(func(_on: bool): _resize_scene())
@@ -129,10 +131,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_T:
 				if not suspended:
 					toggle_guide()
-			KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_CTRL:
+			KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_CTRL, KEY_C:
 				if not suspended:
 					guided = false
 					at_start = false
+					if event.physical_keycode == KEY_CTRL or event.physical_keycode == KEY_C:
+						walker.press_modifier(event.physical_keycode)
+			KEY_SHIFT:
+				if not suspended and not guided:
+					walker.press_modifier(KEY_SHIFT)
 			KEY_ESCAPE:
 				set_suspended(not suspended)
 			KEY_F1:
@@ -179,7 +186,7 @@ func advance(delta: float) -> void:
 	grove.update_focus(p, float(tick) / 60.0)
 	cover.update_focus(p, float(tick) / 60.0)
 	coast.update_view(walker.camera.global_position, float(tick) / 60.0)
-	sound.listen(p, walker.is_on_floor(), walker.swimming, land.class_at(p.x, p.z), delta)
+	sound.listen(walker, land.class_at(p.x, p.z), delta)
 	if tick % 3 == 0:
 		_refresh()
 	if tick == 30 and walker.is_on_floor() and land.tile_count == 64 and grove.pine_count == 1800 and grove.boulder_count == 240:

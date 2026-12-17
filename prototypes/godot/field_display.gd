@@ -27,6 +27,8 @@ var exit := Button.new()
 var controls := Label.new()
 var mouse := Label.new()
 var scale_bar := HSlider.new()
+var toggle_sprint := CheckButton.new()
+var toggle_crouch := CheckButton.new()
 var detail := CheckButton.new()
 var _finished := false
 
@@ -116,9 +118,13 @@ func build() -> void:
 	scale_bar.step = 0.05
 	scale_bar.value = 1
 	scale_bar.value_changed.connect(func(v: float): adjust.emit(v))
-	stack.add_child(detail)
-	detail.add_theme_font_size_override("font_size", 17)
-	detail.add_theme_color_override("font_color", PAPER)
+	var options := VBoxContainer.new()
+	stack.add_child(options)
+	options.add_theme_constant_override("separation", 6)
+	for option in [toggle_sprint, toggle_crouch, detail]:
+		options.add_child(option)
+		option.add_theme_font_size_override("font_size", 17)
+		option.add_theme_color_override("font_color", PAPER)
 	stack.add_child(buttons)
 	buttons.add_theme_constant_override("separation", 12)
 	_button(back, func(): resume.emit(), true)
@@ -146,12 +152,14 @@ func menu(open: bool, finished: bool) -> void:
 	language.text = _text("English", "Українська")
 	exit.text = _text("Вийти", "Quit")
 	mouse.text = _text("Чутливість миші", "Mouse sensitivity")
+	toggle_sprint.text = _text("Біг без утримання Shift", "Toggle sprint with Shift")
+	toggle_crouch.text = _text("Присідання без утримання Ctrl або C", "Toggle crouch with Ctrl or C")
 	detail.text = _text("Вища чіткість  ·  до 1920 × 1200", "Sharper image  ·  up to 1920 × 1200")
 	headline.text = _text("Пауза   /   Острів 1701", "Paused   /   Island 1701")
 	if finished:
 		headline.text = _text("Минуло 15 хвилин. Дайте Mac охолонути.", "15 minutes complete. Let the Mac cool.")
-	controls.text = _text("WASD   Рух         Shift   Біг         Миша   Огляд\nПробіл   Стрибок або спливання         Ctrl   Пірнання\nF1   Показники         F2   Мова         H   Інтерфейс",
-			"WASD   Move         Shift   Run         Mouse   Look\nSpace   Jump or surface         Ctrl   Dive\nF1   Statistics         F2   Language         H   Interface")
+	controls.text = _text("WASD   Рух         Shift   Біг         Миша   Огляд\nCtrl або C   Присісти         Пробіл   Стрибнути\nУ воді     Ctrl   Пірнути         Пробіл   Спливти\nF1   Показники         F2   Мова         H   Інтерфейс",
+			"WASD   Move         Shift   Sprint         Mouse   Look\nCtrl or C   Crouch         Space   Jump\nIn water     Ctrl   Dive         Space   Surface\nF1   Statistics         F2   Language         H   Interface")
 
 
 func update_readout(player: Walker, biome: int, tick: int, cells: int, guided: bool, at_start: bool) -> void:
@@ -164,9 +172,11 @@ func update_readout(player: Walker, biome: int, tick: int, cells: int, guided: b
 	var state: String = SURFACES[lang][biome]
 	if player.swimming:
 		state = _text("Під водою", "Underwater") if player.camera.global_position.y < 0 else _text("Плавання", "Swimming")
+	elif player.crouching:
+		state += _text("   /   У присіді", "   /   Crouched")
 	region.text = "%s   /   %.1f %s" % [state, p.y, _text("м", "m")]
-	hints.text = _text("WASD   Рух     Миша   Огляд     Shift   Біг     Пробіл   Стрибок     Esc   Меню     F2   English",
-			"WASD   Move     Mouse   Look     Shift   Run     Space   Jump     Esc   Menu     F2   Українська")
+	hints.text = _text("WASD   Рух     Миша   Огляд     Shift   Біг     Ctrl / C   Присісти     Пробіл   Стрибок     Esc   Меню     F2   English",
+			"WASD   Move     Mouse   Look     Shift   Sprint     Ctrl / C   Crouch     Space   Jump     Esc   Menu     F2   Українська")
 	if player.swimming:
 		hints.text = _text("Ctrl   Пірнути     Пробіл   Спливти", "Ctrl   Dive     Space   Surface")
 	if at_start:
