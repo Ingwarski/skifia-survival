@@ -1,0 +1,36 @@
+; Скіфія · disposable landscape prototype. See tools/stage_landscape.py.
+config_version=5
+
+[application]
+config/name="Скіфія"
+config/features=PackedStringArray("4.8", "Forward Plus")
+run/main_scene="res://main.tscn"
+config/icon="res://trident.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="SkifiaLab/IslandA"
+run/max_fps=30
+
+[debug]
+file_logging/enable_file_logging=false
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/size/mode=3
+window/dpi/allow_hidpi=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+rendering_device/driver.macos="metal"
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
+scaling_3d/scale=0.625
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048

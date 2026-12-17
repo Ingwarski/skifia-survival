@@ -1,0 +1,140 @@
+class_name Walker
+extends CharacterBody3D
+
+## The origin is the player's feet. Keep the camera independent of the collider.
+const RADIUS := 0.32
+const HEIGHT := 1.80
+const EYE_HEIGHT := 1.62
+const FLOAT_Y := -1.30
+const WALK_SPEED := 3.0
+const RUN_SPEED := 5.5
+const SWIM_SPEED := 2.1
+const GRAVITY := 19.6
+const LOOK_DEGREES_PER_PIXEL := 0.10
+
+var camera: Camera3D
+var yaw_deg: float
+var pitch_deg: float
+var swimming := false
+var locomotion := "foot"
+var _land: Landscape
+var _stride := Vector3.ZERO
+var _space_held := false
+
+
+func build(land: Landscape, player: Dictionary) -> void:
+	_land = land
+	floor_max_angle = deg_to_rad(47.0)
+	floor_constant_speed = true
+	floor_snap_length = 0.28
+
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = RADIUS
+	capsule.height = HEIGHT
+	var collider := CollisionShape3D.new()
+	collider.shape = capsule
+	collider.position.y = HEIGHT * 0.5
+	add_child(collider)
+
+	var x: float = player.position_m[0]
+	var z: float = player.position_m[1]
+	global_position = Vector3(x, land.height_at(x, z) + 0.05, z)
+	camera = Camera3D.new()
+	camera.position.y = EYE_HEIGHT
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.fov = player.camera.vertical_fov_deg
+	camera.near = 0.05
+	camera.far = 1500.0
+	add_child(camera)
+	camera.current = true
+	_aim(player.camera.yaw_deg, player.camera.pitch_deg)
+
+
+func _aim(yaw: float, pitch: float) -> void:
+	yaw_deg = fposmod(yaw, 360.0)
+	pitch_deg = clampf(pitch, -89.0, 89.0)
+	camera.rotation_degrees = Vector3(pitch_deg, -yaw_deg, 0.0)
+
+
+func look(relative: Vector2) -> void:
+	_aim(yaw_deg + relative.x * LOOK_DEGREES_PER_PIXEL,
+			pitch_deg - relative.y * LOOK_DEGREES_PER_PIXEL)
+
+
+func _keyboard_wish() -> Vector3:
+	var x := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
+	var z := int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
+	var speed := RUN_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else WALK_SPEED
+	if swimming:
+		speed = SWIM_SPEED
+	var local := Vector3(x, 0.0, z).normalized()
+	return local.rotated(Vector3.UP, -deg_to_rad(yaw_deg)) * speed
+
+
+func _water_state() -> void:
+	# Enter only when immersed. Different thresholds keep surf transitions stable.
+	var depth := -_land.height_at(global_position.x, global_position.z)
+	if swimming:
+		swimming = depth > 1.32
+	else:
+		swimming = depth >= 1.48 and global_position.y < -1.05
+	locomotion = "swim" if swimming else "foot"
+	floor_snap_length = 0.0 if swimming else 0.28
+
+
+func _swim_vertical(delta: float, dive: bool, rise: bool) -> float:
+	var target := clampf((FLOAT_Y - global_position.y) * 3.5, -1.7, 0.95)
+	if dive:
+		target = -1.7
+	elif rise and global_position.y < FLOAT_Y:
+		target = minf(2.5, (FLOAT_Y - global_position.y) * 5.0)
+	return move_toward(velocity.y, target, 9.0 * delta)
+
+
+func _ground_velocity() -> Vector3:
+	# Inputs describe horizontal speed. Constant floor speed travels the longer
+	# tangent on a slope. Derive its length from the contact beneath the feet.
+	if _stride.is_zero_approx():
+		return Vector3.ZERO
+	var normal := get_floor_normal()
+	var grade := normal.dot(_stride.normalized()) / maxf(normal.y, 0.65)
+	return _stride * sqrt(1.0 + grade * grade)
+
+
+## Call once per physics tick. Both input paths use the same collision and water rules.
+func step_player(delta: float, frame: Dictionary = {}) -> void:
+	_water_state()
+	var manual := frame.is_empty()
+	var wish: Vector3
+	if manual:
+		wish = _keyboard_wish()
+	else:
+		_aim(frame.yaw_deg, frame.pitch_deg)
+		wish = frame.wish_velocity
+	var pressed := manual and Input.is_physical_key_pressed(KEY_SPACE)
+	var jump := pressed and not _space_held and is_on_floor() and not swimming
+	_space_held = pressed
+	var acceleration := 24.0 if is_on_floor() else 6.0
+	if swimming:
+		acceleration = 8.0
+	_stride = _stride.move_toward(wish, acceleration * delta)
+	var horizontal := _stride
+	var vertical := velocity.y
+	if swimming:
+		vertical = _swim_vertical(delta, manual and Input.is_physical_key_pressed(KEY_CTRL), pressed)
+	elif jump:
+		vertical = 6.1
+	elif is_on_floor():
+		horizontal = _ground_velocity()
+		vertical = 0.0
+	else:
+		vertical = maxf(vertical - GRAVITY * delta, -35.0)
+
+	# Slow the outward component at the map edge without changing position.
+	var extent := SharedTerrain.EXTENT_M - RADIUS
+	horizontal.x = clampf(horizontal.x, (RADIUS - global_position.x) / delta,
+			(extent - global_position.x) / delta)
+	horizontal.z = clampf(horizontal.z, (RADIUS - global_position.z) / delta,
+			(extent - global_position.z) / delta)
+	velocity = Vector3(horizontal.x, vertical, horizontal.z)
+	move_and_slide()

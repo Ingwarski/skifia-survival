@@ -2,6 +2,15 @@ name: Design baseline
 on:
   push:
   workflow_dispatch:
+    inputs:
+      review_certificate:
+        description: Optional owner public certificate in base64 PEM for sealed one-day artifacts
+        type: string
+        required: false
+      mac_export:
+        description: Build and inspect the Apple Silicon prototype
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -41,7 +50,7 @@ jobs:
     name: Godot headless and isolated C# replay checks
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       GODOT_SILENCE_ROOT_WARNING: '1'
@@ -80,3 +89,48 @@ jobs:
           timeout 60 "$engine" --headless --script res://replay_probe.gd 2>&1 | tee results.txt
           grep -Fx GODOT_REPLAY_OK results.txt
           if grep -E 'SCRIPT ERROR:|^ERROR:' results.txt; then exit 1; fi
+      - name: Traverse the coast, forest and ridge with Jolt physics
+        run: bash tools/hosted_landscape.sh linux
+      - name: Render five offscreen views with Forward+ on software Vulkan
+        if: ${{ !cancelled() && hashFiles('prototypes/godot/project.godot') != '' }}
+        run: bash tools/hosted_landscape.sh render
+        id: render
+      - name: Seal review frames for owner
+        if: ${{ !cancelled() && steps.render.outcome == 'success' && inputs.review_certificate != '' }}
+        env:
+          REVIEW_CERT: ${{ inputs.review_certificate }}
+        run: bash tools/seal_prototype.sh views
+        id: seal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        with:
+          name: sealed-views
+          path: ${{ runner.temp }}/views.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  apple:
+    name: Inspect the offline arm64 landscape app
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.event.repository.private == false && inputs.mac_export
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Export, inspect, re-extract, verify and launch the app headlessly
+        run: bash tools/hosted_landscape.sh mac
+      - name: Seal the build for the owner
+        if: inputs.review_certificate != ''
+        env:
+          REVIEW_CERT: ${{ inputs.review_certificate }}
+        run: bash tools/seal_prototype.sh arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.review_certificate != ''
+        with:
+          name: sealed-arm64
+          path: ${{ runner.temp }}/arm64.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

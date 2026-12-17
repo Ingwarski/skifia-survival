@@ -1,0 +1,147 @@
+extends SceneTree
+
+## The runner stages this outside the shipped app. The rendering pass uses a
+## separate inspection camera. The movement pass never sets a body transform.
+var game
+var failure := ""
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	if not game.initialized:
+		quit(1)
+		return
+	game.set_physics_process(false)
+	if "--views" in OS.get_cmdline_user_args():
+		await _views()
+	else:
+		await _exercise()
+	if not failure.is_empty():
+		push_error(failure)
+		quit(1)
+		return
+	print("ISLAND_PROBE_OK")
+	quit(0)
+
+
+func check(condition: bool, reason: String) -> void:
+	if not condition and failure.is_empty():
+		failure = reason
+		print("FIRST_MISMATCH ", reason)
+
+
+func _ground(x: float, z: float, lift: float = 0) -> void:
+	var top := Vector3(x, 220, z)
+	var query := PhysicsRayQueryParameters3D.create(top, Vector3(x, -50, z))
+	query.exclude = [game.walker.get_rid()]
+	var space: PhysicsDirectSpaceState3D = root.world_3d.direct_space_state
+	var hit := space.intersect_ray(query)
+	check(not hit.is_empty(), "Missing collision at %s" % top)
+	if hit.is_empty():
+		return
+	var gap: float = hit.position.y - game.land.height_at(x, z)
+	check(gap > lift if lift > 0 else absf(gap) < 0.05, "Collision gap %.3f at %s" % [gap, top])
+
+
+func _exercise() -> void:
+	var player: Walker = game.walker
+	check(Engine.max_fps == 30 and Engine.physics_ticks_per_second == 60, "Cadence")
+	check(game.land.tile_count == 64 and game.grove.pine_count == 1800 and game.grove.boulder_count == 240, "Geometry counts")
+	for i in range(30):
+		await physics_frame
+		game.advance(1.0 / 60.0)
+	check(player.is_on_floor(), "Spawn contact")
+	for at in [Vector2(650.390625, 873.046875), Vector2(708.984375, 1321.2890625),
+			Vector2(749.99, 1293), Vector2(750, 1293), Vector2(750.01, 1293), Vector2(602, 1125)]:
+		_ground(at.x, at.y)
+	_ground(888, 369, 8)
+	_ground(1058, 725, 0.5)
+	var saved := player.global_position
+	game.set_suspended(true)
+	for i in range(6):
+		await physics_frame
+		game.advance(1.0 / 60.0)
+	check(game.tick == 30 and player.global_position == saved and game.hud.panel.visible, "Pause")
+	game.hud.switch_language()
+	check(game.hud.back.text == "Resume", "English controls")
+	game.hud.switch_language()
+	check(game.hud.back.text == "Продовжити", "Ukrainian controls")
+	game.set_suspended(false)
+	player.look(Vector2(1250, 1300))
+	check(absf(player.pitch_deg + 89.0) < 0.001 and absf(player.yaw_deg - 9.59) < 0.01, "Camera wrap/clamp")
+	var replay := SharedReplay.decode(FileAccess.get_file_as_string("res://fixture/input_and_camera_replay.json"))
+	var route: Array = JSON.parse_string(FileAccess.get_file_as_string("res://route.json"))
+	var peak_error := 0.0
+	var high_y := 0.0
+	var wet_ticks := 0
+	var min_cells: int = game.grove.active_cells
+	var max_cells := min_cells
+	var misses := 0
+	for t in range(18000):
+		await physics_frame
+		var command := replay.sample(t)
+		game.advance(1.0 / 60.0, command)
+		var p := player.global_position
+		if not p.is_finite() or p.y < -6:
+			check(false, "Lost contact at tick %d" % t)
+			break
+		high_y = maxf(high_y, p.y)
+		if player.swimming:
+			wet_ticks += 1
+		if (t+1) % 60 != 0:
+			continue
+		var row: Dictionary = route[(t+1)/60]
+		var error := Vector2(p.x, p.z).distance_to(Vector2(row.east_m, row.south_m))
+		peak_error = maxf(peak_error, error)
+		var limit := 1.5 if row.mode == "walk" else 2.0
+		if error > limit or row.locomotion != player.locomotion:
+			misses += 1
+			if misses < 5 or (t+1) % 1800 == 0:
+				print("ROUTE ", t+1, " error=", error, " state=", player.locomotion, " expected=", row.locomotion, " at=", p)
+		check(absf(wrapf(player.yaw_deg - row.yaw_deg, -180, 180)) <= 2 and absf(player.pitch_deg - row.pitch_deg) <= 2, "View at tick %d" % t)
+		min_cells = mini(min_cells, game.grove.active_cells)
+		max_cells = maxi(max_cells, game.grove.active_cells)
+	print("LANDSCAPE_METRICS checkpoints=300 misses=%d peak_error_m=%.4f high_m=%.2f swim_ticks=%d cells=%d..%d" % [
+		misses, peak_error, high_y, wet_ticks, min_cells, max_cells])
+	check(misses == 0, "Movement exceeded requested limits")
+	check(high_y >= 93.0 and wet_ticks > 2300 and not player.swimming, "Incomplete sea to ridge traversal")
+	check(min_cells > 0 and min_cells < max_cells, "No change in streaming")
+	game.tick = game.LIMIT_TICKS - 1
+	game.advance(1.0 / 60.0)
+	game.set_suspended(false)
+	check(game.suspended and not game.hud.back.visible, "Test must stop at fifteen minutes")
+
+
+func _views() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.fov = 65.0
+	camera.near = 0.05
+	camera.far = 1500
+	camera.current = true
+	var output := OS.get_environment("VIEW_DIR")
+	for pose in [["beach", 786, 1280, 244.59, -6], ["forest", 570, 1130, 335, 3],
+			["ridge", 650, 874, 107, -12], ["below", 734, 1317, 270, 4], ["menu", 786, 1280, 333, -4]]:
+		var y: float = game.land.height_at(pose[1], pose[2]) + 1.62
+		camera.global_position = Vector3(pose[1], y, pose[2])
+		camera.rotation_degrees = Vector3(pose[4], -pose[3], 0)
+		game.grove.update_focus(camera.global_position)
+		game.coast.update_view(camera.global_position, 5)
+		game.hud.overlay.visible = pose[0] == "beach"
+		game.hud.menu(pose[0] == "menu", false)
+		for i in range(4):
+			await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		check(frame.get_width() >= 720 and not frame.is_empty(), "Missing render")
+		var span := 0.0
+		for i in range(1, 20):
+			span += absf(frame.get_pixel(20, 20).get_luminance() - frame.get_pixel(i * 31, i * 20).get_luminance())
+		check(span > 0.1, "Flat render " + pose[0])
+		check(frame.save_jpg(output.path_join(pose[0]+".jpg"), 0.93) == OK, "Failed to save review frame")
+	print("RENDER_CHECK ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_current_rendering_driver_name())
+	camera.queue_free()
