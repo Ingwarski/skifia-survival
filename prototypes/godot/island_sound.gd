@@ -21,7 +21,7 @@ var _was_swimming := false
 var _paused := false
 # The server and software renderer have no audio device draining the mix.
 # Generate the same samples there without queuing playback on a dummy driver.
-var _audible := DisplayServer.get_name() != "headless" and not OS.get_cmdline_args().has("Dummy")
+var _audible := DisplayServer.get_name() != "headless" and AudioServer.get_driver_name() != "Dummy"
 
 
 func build() -> void:
