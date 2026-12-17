@@ -47,7 +47,7 @@ jobs:
         run: python3 -m unittest discover -s tests -v
 
   controls:
-    name: Godot headless and isolated C# replay checks
+    name: Godot headless and isolated C# movement, terrain and replay checks
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -65,13 +65,15 @@ jobs:
           for folder in gd cs; do
             cp "$RUNNER_TEMP/reference.tsv" tests/fixtures/engine-evaluation/input_and_camera_replay.json "$RUNNER_TEMP/$folder/"
           done
-      - name: Check the C# sampler with test substitutes for Unity types
+      - name: Check C# terrain and replay with test substitutes for Unity types
         run: |
           cd "$RUNNER_TEMP/cs"
           dotnet new console --no-restore --name Probe --output .
           cp "$GITHUB_WORKSPACE/tests/engine/ReplayProbe.cs" Program.cs
-          cp "$GITHUB_WORKSPACE/prototypes/unity/SharedReplay.cs" .
+          cp "$GITHUB_WORKSPACE"/prototypes/unity/{SharedReplay,SharedTerrain}.cs .
+          cp "$GITHUB_WORKSPACE"/tests/fixtures/engine-evaluation/{heights.r16,biomes.r8} .
           dotnet run --configuration Release > results.txt
+          grep -Fx CSHARP_TERRAIN_OK results.txt
           grep -Fx CSHARP_REPLAY_OK results.txt
       - name: Exercise Unity movement rules and session controls without an editor
         run: |

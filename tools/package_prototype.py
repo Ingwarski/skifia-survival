@@ -64,7 +64,7 @@ def inspect(app, *, sign_if_unsigned=False):
                 executable_sha256=digest(executable), pck_sha256=digest(pack))
 
 
-def package(app, archive):
+def package(app, archive, inspector=inspect):
     if (os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "macOS"
             or not os.environ.get("RUNNER_TEMP")):
         raise ValueError("Run this packaging step on a GitHub macOS runner")
@@ -77,13 +77,13 @@ def package(app, archive):
         raise ValueError("Choose a ZIP path outside the application")
     if archive.exists() or checksum.exists():
         raise ValueError("Refusing to overwrite an existing package or checksum")
-    report = inspect(app, sign_if_unsigned=True)
+    report = inspector(app, sign_if_unsigned=True)
     with tempfile.TemporaryDirectory(dir=scratch) as work:
         zipped = Path(work) / archive.name
         restored = Path(work) / "unpacked"
         subprocess.run(["/usr/bin/ditto", "-c", "-k", "--keepParent", app, zipped], check=True)
         subprocess.run(["/usr/bin/ditto", "-x", "-k", zipped, restored], check=True)
-        if inspect(restored / app.name) != report:
+        if inspector(restored / app.name) != report:
             raise ValueError("Bundle changed after ZIP round trip")
         zipped.rename(archive)
     report.update(archive_bytes=archive.stat().st_size, archive_sha256=digest(archive))

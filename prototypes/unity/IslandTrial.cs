@@ -111,6 +111,8 @@ namespace Skifia.Prototypes
             coast.Listen(world.Walker, Biome);
             if (controls.Tick == 30 && world.Walker.Grounded)
                 Debug.Log($"UNITY_A_READY seed=1701 tiles={world.Land.TileCount} trees={world.Grove.PineCount} rocks={world.Grove.BoulderCount} driver={SystemInfo.graphicsDeviceType}");
+            if (Application.isBatchMode && controls.Tick == 60)
+                Application.Quit(world.Walker.Grounded ? 0 : 1);
             if (controls.Ended) Pause(true);
         }
 

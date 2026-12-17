@@ -1,0 +1,92 @@
+"""Match the staged Unity project to the Godot inputs without launching an editor."""
+import json
+from pathlib import Path
+import plistlib
+import re
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from tools import package_unity, stage_unity
+
+SOURCE = stage_unity.SOURCE
+FIXTURE = stage_unity.PLAN.parent
+
+
+class UnityTrialTests(unittest.TestCase):
+    def test_staged_island(self):
+        with TemporaryDirectory() as scratch:
+            project = Path(scratch) / "UnityTrial"
+            stage_unity.stage(project)
+            with self.assertRaisesRegex(ValueError, "new staging"):
+                stage_unity.stage(project)
+            data = project / "Assets/Resources/Island"
+            for name, target in (("heights.r16", "heights.bytes"), ("biomes.r8", "biomes.bytes"),
+                                 ("initial_world.json", "world.json"),
+                                 ("input_and_camera_replay.json", "replay.json")):
+                self.assertEqual((data / target).read_bytes(), (FIXTURE / name).read_bytes())
+            staged = json.loads((data / "scatter.json").read_bytes())
+            shared = json.loads((FIXTURE / "placements_and_paths.json").read_bytes())
+            self.assertEqual(staged["seed"], 1701)
+            for kind in ("pine", "boulder"):
+                rows = [[v[key] for key in "xyzw"] for v in staged[kind]]
+                self.assertEqual(rows, shared["scatter"][kind])
+            self.assertEqual([p.relative_to(project).as_posix() for p in project.rglob("route.json")],
+                             ["Assets/Editor/route.json"])
+            route = json.loads((project / "Assets/Editor/route.json").read_bytes())
+            self.assertEqual(route["probes"], json.loads((FIXTURE / "terrain_and_biomes.json").read_bytes())["probes"])
+            self.assertEqual([p["tick"] for p in route["samples"]], list(range(0, 18001, 60)))
+            for script in ("IslandTrial", "IslandWorld", "IslandWalker", "IslandRendering",
+                           "Editor/IslandProbe", "Editor/BuildPrototype"):
+                self.assertTrue((project / f"Assets/{script}.cs").is_file())
+            shaders = {p.stem for p in data.parent.glob("*.shader")}
+            self.assertEqual(shaders, {"Grove", "Ground", "Sky", "Cover", "Ocean"})
+            self.assertFalse(any(p.suffix in (".ulf", ".alf", ".pem", ".key") for p in project.rglob("*")))
+            self.assertFalse((project / "Library").exists())
+            for name in stage_unity.CONFIG:
+                self.assertEqual((project / name).read_bytes(), (SOURCE / name).read_bytes())
+            settings = json.loads((project / "Packages/manifest.json").read_bytes())
+            self.assertEqual(settings["dependencies"]["com.unity.render-pipelines.universal"], "17.3.0")
+
+    def test_godot_control_parity(self):
+        godot = (SOURCE.parent / "godot/walker.gd").read_text(encoding="utf-8")
+        unity = (SOURCE / "Movement.cs").read_text(encoding="utf-8")
+        for old, new in (("WALK_SPEED", "Walk"), ("RUN_SPEED", "Run"), ("CROUCH_SPEED", "Creep"),
+                         ("SWIM_SPEED", "Swim"), ("CROUCH_HEIGHT", "Low"), ("HEIGHT", "Standing"),
+                         ("LOOK_DEGREES_PER_PIXEL", "DegreesPerPixel"), ("RADIUS", "Radius")):
+            with self.subTest(control=old):
+                source = re.search(rf"^const {old} := ([0-9.]+)", godot, re.M)
+                target = re.search(rf"\b{new} = ([0-9.]+)f", unity)
+                self.assertEqual(float(source[1]), float(target[1]))
+
+    def test_register(self):
+        source = json.loads((SOURCE / "assets.json").read_bytes())
+        prior = json.loads((SOURCE.parent / "godot/assets.json").read_bytes())
+        self.assertEqual((source["stage"], source["seed"]), ("A", 1701))
+        assets = {a["id"]: a for a in source["assets"]}
+        self.assertEqual(len(assets), len(source["assets"]))
+        self.assertEqual(set(assets), {a["id"] for a in prior["assets"]})
+        for old in prior["assets"]:
+            asset = assets[old["id"]]
+            self.assertEqual(asset["license"], old["license"])
+            self.assertIsNone(asset["measured_runtime_bytes"])
+            for field in ("author", "provenance", "files", "redistribution", "dimensions",
+                          "materials", "collision", "lod", "estimates"):
+                self.assertTrue(asset[field])
+            self.assertTrue(all((SOURCE / path).is_file() for path in asset["files"]))
+        self.assertEqual(assets["ground_materials"]["estimates"]["triangles"], 512 * 512 * 2)
+        self.assertEqual(sum(assets[k]["estimates"]["pcm_bytes"] for k in ("ambience", "footsteps")), 509952)
+
+    def test_mac_identity_and_host_boundary(self):
+        with TemporaryDirectory() as work, patch.dict("os.environ", {}, clear=True):
+            base = Path(work)
+            app = base / package_unity.NAME
+            with self.assertRaisesRegex(ValueError, "GitHub macOS"):
+                package_unity.package(app, base / "export.zip", inspector=package_unity.inspect)
+            (app / "Contents").mkdir(parents=True)
+            for identity, exe in (("io.github.ingwarski.skifia.prototypea", "Player"),
+                                  (package_unity.ID, "../Player")):
+                (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleIdentifier": identity, "CFBundleExecutable": exe, "CFBundlePackageType": "APPL"}))
+                with self.assertRaisesRegex(ValueError, "identity"):
+                    package_unity.binary(app)

@@ -13,6 +13,15 @@ namespace UnityEngine
         public Vector3(float x, float y, float z) => (this.x, this.y, this.z) = (x, y, z);
     }
 
+    // The trial uses shared triangle meshes. Never run the optional native
+    // TerrainData conversion with stand-ins.
+    public sealed class TerrainData
+    {
+        public int heightmapResolution;
+        public Vector3 size;
+        public void SetHeights(int x, int z, float[,] data) => throw new NotSupportedException();
+    }
+
     internal static class JsonUtility
     {
         public static T FromJson<T>(string json) =>
@@ -22,8 +31,25 @@ namespace UnityEngine
 
 internal static class ReplayProbe
 {
+    static void CheckTerrain()
+    {
+        byte[] heights = File.ReadAllBytes("heights.r16"), biomes = File.ReadAllBytes("biomes.r8");
+        var terrain = SharedTerrain.Decode(heights, biomes);
+        for (int i = 0; i < 513 * 513; i++)
+        {
+            int x = i % 513, south = i / 513;
+            var v = terrain.Vertex(x, south);
+            int code = heights[2 * i] + 256 * heights[2 * i + 1];
+            if (v.x != x * 2.9296875f || v.z != -south * 2.9296875f ||
+                Math.Abs(v.y - (code - 8192) / 256f) > 0.0001f || terrain.BiomeId(x, south) != biomes[i])
+                throw new InvalidDataException($"Grid mismatch at {x},{south}");
+        }
+        Console.WriteLine("CSHARP_TERRAIN_OK");
+    }
+
     static void Main()
     {
+        CheckTerrain();
         var replay = SharedReplay.Decode(File.ReadAllText("input_and_camera_replay.json"));
         int tick = 0;
         foreach (string row in File.ReadLines("reference.tsv"))
