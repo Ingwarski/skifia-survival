@@ -102,14 +102,15 @@ func _ground_velocity() -> Vector3:
 
 
 ## Call once per physics tick. Both input paths use the same collision and water rules.
-func step_player(delta: float, frame: Dictionary = {}) -> void:
+func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> void:
 	_water_state()
 	var manual := frame.is_empty()
 	var wish: Vector3
 	if manual:
 		wish = _keyboard_wish()
 	else:
-		_aim(frame.yaw_deg, frame.pitch_deg)
+		if follow_view:
+			_aim(frame.yaw_deg, frame.pitch_deg)
 		wish = frame.wish_velocity
 	var pressed := manual and Input.is_physical_key_pressed(KEY_SPACE)
 	var jump := pressed and not _space_held and is_on_floor() and not swimming

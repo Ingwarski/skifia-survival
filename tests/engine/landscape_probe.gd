@@ -158,7 +158,82 @@ func _manual_input(player: Walker) -> void:
 	check(lift > 0.65 and player.is_on_floor(), "Physical jump and landing")
 
 
+func _motion(delta: Vector2, scaled: Vector2 = Vector2.ZERO) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = root.get_visible_rect().get_center()
+	event.global_position = event.position
+	event.relative = scaled
+	event.screen_relative = delta
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _click(point: Vector2) -> void:
+	# GUI positions are already in viewport coordinates.
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		root.push_input(event, true)
+
+
+func _mouse_probe() -> void:
+	var player: Walker = game.walker
+	var ui: FieldDisplay = game.hud
+	await process_frame
+	check(ui.overlay.is_visible_in_tree() and player.camera.current, "Camera and HUD must be live")
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Capture on start")
+	var heading := player.yaw_deg
+	var pitch := player.pitch_deg
+	var view := player.camera.global_basis
+	_motion(Vector2(40, -20), Vector2(20, -10))
+	check(is_equal_approx(player.yaw_deg, heading + 4.0) and is_equal_approx(player.pitch_deg, pitch + 2.0)
+			and not player.camera.global_basis.is_equal_approx(view), "Look through HUD using screen pixels")
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await process_frame
+	check(game.suspended and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Release cursor in menu")
+	view = player.camera.global_basis
+	_motion(Vector2(200, 120))
+	check(player.camera.global_basis.is_equal_approx(view), "View moved during pause")
+	ui.scale_bar.value = 0.5
+	_click(ui.detail.get_global_rect().get_center())
+	check(ui.detail.button_pressed and game.suspended, "Sharper image menu switch")
+	check(is_equal_approx(game.scene_scale(Vector2i(2560, 1600), true), 0.75)
+			and is_equal_approx(game.scene_scale(Vector2i(2560, 1600), false), 0.625)
+			and is_equal_approx(game.scene_scale(Vector2i(1280, 800), false), 1.0), "Scene pixel budgets")
+	_click(ui.detail.get_global_rect().get_center())
+	_click(ui.back.get_global_rect().get_center())
+	check(not game.suspended and not ui.detail.button_pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Click Resume")
+	_motion(Vector2(40, -20))
+	check(is_equal_approx(player.yaw_deg, heading + 6.0) and is_equal_approx(player.pitch_deg, pitch + 3.0), "Sensitivity after resume")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_motion(Vector2(200, 100))
+	_click(root.get_visible_rect().get_center())
+	_motion(Vector2.ZERO, Vector2(-120, 60))
+	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_equal_approx(player.yaw_deg, heading)
+			and is_equal_approx(player.pitch_deg, pitch), "Recapture and relative input")
+	ui.scale_bar.value = 1
+	_key(KEY_T, true)
+	_key(KEY_T, false)
+	_motion(Vector2(70, -40))
+	await physics_frame
+	game.advance(1.0 / 60.0)
+	check(game.guided and game.guide_tick == 1 and is_equal_approx(player.yaw_deg, heading + 7)
+			and is_equal_approx(player.pitch_deg, pitch + 4), "Guided view snapped back")
+	_key(KEY_T, true)
+	_key(KEY_T, false)
+	_motion(Vector2(-70, 40))
+	game._refresh()
+	check(not game.guided and is_equal_approx(player.yaw_deg, heading), "Manual look after guided mode")
+	if failure.is_empty():
+		print("MOUSE_CHECK hud pause sensitivity resume recapture guided manual")
+
+
 func _views() -> void:
+	await _mouse_probe()
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.fov = 65.0
@@ -186,5 +261,7 @@ func _views() -> void:
 			span += absf(frame.get_pixel(20, 20).get_luminance() - frame.get_pixel(i * 31, i * 20).get_luminance())
 		check(span > 0.1, "Flat render " + pose[0])
 		check(frame.save_jpg(output.path_join(pose[0]+".jpg"), 0.93) == OK, "Failed to save review frame")
-	print("RENDER_CHECK ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_current_rendering_driver_name())
+	check(root.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA and root.msaa_3d == Viewport.MSAA_2X, "Edge smoothing")
+	print("RENDER_CHECK ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_current_rendering_driver_name(),
+			" output=", root.size, " scale=", root.scaling_3d_scale)
 	camera.queue_free()

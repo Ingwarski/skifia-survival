@@ -7,7 +7,7 @@ const DETAIL := 130.0
 const RANGE_M := 840.0
 const MARGIN := 16.0
 const BARK := Color(0.135, 0.076, 0.041, 0.25)
-const NEEDLES := Color(0.045, 0.107, 0.060, 1.0)
+const NEEDLES := Color(0.054, 0.108, 0.051, 1.0)
 const STONE := Color(0.195, 0.178, 0.161, 0.0)
 
 class Cell:
@@ -135,20 +135,20 @@ func _stream(batch: MultiMeshInstance3D, poses: Array[Transform3D], mesh: Mesh, 
 		var tint := 0.5 + 0.5 * sin(p.x * 11.1 + p.z * 2.7)
 		mm.set_instance_color(i, Color(0.68 + 0.32 * tint, 0.76 + 0.24 * tint, 0.96 - 0.19 * tint))
 		mm.set_instance_transform(i, poses[i])
-	batch.extra_cull_margin = 0.3
+	# Cover the widest per-tree crown variation and the wind displacement.
+	batch.extra_cull_margin = 1.3
 	batch.multimesh = mm
 
 
-func _face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, hint: Vector3, paint: Color) -> void:
+func _face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, hint: Vector3, paint: Color, tint: float = 1.0) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	if n.dot(hint) < 0.0:
 		var swap := b
 		b = c
 		c = swap
-		n = -n
-	tool.set_normal(n)
-	tool.set_color(paint)
+	tool.set_color(_shade(paint, tint))
 	tool.add_vertex(a)
+	tool.set_color(paint)
 	tool.add_vertex(b)
 	tool.add_vertex(c)
 
@@ -161,21 +161,20 @@ func _join(tool: SurfaceTool, lower: PackedVector3Array, upper: PackedVector3Arr
 	for i in range(lower.size()):
 		var j := (i + 1) % lower.size()
 		var hint := Vector3(lower[i].x, 0.0, lower[i].z)
-		var shade := _shade(paint, 0.9 + 0.14 * sin(i * 5.0))
-		_face(tool, lower[i], lower[j], upper[j], hint, shade)
-		_face(tool, lower[i], upper[j], upper[i], hint, shade)
+		_face(tool, lower[i], lower[j], upper[j], hint, paint)
+		_face(tool, lower[i], upper[j], upper[i], hint, paint)
 
 
 func _spray(tool: SurfaceTool, base: Vector3, tip: Vector3, span: Vector3, paint: Color) -> void:
-	# Fold the central rib upwards and let each shoulder hang below the tip.
-	var mid := base.lerp(tip, 0.47)
-	var rib := mid + Vector3.UP * span.length() * 0.51
-	var skirt := mid - Vector3.UP * span.length() * 0.46
-	var core := _shade(paint, 0.66)
-	_face(tool, base, rib, skirt + span, Vector3.UP, core)
-	_face(tool, base, rib, skirt - span, Vector3.UP, core)
-	_face(tool, tip, rib, skirt + span, Vector3.UP, paint)
-	_face(tool, tip, rib, skirt - span, Vector3.UP, paint)
+	# Unequal shoulders let light through between the tips of each pair.
+	var lift := Vector3.UP * span.length()
+	var rib := base.lerp(tip, 0.46) + lift * 0.23
+	var left := base.lerp(tip, 0.37) + span - lift * 0.36
+	var right := base.lerp(tip, 0.59) - span * 0.86 - lift * 0.63
+	_face(tool, base, rib, left, Vector3.UP, paint, 0.51)
+	_face(tool, base, rib, right, Vector3.UP, paint, 0.51)
+	_face(tool, tip, rib, left, Vector3.UP, paint, 1.32)
+	_face(tool, tip, rib, right, Vector3.UP, paint, 1.32)
 
 
 func _pine(close: bool) -> ArrayMesh:
@@ -194,32 +193,39 @@ func _pine(close: bool) -> ArrayMesh:
 			_join(tool, previous, ring, BARK)
 		previous = ring
 
-	# Both meshes share branch tips. Only close branches carry lateral sprays.
+	# Spiral rather than stacking regular skirts. Keep the lateral RNG
+	# separate so the same primary boughs survive a change of LOD.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1701
-	for level in range(11):
-		var u := level / 10.0
-		var count := 7 - int(u * 3.0)
-		var height := 2.88 + u * 9.44
-		var length_m := 0.42 + 2.13 * pow(1.0 - u, 0.71)
-		for j in range(count):
-			var angle := TAU * j / count + 2.4 * level + rng.randf_range(-0.22, 0.22)
-			var outward := Vector3(cos(angle), 0.0, sin(angle))
-			var side := outward.cross(Vector3.UP)
-			var base := Vector3.UP * (height + rng.randf_range(-0.33, 0.33))
-			var reach := length_m * rng.randf_range(0.78, 1.16)
-			var tip := base + outward * reach + Vector3.UP * (u * 1.6 - 0.45 + rng.randf_range(-0.27, 0.27))
-			var width := reach * 0.37
-			var paint := _shade(NEEDLES, rng.randf_range(0.71, 1.05) + 0.35 * u)
-			_spray(tool, base, tip, side * width, paint)
-			if close:
-				for k in range(3):
-					var t := 0.18 + 0.22 * k
-					var root := base.lerp(tip, t) + Vector3.UP * width * (0.46 - absf(t - 0.47))
-					for sign_x in [-1.0, 1.0]:
-						var fan := side * float(sign_x) * width * (1.4 - t)
-						var end := root + fan + (tip - base) * 0.28 - Vector3.UP * width * (0.62 - t * 0.5)
-						_spray(tool, root, end, side * width * (0.41 - t * 0.24), _shade(paint, 1.18))
+	var shoots := RandomNumberGenerator.new()
+	shoots.seed = 1702
+	for i in range(65):
+		var u := i / 64.0
+		var angle := 2.39996 * i + rng.randf_range(-0.39, 0.39)
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var side := outward.cross(Vector3.UP)
+		var height := 2.86 + 9.62 * u + rng.randf_range(-0.19, 0.19)
+		var base := Vector3.UP * height
+		var reach := (0.34 + 2.24 * pow(1.0 - u, 0.68)) * rng.randf_range(0.67, 1.18)
+		var rise := -0.68 + 1.59 * u + rng.randf_range(-0.37, 0.33)
+		var tip := base + outward * reach + Vector3.UP * rise
+		var width := reach * rng.randf_range(0.28, 0.44)
+		var paint := _shade(NEEDLES, rng.randf_range(0.77, 1.13) + 0.31 * u)
+		var span := side * width * (0.71 if close else 1.15)
+		_spray(tool, base, tip, span, paint)
+		if close:
+			var rib := base.lerp(tip, 0.46) + Vector3.UP * span.length() * 0.23
+			for k in range(6):
+				var t := 0.14 + 0.11 * k + shoots.randf_range(-0.04, 0.04)
+				var root := base.lerp(rib, t / 0.46) if t < 0.46 else rib.lerp(tip, (t - 0.46) / 0.54)
+				var fan := side * (1.0 if k % 2 == 0 else -1.0)
+				var end := root + fan * width * (1.41 - t) * shoots.randf_range(0.84, 1.19)
+				end += (tip - base) * shoots.randf_range(0.2, 0.39)
+				end.y += width * shoots.randf_range(-0.78, 0.16)
+				var across := (end - root).cross(Vector3.UP).normalized()
+				_spray(tool, root, end, across * width * (0.34 - t * 0.18), _shade(paint, 1.19))
+	tool.generate_normals()
+	tool.index()
 	return tool.commit()
 
 
@@ -227,20 +233,36 @@ func _boulder() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(_material)
+	# Warp a rounded profile along sloping strata. Use alternate longitudes
+	# on four rings for collision, keeping the tilted crest in the hull.
+	var profile := [
+		Vector2(-0.94, 0.87), Vector2(-0.48, 1.29), Vector2(0.04, 1.49),
+		Vector2(0.49, 1.44), Vector2(0.88, 1.24), Vector2(1.21, 0.94), Vector2(1.4, 0.51)]
+	var bottom := Vector3(0.07, -1.12, 0)
+	var summit := Vector3(-0.32, 1.48, 0.1)
+	_rock_points.append(bottom)
+	_rock_points.append(summit)
 	var previous := PackedVector3Array()
-	for section in [Vector2(-0.98, 1.11), Vector2(0.29, 1.48), Vector2(1.11, 1.06), Vector2(1.41, 0.66)]:
+	for level in range(profile.size()):
+		var h: float = profile[level].x
+		var r: float = profile[level].y
 		var ring := PackedVector3Array()
-		for i in range(8):
-			var theta := TAU * i / 8.0 + 0.13 * sin(i * 7.0)
-			var radius := float(section.y) * (1.0 + 0.09 * cos(i * 2.1))
-			var y := float(section.x) + 0.17 * cos(theta + section.y)
-			ring.append(Vector3(cos(theta) * radius - 0.13 * y, y, sin(theta) * radius * 0.76))
-		_rock_points.append_array(ring)
-		if not previous.is_empty():
+		for i in range(16):
+			var t := TAU * i / 16.0 + 0.12 * h
+			var d := r * (1.0 + 0.082 * cos(3.0 * t + 0.9 * h) + 0.04 * sin(5.0 * t - 1.2 * h))
+			var y := h + r * (0.098 * sin(t + 0.1) + 0.053 * cos(3.0 * t + 0.67 * h))
+			var p := Vector3(d * cos(t) - 0.21 * h, y, d * 0.76 * sin(t) + 0.065 * h)
+			ring.append(p)
+			if level % 2 == 0 and i % 2 == 0:
+				_rock_points.append(p)
+		if previous.is_empty():
+			for i in range(16):
+				_face(tool, ring[i], ring[(i + 1) % 16], bottom, Vector3.DOWN, STONE)
+		else:
 			_join(tool, previous, ring, STONE)
 		previous = ring
-	for i in range(8):
-		var j := (i + 1) % 8
-		_face(tool, previous[i], previous[j], Vector3(-0.15, 1.46, 0), Vector3.UP, STONE)
-		_face(tool, _rock_points[i], _rock_points[j], Vector3(0, -0.98, 0), Vector3.DOWN, STONE)
+	for i in range(16):
+		_face(tool, previous[i], previous[(i + 1) % 16], summit, Vector3.UP, STONE)
+	tool.generate_normals()
+	tool.index()
 	return tool.commit()

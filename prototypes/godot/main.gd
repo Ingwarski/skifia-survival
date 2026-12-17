@@ -13,6 +13,7 @@ var hud := FieldDisplay.new()
 var tick := 0
 var replay: SharedReplay
 var guided := false
+var guide_free_look := false
 var guide_tick := 0
 var at_start := true
 var origin: Vector3
@@ -54,10 +55,25 @@ func _ready() -> void:
 	hud.resume.connect(set_suspended.bind(false))
 	hud.leave.connect(get_tree().quit)
 	hud.adjust.connect(_adjust)
-	if not _headless:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	initialized = true
+	if not _headless:
+		hud.detail.toggled.connect(func(_on: bool): _resize_scene())
+		get_window().size_changed.connect(_resize_scene)
+		_resize_scene()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_refresh()
+
+
+## Only scale the world. Keep the interface at full output resolution.
+static func scene_scale(pixels: Vector2i, detail: bool) -> float:
+	var limit := Vector2(1920, 1200) if detail else Vector2(1600, 1000)
+	var fit := limit / Vector2(pixels.maxi(1))
+	return minf(1.0, minf(fit.x, fit.y))
+
+
+func _resize_scene() -> void:
+	var window := get_window()
+	window.scaling_3d_scale = scene_scale(window.size, hud.detail.button_pressed)
 
 
 func _adjust(value: float) -> void:
@@ -70,14 +86,37 @@ func set_suspended(value: bool) -> void:
 	suspended = value
 	Engine.max_fps = 10 if value else 30
 	sound.pause_sound(value)
+	hud.menu(value, tick >= LIMIT_TICKS)
 	if not _headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
-	hud.menu(value, tick >= LIMIT_TICKS)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not _headless and initialized:
+	if not initialized or _headless:
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		set_suspended(true)
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN and not suspended:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# Captured motion lands at the centre of the HUD. Read it before GUI dispatch.
+# During pause, all motion and clicks go to the normal menu controls.
+func _input(event: InputEvent) -> void:
+	if not initialized or suspended or _headless:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var motion: Vector2 = event.screen_relative
+		if motion.is_zero_approx():
+			motion = event.relative
+		if motion.is_finite() and not motion.is_zero_approx():
+			guide_free_look = guided
+			walker.look(motion * sensitivity)
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -102,8 +141,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh()
 			KEY_H:
 				hud.toggle_display()
-	if not suspended and not guided and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		walker.look(event.screen_relative * sensitivity)
 
 
 func toggle_guide() -> void:
@@ -111,6 +148,7 @@ func toggle_guide() -> void:
 		guided = false
 	elif at_start and walker.global_position.distance_to(origin) < 0.15:
 		guided = true
+		guide_free_look = false
 		at_start = false
 	_refresh()
 
@@ -128,7 +166,7 @@ func advance(delta: float) -> void:
 	if suspended or not initialized:
 		return
 	if guided:
-		walker.step_player(delta, replay.sample(guide_tick))
+		walker.step_player(delta, replay.sample(guide_tick), not guide_free_look)
 		guide_tick += 1
 		if guide_tick == 300 * SharedReplay.TICK_HZ:
 			guided = false

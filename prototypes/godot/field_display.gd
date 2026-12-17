@@ -26,6 +26,8 @@ var language := Button.new()
 var exit := Button.new()
 var controls := Label.new()
 var mouse := Label.new()
+var scale_bar := HSlider.new()
+var detail := CheckButton.new()
 var _finished := false
 
 
@@ -63,6 +65,7 @@ func _button(button: Button, action: Callable, primary := false) -> void:
 
 func build() -> void:
 	add_child(overlay)
+	overlay.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_label(overlay, compass, 17)
 	compass.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -107,13 +110,15 @@ func build() -> void:
 	_label(stack, headline, 21, AMBER)
 	_label(stack, controls, 17)
 	_label(stack, mouse, 15, AMBER)
-	var scale_bar := HSlider.new()
 	stack.add_child(scale_bar)
 	scale_bar.min_value = 0.25
 	scale_bar.max_value = 2
 	scale_bar.step = 0.05
 	scale_bar.value = 1
 	scale_bar.value_changed.connect(func(v: float): adjust.emit(v))
+	stack.add_child(detail)
+	detail.add_theme_font_size_override("font_size", 17)
+	detail.add_theme_color_override("font_color", PAPER)
 	stack.add_child(buttons)
 	buttons.add_theme_constant_override("separation", 12)
 	_button(back, func(): resume.emit(), true)
@@ -141,6 +146,7 @@ func menu(open: bool, finished: bool) -> void:
 	language.text = _text("English", "Українська")
 	exit.text = _text("Вийти", "Quit")
 	mouse.text = _text("Чутливість миші", "Mouse sensitivity")
+	detail.text = _text("Вища чіткість  ·  до 1920 × 1200", "Sharper image  ·  up to 1920 × 1200")
 	headline.text = _text("Пауза   /   Острів 1701", "Paused   /   Island 1701")
 	if finished:
 		headline.text = _text("Минуло 15 хвилин. Дайте Mac охолонути.", "15 minutes complete. Let the Mac cool.")
@@ -159,15 +165,18 @@ func update_readout(player: Walker, biome: int, tick: int, cells: int, guided: b
 	if player.swimming:
 		state = _text("Під водою", "Underwater") if player.camera.global_position.y < 0 else _text("Плавання", "Swimming")
 	region.text = "%s   /   %.1f %s" % [state, p.y, _text("м", "m")]
-	hints.text = _text("WASD   Рух     Shift   Біг     Пробіл   Стрибок     Esc   Меню     F2   English",
-			"WASD   Move     Shift   Run     Space   Jump     Esc   Menu     F2   Українська")
+	hints.text = _text("WASD   Рух     Миша   Огляд     Shift   Біг     Пробіл   Стрибок     Esc   Меню     F2   English",
+			"WASD   Move     Mouse   Look     Shift   Run     Space   Jump     Esc   Menu     F2   Українська")
 	if player.swimming:
 		hints.text = _text("Ctrl   Пірнути     Пробіл   Спливти", "Ctrl   Dive     Space   Surface")
 	if at_start:
 		hints.text += _text("     T   Маршрут", "     T   Guided route")
 	if guided:
-		hints.text = _text("Маршрут   /   T   Перейти до ручного керування", "Guided route   /   T   Take control")
-	hints.visible = tick < 720 or player.swimming or guided or at_start
+		hints.text = _text("Маршрут   /   Миша   Огляд     T   Керувати рухом", "Guided route   /   Mouse   Look     T   Take control")
+	var recapture := not panel.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		hints.text = _text("Клацніть лівою кнопкою миші, щоб озирнутися", "Left click to look around")
+	hints.visible = recapture or tick < 720 or player.swimming or guided or at_start
 	stats.visible = diagnostics
 	if diagnostics:
 		stats.text = "%02d:%02d    %d FPS\nX %.1f   Z %.1f\n%s %d" % [tick / 3600, (tick / 60) % 60,

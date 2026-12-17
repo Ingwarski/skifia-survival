@@ -40,9 +40,10 @@ case "$1" in
       sudo apt-get -qq update
       sudo apt-get -qq install -y xvfb xauth mesa-vulkan-drivers
     fi
-    timeout 150 xvfb-run -a "$engine" --verbose --windowed --resolution 960x600 --rendering-method forward_plus \
+    timeout 240 xvfb-run -a -s "-screen 0 1280x800x24" "$engine" --verbose --windowed --resolution 1280x800 --rendering-method forward_plus \
       --rendering-driver vulkan --audio-driver Dummy --script res://landscape_probe.gd -- --views 2>&1 | tee ../render.log
     grep -Fx ISLAND_PROBE_OK ../render.log
+    grep -F 'MOUSE_CHECK hud pause sensitivity resume recapture guided manual' ../render.log
     grep -F 'RENDER_CHECK forward_plus vulkan' ../render.log
     check_log ../render.log
     ;;

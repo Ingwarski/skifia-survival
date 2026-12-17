@@ -58,20 +58,29 @@ void fragment() {
 		vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 		vec3 bottom = hit.xyz / max(hit.w, 0.000001);
 		float optical = length(bottom - VERTEX);
-		float depth_m = max(surface.y - (INV_VIEW_MATRIX * vec4(bottom, 1.0)).y, 0.0);
-		// Two moving lines of breakers, with a loose lace of bubbles against the sand.
-		float beach = depth_m + 0.16 * (wind.z - 0.5) + 0.045 * (chop.z - 0.5);
-		float wash = 0.14 + 0.067 * sin(1.42 * seconds + dot(p, vec2(0.48, 0.19)));
-		float band = sin(18.0 * beach + 2.45 * seconds + 1.74 * wind.z);
-		float crest = smoothstep(0.33, 0.96, band) * (1.0 - smoothstep(0.23, 0.90, beach));
-		float bubbles = smoothstep(0.25, 0.65, wind.z * 0.42 + chop.z * 0.58);
-		float foam = clamp((1.0 - smoothstep(0.0, wash, beach)) * 0.85
-			+ crest * (0.12 + bubbles * 0.73), 0.0, 1.0);
+		float depth_m = surface.y - (INV_VIEW_MATRIX * vec4(bottom, 1.0)).y;
+		// Soften contact with sand, even at grazing angles where Fresnel approaches one.
+		float footprint = min(fwidth(depth_m), 0.32);
+		float contact = smoothstep(0.0, 0.035 + 1.35 * footprint, depth_m);
+		// Drift broad patches along the coast independently of the finer wavelets.
+		vec2 drift_uv = vec2(0.018 * p.x - 0.013 * p.y, 0.013 * p.x + 0.018 * p.y);
+		float drift = texture(wave_noise, drift_uv + seconds * vec2(0.008, -0.013)).r;
+		float wash = 0.135 + 0.065 * sin(1.42 * seconds + 5.0 * drift);
+		float beach = depth_m + 0.20 * (wind.z - 0.5) + 0.075 * (chop.z - 0.5);
+		float bubbles = smoothstep(0.29, 0.67, wind.z * 0.42 + chop.z * 0.58);
+		float lace = 1.0 - smoothstep(0.01, wash + footprint, abs(beach - wash * 0.65));
+		float breaker = sin(13.0 * beach + 2.1 * seconds + 4.0 * drift);
+		float crest = smoothstep(0.20, 0.96, breaker) * (1.0 - smoothstep(0.16, 0.80, beach));
+		// Merge unresolved crests into a continuous faint wash before they alias into dots.
+		float detail = (1.0 - smoothstep(0.055, 0.22, footprint))
+			* (1.0 - smoothstep(18.0, 62.0, range_m));
+		float foam = mix(0.20 * (1.0 - smoothstep(0.0, 0.66, depth_m)),
+			max(lace * (0.38 + 0.57 * bubbles), crest * bubbles * (0.38 + 0.62 * drift)), detail);
 		vec3 water = mix(vec3(0.026, 0.24, 0.219), vec3(0.004, 0.052, 0.104),
 			1.0 - exp(-0.155 * optical));
 		ALBEDO = mix(water, vec3(0.63, 0.75, 0.74), foam);
 		ROUGHNESS = mix(ROUGHNESS, 0.78, foam);
 		float opacity = 1.0 - exp(-0.29 * optical);
-		ALPHA = clamp(0.04 + opacity + fresnel * 0.82 + foam, 0.0, 1.0);
+		ALPHA = contact * clamp(0.04 + opacity + fresnel * 0.82 + foam, 0.0, 1.0);
 	}
 }

@@ -38,11 +38,12 @@ func build(field: SharedTerrain) -> void:
 	material.shader = GROUND
 	material.set_shader_parameter("grain_map", _grain_map())
 	var indices := _tile_indices()
+	var shading := _shading_heights()
 	for row in range(0, SIDE - 1, CELLS):
 		for col in range(0, SIDE - 1, CELLS):
 			var tile := MeshInstance3D.new()
 			tile.name = "Ground_%d_%d" % [col, row]
-			tile.mesh = _tile_mesh(col, row, indices)
+			tile.mesh = _tile_mesh(col, row, indices, shading)
 			tile.material_override = material
 			add_child(tile)
 			tile_count += 1
@@ -87,7 +88,20 @@ static func _tile_indices() -> PackedInt32Array:
 	return indices
 
 
-func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array) -> ArrayMesh:
+func _shading_heights() -> PackedFloat32Array:
+	# Filter only the lighting field. A 3 × 3 binomial kernel softens the
+	# slope break at the foot of a cliff without moving the walkable surface.
+	var h := _field.heights_m
+	var smooth := h.duplicate()
+	for z in range(1, SIDE - 1):
+		for i in range(z * SIDE + 1, (z + 1) * SIDE - 1):
+			var sides := h[i - 1] + h[i + 1] + h[i - SIDE] + h[i + SIDE]
+			var corners := h[i - SIDE - 1] + h[i - SIDE + 1] + h[i + SIDE - 1] + h[i + SIDE + 1]
+			smooth[i] = (4.0 * h[i] + 2.0 * sides + corners) / 16.0
+	return smooth
+
+
+func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array, shading: PackedFloat32Array) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var layers := PackedColorArray()
@@ -107,13 +121,21 @@ func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array) -> ArrayMesh:
 		for x in range(x0, x0 + STRIDE):
 			var west := maxi(0, x - 1)
 			var east := mini(SIDE - 1, x + 1)
-			var dx := (h[z * SIDE + west] - h[z * SIDE + east]) / ((east - west) * PITCH)
-			var dz := (h[north * SIDE + x] - h[south * SIDE + x]) / ((south - north) * PITCH)
+			var w := z * SIDE + west
+			var e := z * SIDE + east
+			var n := north * SIDE + x
+			var s := south * SIDE + x
+			var dx := (shading[w] - shading[e]) / ((east - west) * PITCH)
+			var dz := (shading[n] - shading[s]) / ((south - north) * PITCH)
 			var i := z * SIDE + x
 			vertices[cursor] = Vector3(x * PITCH, h[i], z * PITCH)
 			normals[cursor] = Vector3(dx, 1.0, dz).normalized()
-			layers[cursor] = LAYERS[classes[i]]
-			extras[cursor] = EXTRAS[classes[i]]
+			# Feather coverage across the four neighbours, including those
+			# in adjacent tiles. Never interpolate the source biome IDs.
+			layers[cursor] = (LAYERS[classes[i]] * 4.0 + LAYERS[classes[w]]
+					+ LAYERS[classes[e]] + LAYERS[classes[n]] + LAYERS[classes[s]]) * 0.125
+			extras[cursor] = (EXTRAS[classes[i]] * 4.0 + EXTRAS[classes[w]]
+					+ EXTRAS[classes[e]] + EXTRAS[classes[n]] + EXTRAS[classes[s]]) * 0.125
 			cursor += 1
 
 	var arrays := []

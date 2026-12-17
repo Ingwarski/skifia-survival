@@ -10,11 +10,16 @@ void vertex() {
 	local = VERTEX;
 	material_id = COLOR.a;
 	if (material_id > 0.5) {
+		// A tree keeps its proportions as its cell switches meshes.
+		float crown = fract(dot(MODEL_MATRIX[3].xz, vec2(0.2541, 0.6181)));
+		float radius = length(VERTEX.xz);
+		VERTEX.xz *= mix(0.81, 1.16, crown);
+		VERTEX.y += (0.5 - crown) * radius * 0.47;
 		// A shared air current, with a second travelling ripple on the tips.
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float phase = dot(world.xz, vec2(0.34, 0.21)) + seconds * 1.4;
 		float gust = sin(phase) + 0.29 * sin(phase * 2.56 + world.y * 1.6);
-		float bend = smoothstep(0.14, 2.45, length(VERTEX.xz)) * 0.068;
+		float bend = smoothstep(0.14, 2.45, radius) * 0.068;
 		VERTEX += transpose(mat3(MODEL_MATRIX)) * vec3(1.0, 0.18, 0.35) * bend * gust;
 	}
 }
@@ -39,18 +44,25 @@ void fragment() {
 	if (detail > 0.0) {
 		vec2 p = local.xz + vec2(0.51, -0.87) * local.y;
 		if (material_id < 0.12) {
-			float mineral = grain(p * 5.7) - 0.5;
-			float vein = sin(local.y * 35.0 + local.x * 6.5 + 4.0 * mineral);
-			float flecks = grain(p * 86.0) - 0.5;
-			pigment *= 1.0 + detail * (0.37 * mineral + 0.103 * vein + 0.21 * flecks);
-			pigment = mix(pigment, vec3(0.102, 0.115, 0.049), smoothstep(0.16, 0.43, mineral) * detail);
+			float mineral = grain(p * 3.9) - 0.5;
+			float beds = local.y * 8.0 + local.x * 1.75 + 1.9 * mineral;
+			float vein = grain(vec2(p.x * 3.7, beds)) - 0.5;
+			float flecks = grain(p * 57.0) - 0.5;
+			float weathering = 0.55 * mineral + 0.46 * vein + 0.33 * flecks;
+			pigment *= 1.0 + detail * (weathering - 0.35 * (1.0 - smoothstep(-0.1, 0.47, local.y)));
+			float lichen = smoothstep(0.19, 0.36, mineral + 0.31 * flecks);
+			pigment = mix(pigment, vec3(0.117, 0.129, 0.063), lichen * detail * 0.81);
 		} else if (material_id < 0.5) {
-			vec2 bark = vec2(atan(local.x, local.z) * 9.0, local.y * 2.5);
-			float fissure = grain(bark) + 0.41 * grain(bark * vec2(3.0, 5.0));
-			pigment *= 1.0 + detail * (fissure - 0.7);
+			vec2 bark = vec2(atan(local.x, local.z) * 7.0, local.y * 1.82);
+			bark.x += 1.65 * grain(bark * 0.34);
+			float flakes = grain(bark * vec2(3.4, 5.6)) - 0.5;
+			float plates = smoothstep(0.19, 0.65, grain(bark) + 0.34 * flakes);
+			pigment *= 1.0 + detail * (0.84 * plates + 0.57 * flakes - 0.55);
 		} else {
-			float needles = grain(vec2(length(local.xz) * 21.0, local.y * 67.0));
-			pigment *= 1.0 + detail * (needles - 0.5) * 0.78;
+			float buds = grain(p * 11.0) - 0.5;
+			vec2 comb = vec2(length(local.xz) + local.y * 0.35, local.y);
+			float needles = grain(comb * vec2(42.0, 13.0) + buds) - 0.5;
+			pigment *= 1.0 + detail * (0.76 * needles + 0.83 * buds);
 		}
 	}
 	ALBEDO = pigment;
