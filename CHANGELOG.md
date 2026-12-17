@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Prototype A movement
+
+- Increased manual walking from 3.0 to 3.5 m/s and sprinting from 5.5 to 6.4 m/s. Kept the shared comparison route and swimming speed unchanged.
+- Added crouching at 1.8 m/s with lower eye height, a shorter collision capsule and quieter steps. The player stays low under an obstruction and stands once clear. Control still dives while swimming.
+- Added independent hold or toggle settings for sprint and crouch in the Ukrainian and English pause menu. The [hosted checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50156736049) exercise all three land speeds, pause, clearance, guided takeover, diving and resurfacing.
+
 ## 2026-12-17 · Disk budget correction
 
 - The 10 GB limit applies to the installed game and mandatory runtime content. Removed the separate fixed reserve from the island workload, preflight and both editions of the testing guides and roadmap. Check free space against the estimated peak of additional writes, including uncertainty. Thermal and memory checks still apply.

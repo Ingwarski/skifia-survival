@@ -23,9 +23,11 @@
 
 ## Prototype A · Godot 4.8
 
-[Landscape and movement](docs/testing/GODOT_LANDSCAPE.md) · [Ландшафт і пересування](docs/testing/GODOT_LANDSCAPE_UK.md) · [Hosted build and checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50057955839)
+[Landscape and movement](docs/testing/GODOT_LANDSCAPE.md) · [Ландшафт і пересування](docs/testing/GODOT_LANDSCAPE_UK.md) · [Hosted build and checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50156736049)
 
-Walk from the beach, swim, dive and run up to the snowy pass. Explore with WASD and an external mouse. Press **T** at spawn for a guided walk and move the mouse to look around. If the cursor reappears during play, left-click to capture it. **Escape** opens mouse sensitivity and the optional **Sharper image** setting. The private playtest caps gameplay at 30 FPS. The graphics and audio are provisional.
+Explore with WASD and an external mouse. Hold **Shift** to sprint or **Control** or **C** to crouch. In water, hold **Control** to dive and **Space** to surface. Press **Escape** to choose hold or toggle controls for sprint and crouch, adjust mouse sensitivity or enable **Sharper image**.
+
+Press **T** at spawn for a guided walk. Move the mouse to look around. If the cursor reappears during play, left-click to capture it. The private playtest caps gameplay at 30 FPS. The graphics and audio are provisional.
 
 ## Test island · 1701
 
