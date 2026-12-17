@@ -4,7 +4,9 @@
 
 **Unity 6000.3.30f1 · URP 17.3.0 · Seed 1701 · Private playtest**
 
-This is the second implementation of the south beach, shallows, forest and snowy pass. The source and hosted checks are available. The first Unity Editor run, playable Mac app and native comparison are pending. Godot movement has been confirmed by the owner. The engine decision remains open.
+This is the second implementation of the south beach, shallows, forest and snowy pass. The owner confirmed movement in Godot. Both prototypes are ready for a matched playtest on the target Mac. The engine decision remains open.
+
+The [first successful GitHub build](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243) used revision `9c19db3`. Unity Personal activated on the hosted Mac and returned the license after export. The physics probe passed all 301 route checkpoints, including spawn. It also verified walking, sprinting, crouching under an obstacle, jumping, swimming and diving. The arm64 app passed the signature check, ZIP round trip and headless launch. It occupies **74 425 639 bytes** unpacked. The owner still needs to compare mouse response, graphics, sound and sustained performance on the M1.
 
 ## Set up Unity Personal once
 

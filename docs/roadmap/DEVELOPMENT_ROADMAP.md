@@ -6,7 +6,7 @@
 
 The first playable promise is a trip home. Start on the beach, put food and a bed under a roof, risk a visit to the harbour and return with something worth keeping. Each later release gives that same home a new use. By the end, a storm that once forced the player indoors can supply water and power while they are away.
 
-**Now · 0.0.** The design and comparison protocol are in Git. The proposed workload now has a repeatable schedule and expected workshop output. The owner confirmed movement in Godot. Unity has a landscape implementation and awaits Editor activation. The matched native comparison is open. The first owner decision is which engine and visual treatment to carry into production, once native evidence is available.
+**Now · 0.0.** The design and comparison protocol are in Git. The proposed workload now has a repeatable schedule and expected workshop output. The owner confirmed movement in Godot. The [Unity Mac build](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243) passed the physics checks and started headlessly. The matched native comparison is open. The first owner decision is which engine and visual treatment to carry into production, once native evidence is available.
 
 The [release order and minimum scope](../decisions/03-release.md) come from Q129–Q147. The work breakdown, examples and order within each release are proposals. Estimate dates after measuring the first working builds, import costs and native test turnaround. Keep a missed feature visible until delivered or explicitly changed by the owner.
 

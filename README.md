@@ -14,12 +14,12 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype A has source and hosted checks. The Unity app awaits Editor activation. The matched comparison remains open. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype A passed the hosted physics checks and launched headlessly on Apple Silicon. The matched comparison remains open. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
 | Languages | Ukrainian and English, with independent interface and voice selection. |
-| Verification | [Hosted checks](https://github.com/Ingwarski/skifia-survival/actions/workflows/baseline.yml) cover the specification and measurement tools. Gameplay, thermal behaviour and visual quality await a native build. |
+| Verification | [Hosted checks](https://github.com/Ingwarski/skifia-survival/actions/workflows/baseline.yml) cover the specification and measurement tools. Both Mac builds are available for private playtesting. Visual quality, input and thermal behaviour still need a matched trial. |
 
 ## Prototype A · Godot 4.8
 
@@ -31,9 +31,9 @@ Press **T** at spawn for a guided walk. Move the mouse to look around. If the cu
 
 ## Prototype A · Unity 6 URP
 
-[Landscape, movement and Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) · [Ландшафт, пересування й налаштування Unity Personal](docs/testing/UNITY_LANDSCAPE_UK.md) · [Hosted verification](https://github.com/Ingwarski/skifia-survival/actions/runs/50162869760)
+[Landscape, movement and Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) · [Ландшафт, пересування й налаштування Unity Personal](docs/testing/UNITY_LANDSCAPE_UK.md) · [Hosted build and checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243)
 
-Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The owner-only Mac workflow checks two environment secrets before requesting a Unity Personal seat on GitHub. It checks collisions and the route before exporting an offline Apple Silicon app. No Unity Editor installation is needed on the target Mac.
+Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The first Unity build passed all 301 route checkpoints. The unpacked arm64 app is 74.4 MB. No Unity Editor installation is needed on the target Mac.
 
 ## Test island · 1701
 
