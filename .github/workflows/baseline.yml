@@ -98,9 +98,10 @@ jobs:
           grep -Fx GODOT_REPLAY_OK results.txt
           if grep -E 'SCRIPT ERROR:|^ERROR:' results.txt; then exit 1; fi
       - name: Traverse the coast, forest and ridge with Jolt physics
+        id: landscape
         run: bash tools/hosted_landscape.sh linux
       - name: Render five offscreen views with Forward+ on software Vulkan
-        if: ${{ !cancelled() && hashFiles('prototypes/godot/project.godot') != '' }}
+        if: ${{ !cancelled() && steps.landscape.outcome == 'success' }}
         run: bash tools/hosted_landscape.sh render
         id: render
       - name: Seal review frames for owner

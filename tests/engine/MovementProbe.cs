@@ -38,6 +38,12 @@ internal static class MovementProbe
         Measure(false, false, 3.5f);
         Near(m.Travel(1500f - 0.32f, -0.32f, 1500f).Length(), 0f, "Northeast boundary");
         m.Aim(180f, 0f);
+        // Reversing from +3.5 to -6.4 takes 25 ground ticks at 0.4 m/s per tick.
+        // Check the transient separately before measuring steady-state distance.
+        for (int i = 0; i < 24; i++) Tick(false, true);
+        Near(m.Stride.Length(), 6.1f, "Reversal before terminal pace");
+        Tick(false, true);
+        Near(m.Stride.Length(), 6.4f, "Reversal at terminal pace");
         Measure(false, true, 6.4f);
         Near(m.Travel(0.32f, 0.32f - 1500f, 1500f).Length(), 0f, "Southwest boundary");
     }
