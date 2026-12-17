@@ -155,12 +155,61 @@ def check_engine_protocol():
     print(f"Compared {len(english)} engine evaluation sections in English and Ukrainian")
 
 
+def check_roadmap():
+    folder = root / "docs/roadmap"
+    pattern = r'^<a id="release-(\d+)-(\d+)"></a>\n\n## \1\.\2 · (.+)$'
+    files = ("DEVELOPMENT_ROADMAP.md", "DEVELOPMENT_ROADMAP_UK.md")
+    expected = [f"0.{n}" for n in range(10)] + ["1.0"]
+    editions = []
+
+    def commitments(section):
+        links = re.findall(r"\]\(([^)]+)\)", section)
+        return {
+            "numbers": numbers(section),
+            "decision IDs": Counter(re.findall(r"Q\d+", section)),
+            "table columns": [row.count("|") for row in section.splitlines() if row.startswith("|")],
+            "links": Counter(link.replace("VISION_UK.md", "PRODUCT_IDEA_AND_GAME_VISION.md")
+                             .replace("_UK.md", ".md") for link in links),
+            "commands and status labels": Counter(re.findall(r"`([^`]+)`", section)),
+        }
+
+    for name, other, size in zip(files, reversed(files), ("1.5 × 1.5 km", "1,5 × 1,5 км")):
+        source = read(folder / name)
+        index, *pieces = re.split(pattern, source, flags=re.M)
+        require('<a id="contents"></a>' in index, f"{name} has no contents anchor")
+        versions = [f"{a}.{b}" for a, b in zip(pieces[::4], pieces[1::4])]
+        require(versions == expected, f"{name} must cover 0.0 through 1.0 once in order")
+        releases = {"overview": commitments(index)}
+        for version, title, body in zip(versions, pieces[2::4], pieces[3::4]):
+            label = f"{name} release {version}"
+            anchor = "release-" + version.replace(".", "-")
+            require(f"[{version} · {title}](#{anchor})" in index,
+                    f"{label} missing from contents")
+            require("](#contents)" in body and body.rstrip().endswith(f"]({other}#{anchor})"),
+                    f"{label} missing navigation")
+            require(not re.search(r"^## ", body, re.M), f"{label} contains an extra section")
+            if version == "0.1":
+                values = re.findall(r"^\| [^|\n]+ \| (\d+|[\d.,]+ × [\d.,]+ (?:km|км)) \|$",
+                                    body, re.M)
+                require(values == [size, *"3 3 6 4 2 12 50 20 5 2 3 1".split()],
+                        f"{label} minimums differ from Q134")
+            releases[version] = commitments(body)
+        editions.append(releases)
+    english, ukrainian = editions
+    for version in sorted(english.keys() & ukrainian.keys()):
+        for key in english[version]:
+            require(english[version][key] == ukrainian[version][key],
+                    f"Roadmap {version} needs review for {key}")
+    print(f"Compared the roadmap overview and {len(english) - 1} releases in English and Ukrainian")
+
+
 if __name__ == "__main__":
     check_links()
     check_register()
     check_editions()
     check_game_design()
     check_engine_protocol()
+    check_roadmap()
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

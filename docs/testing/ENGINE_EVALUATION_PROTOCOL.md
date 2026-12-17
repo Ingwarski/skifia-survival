@@ -1,6 +1,6 @@
 # Скіфія · Engine Evaluation Protocol
 
-[Українською](ENGINE_EVALUATION_PROTOCOL_UK.md) · [Game design](../game-design/GDD.md#gdd-16) · [Resource plan](RESOURCE_PLAN.md)
+[Українською](ENGINE_EVALUATION_PROTOCOL_UK.md) · [Game design](../game-design/GDD.md#gdd-16) · [Resource plan](RESOURCE_PLAN.md) · [Development roadmap](../roadmap/DEVELOPMENT_ROADMAP.md)
 
 **Edition 1 · 17 December 2026 · Milestone 0.0 · No engine selected**
 

@@ -1,6 +1,6 @@
 # Скіфія · Дизайн-документ гри
 
-[English](GDD.md) · [Бачення гри](../product/VISION_UK.md) · [Реєстр рішень](../decisions/README.md) · [Оцінювання рушіїв](../testing/ENGINE_EVALUATION_PROTOCOL_UK.md) · [План використання ресурсів](../testing/RESOURCE_PLAN.md)
+[English](GDD.md) · [Бачення гри](../product/VISION_UK.md) · [Реєстр рішень](../decisions/README.md) · [Оцінювання рушіїв](../testing/ENGINE_EVALUATION_PROTOCOL_UK.md) · [План використання ресурсів](../testing/RESOURCE_PLAN.md) · [Дорожня карта розробки](../roadmap/DEVELOPMENT_ROADMAP_UK.md)
 
 **Редакція 1 · 17 грудня 2026 року · Підготовка до розробки**
 

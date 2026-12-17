@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Development roadmap and test workload
+
+- Linked all 11 [GitHub milestones](https://github.com/Ingwarski/skifia-survival/milestones) to the [English](docs/roadmap/DEVELOPMENT_ROADMAP.md) and [Ukrainian](docs/roadmap/DEVELOPMENT_ROADMAP_UK.md) release plans.
+- Added checks for release order, navigation, first playable minimums and parity between editions.
+- Started 0.0 with a proposed island workload and repeatable timing, weather and production checks. No engine build or hardware benchmark ran.
+
 ## 2026-12-17 · Engine evaluation
 
 - Defined the [English](docs/testing/ENGINE_EVALUATION_PROTOCOL.md) and [Ukrainian](docs/testing/ENGINE_EVALUATION_PROTOCOL_UK.md) protocols for matched Godot and Unity trials on the M1 MacBook Air.

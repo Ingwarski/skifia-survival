@@ -1,6 +1,6 @@
 # Скіфія · Протокол оцінювання рушіїв
 
-[English](ENGINE_EVALUATION_PROTOCOL.md) · [Дизайн-документ гри](../game-design/GDD_UK.md#gdd-16) · [План використання ресурсів](RESOURCE_PLAN.md)
+[English](ENGINE_EVALUATION_PROTOCOL.md) · [Дизайн-документ гри](../game-design/GDD_UK.md#gdd-16) · [План використання ресурсів](RESOURCE_PLAN.md) · [Дорожня карта розробки](../roadmap/DEVELOPMENT_ROADMAP_UK.md)
 
 **Редакція 1 · 17 грудня 2026 року · Етап 0.0 · Рушій ще не вибрано**
 

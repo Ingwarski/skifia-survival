@@ -8,11 +8,13 @@
 
 **[Engine Evaluation Protocol](docs/testing/ENGINE_EVALUATION_PROTOCOL.md) · [Протокол оцінювання рушіїв](docs/testing/ENGINE_EVALUATION_PROTOCOL_UK.md)**
 
+**[Development Roadmap](docs/roadmap/DEVELOPMENT_ROADMAP.md) · [Дорожня карта розробки](docs/roadmap/DEVELOPMENT_ROADMAP_UK.md)**
+
 [Product Idea and Game Vision](docs/product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Ідея та бачення гри](docs/product/VISION_UK.md) · [204 design decisions](docs/decisions/README.md)
 
 | Project status | Current position |
 | --- | --- |
-| Phase | Pre-production. The engine comparison is planned. No build or native benchmark yet. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). The test schedule is defined. No build or native benchmark yet. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -27,8 +29,11 @@ Run the current checks from the repository root with Git and Python 3.9 or newer
 
 ```sh
 python3 tools/check_spec.py
+python3 tools/check_island.py
 python3 -m unittest discover -s tests
 ```
+
+Use `python3 tools/check_island.py --schedule sustained` or `--schedule thermal` to inspect expected scene times and workshop totals. The [shared workload](tests/fixtures/engine-evaluation/island.json) is a proposal. These commands run without an engine. Check the [disk and heat rules](docs/testing/ENGINE_EVALUATION_PROTOCOL.md#eval-02) before staging any native build.
 
 ## Rights
 
