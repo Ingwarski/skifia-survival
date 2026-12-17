@@ -48,6 +48,15 @@ class UnityTrialTests(unittest.TestCase):
             settings = json.loads((project / "Packages/manifest.json").read_bytes())
             self.assertEqual(settings["dependencies"]["com.unity.render-pipelines.universal"], "17.3.0")
 
+    def test_unity_6_builtin_modules(self):
+        # The HUD uses IMGUI. UnityEngine.TextRenderingModule is an assembly,
+        # not a separately installable package in the pinned Unity Editor.
+        dependencies = json.loads((SOURCE / "Packages/manifest.json").read_bytes())["dependencies"]
+        modules = {name.removeprefix("com.unity.modules."): version
+                   for name, version in dependencies.items() if name.startswith("com.unity.modules.")}
+        expected = ("audio", "imageconversion", "imgui", "jsonserialize", "physics", "terrain", "ui")
+        self.assertEqual(modules, dict.fromkeys(expected, "1.0.0"))
+
     def test_godot_control_parity(self):
         godot = (SOURCE.parent / "godot/walker.gd").read_text(encoding="utf-8")
         unity = (SOURCE / "Movement.cs").read_text(encoding="utf-8")
