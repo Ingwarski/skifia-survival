@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Prototype A on Godot
+
+- Built an isolated first-person island with Jolt collisions, a guided route, animated water, distance-based foliage, generated sound and a bilingual pause menu. See the [English](docs/testing/GODOT_LANDSCAPE.md) or [Ukrainian](docs/testing/GODOT_LANDSCAPE_UK.md) playtest guide.
+- [GitHub run 50051101198](https://github.com/Ingwarski/skifia-survival/actions/runs/50051101198) tested source `b5f525a`. The Linux run reached 300 of 300 movement checkpoints with a maximum horizontal error of 0.2613 m. The macOS runner verified a 71,667,719-byte arm64 app and a 28,296,691-byte ZIP. The app launched headlessly.
+- Corrected washed-out coastal light and audio shutdown warnings during hosted checks. The mountain pass still shows some angular edges. Target Mac input, Metal, sound, heat and frame pacing are unverified.
+
 ## 2026-12-17 · Island replay and comparison settings
 
 - Prepared the disposable world, movement and camera controls, checkpoint tolerances and proposed matched settings. See the [English](docs/testing/TRIAL_REPLAY.md) and [Ukrainian](docs/testing/TRIAL_REPLAY_UK.md) guides.

@@ -1,0 +1,41 @@
+# Скіфія · Prototype A in Godot
+
+[Українською](GODOT_LANDSCAPE_UK.md) · [Roadmap](../roadmap/DEVELOPMENT_ROADMAP.md#release-0-0) · [Native checks](ENGINE_EVALUATION_PROTOCOL.md#eval-05)
+
+**Landscape and movement · Seed 1701 · Private playtest**
+
+Start on the south coast, cross the shallows, swim parallel to the beach, then turn inland. The pine trail climbs through rock to a snowy pass. Look downhill at the coast. Can you move from sea to snow without sticking at a terrain edge, falling through a slope or seeing the forest disappear when you turn?
+
+## Play on the target Mac
+
+Use the verified owner build only after the [space and temperature checks](ENGINE_EVALUATION_PROTOCOL.md#eval-02). The offline app starts directly on the beach. It uses a separate prototype data directory, has no save system and cannot change the player's world. Each launch starts fresh. This is an unscored landscape trial. The harbour buildings, NPCs, workshop, vehicles and survival systems belong to later stages.
+
+| Input | Effect |
+| --- | --- |
+| W A S D and external mouse | Walk and look around |
+| Hold Shift | Run |
+| Space | Jump on land or surface in water |
+| Hold Control in water | Dive. Release to float back up. |
+| T at the start | Follow the first 5 minutes of the [shared replay](TRIAL_REPLAY.md) under normal physics. Press T again or use movement keys to take over. |
+| Escape | Pause, resume, adjust mouse sensitivity, change language or quit |
+| F1 / F2 / H | Toggle statistics, switch Ukrainian and English, or hide the display. Use Fn with the function keys if required. |
+
+**First trip.** Start the guided leg before moving. Control returns at the harbour approach. Turning it off keeps the current position. Relaunch to start a new route. On a separate manual trip, jump, swim, dive and turn quickly across the forest edge. When paused or unfocused the simulation clock, listener and wind stop. Resume explicitly. After 15 minutes of simulation the test ends. Exit and let the Mac cool. A stopped or interrupted run cannot count toward acceptance.
+
+**Safety.** The requested caps are 30 FPS during play and 10 in the pause menu, with physics at 60 Hz. They cannot measure heat. Before a native session require 5 continuous minutes at nominal thermal state, green memory pressure and a fresh disk estimate leaving 10 GB free after peak growth. Include extraction, caches, possible swap, backup and evidence. Follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) throughout. End earlier for serious heat, a system warning, lost safety signals, inadequate space or discomfort. The app contains no independent system health monitor.
+
+## What GitHub checks
+
+The [workflow](../../.github/workflows/baseline.yml) uses standard public runners. [Staging](../../tools/stage_landscape.py) verifies the common input hashes and Godot notices, then creates a disposable project from the [source](../../prototypes/godot/project.godot). No local Godot installation or external game library is needed.
+
+| Check | Evidence and boundary |
+| --- | --- |
+| Godot 4.8 stable on Linux | Replay 18000 ticks of Jolt physics. Compare 300 one-second positions, swimming state and view angles with the shared reference. Check seam, tree and rock contacts, pause, language, movement input and return to manual control. |
+| Forward+ software Vulkan | Capture the beach, forest, ridge, underwater view and menu with an independent inspection camera. Check for rendering errors and empty frames. Review the images separately. |
+| macOS arm64 export | Use the [export preset](../../prototypes/godot/export_presets.cfg) with the matching template. [Check](../../tools/package_prototype.py) the executable architecture, bundle, ad hoc signature, unpacked size, hashes and ZIP round trip. Launch the packaged app headlessly to verify startup and floor contact. |
+
+For an owner rebuild, dispatch **Design baseline** on the reviewed commit with the Mac export enabled. The [build script](../../tools/hosted_landscape.sh) pins the official editor and templates by hash and extracts only the Mac template. With no review certificate, temporary outputs expire with the runner. For private retrieval supply only a base64-encoded public PEM certificate in `review_certificate`. CI seals the ZIP and images separately, with 1 day of retention. Keep the private key off GitHub, decrypt locally after preflight, verify the plaintext hashes from the run and archive privately. Never publish a release from this job.
+
+**Before distribution.** This ad hoc build is unnotarized. A downloaded copy may be blocked by macOS. Preserve platform protections and record any launch failure. See the [Godot export notes](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_macos.html). The [asset register](../../prototypes/godot/assets.json) describes the temporary procedural art, sound and collision costs. Vegetation streams by distance while the entire ground collider stays resident. Audio playback and its balance require listening on the Mac.
+
+**Still open.** Verify the installed app offline, the time to control, Metal, actual pixels, frame pacing, mouse feel, memory, thermals, seams and visual quality on the M1. Record the full 15-minute run or its stop reason. Keep the engine decision and the next interaction stage open until the required evidence exists.

@@ -19,5 +19,5 @@ The owner controls gameplay, visual approval, engine selection, scope, external 
 - Solo project. Do not invite outside developers or enable Discussions. Keep build inputs accessible without private storage. Never put private archive links, credentials, player saves or raw captures into Git.
 - Use as much parallelism as available resources permit for independent tasks. Use separate write ownership. Offload eligible jobs to free standard GitHub-hosted runners. Avoid concurrent local engine imports, builds and benchmarks.
 - See the [resource plan](docs/testing/RESOURCE_PLAN.md) for storage checks, thermal response and private evidence handling. Preserve the player's data and original assets.
-- Use `develop` for integration and `feature/*`, `experiment/*`, `fix/*` or `release/*` for scoped work. Keep `main` stable. The current baseline contains specifications and development tools only.
+- Use `develop` for integration and `feature/*`, `experiment/*`, `fix/*` or `release/*` for scoped work. Keep `main` stable. Prototype A is a disposable Godot landscape trial. Keep it isolated from production saves.
 - Release publication and installation are separate from a source push. Keep user-facing builds offline and independent of development tools.

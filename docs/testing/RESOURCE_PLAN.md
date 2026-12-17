@@ -8,11 +8,11 @@ For milestone 0.0, follow the [Engine Evaluation Protocol](ENGINE_EVALUATION_PRO
 
 | Place | Run here | Keep out |
 | --- | --- | --- |
-| Standard GitHub-hosted runners | Current specification checks and synthetic tests for size and preflight tools. Later, eligible headless simulations, compilation and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
+| Standard GitHub-hosted runners | Specification, preflight and size tests, Godot movement and rendering checks, compilation and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
 | Physical M1 MacBook Air | Thin working copy, direct interaction, visual review, offline launch, save recovery and sustained performance of standalone builds. | Public CI jobs, simultaneous editor imports, unrelated builds during profiling and duplicate asset trees. |
 | Private archive | Verified results, short clips, source masters and selected historic builds. | Required build inputs, runtime dependencies, signing secrets and irreplaceable single copies. |
 
-Use standard public [Actions compute](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Check [runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) before planning a build. The standard ARM Mac configuration lists 7 GB RAM and 14 GB SSD. A large editor, an import cache and a full package may exceed that together. Prove each engine can build within the runner's actual free space and license conditions. Keep Codespaces, paid runners and billable storage out of the default workflow. There is no artifact upload or cache step in the initial jobs.
+Use standard public [Actions compute](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Check [runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) before planning a build. The standard ARM Mac configuration lists 7 GB RAM and 14 GB SSD. A large editor, an import cache and a full package may exceed that together. Prove each engine can build within the runner's actual free space and license conditions. Keep Codespaces, paid runners and billable storage out of the default workflow. Routine pushes retain no build artifacts or caches. For an owner-requested [prototype build](GODOT_LANDSCAPE.md), a public certificate enables one day of encrypted artifact retention. Verify private archival before retiring intermediate copies.
 
 ## Storage before speed
 

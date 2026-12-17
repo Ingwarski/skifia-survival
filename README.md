@@ -14,12 +14,18 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Shared terrain, a proposed starting world, replay and comparison settings are available. No build or native benchmark yet. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot Prototype A has an Apple Silicon test build. The target Mac playtest and engine comparison remain open. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
 | Languages | Ukrainian and English, with independent interface and voice selection. |
 | Verification | [Hosted checks](https://github.com/Ingwarski/skifia-survival/actions/workflows/baseline.yml) cover the specification and measurement tools. Gameplay, thermal behaviour and visual quality await a native build. |
+
+## Prototype A · Godot 4.8
+
+[Landscape and movement](docs/testing/GODOT_LANDSCAPE.md) · [Ландшафт і пересування](docs/testing/GODOT_LANDSCAPE_UK.md) · [Hosted build and checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50051101198)
+
+Walk from the beach, swim, dive and run up to the snowy pass. Press **T** at spawn for the guided trip or explore with WASD and an external mouse. The standalone prototype caps play at 30 FPS. The owner build is private. The graphics and audio are provisional.
 
 ## Test island · 1701
 

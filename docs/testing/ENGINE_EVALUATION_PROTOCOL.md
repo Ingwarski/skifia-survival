@@ -4,7 +4,7 @@
 
 **Edition 1 · 17 December 2026 · Milestone 0.0 · No engine selected**
 
-Can the player cross the island, enter a crowded harbour and get home through a storm without a loading pause or a lasting drop in performance? Run the same trip on the same M1 MacBook Air with **Godot 4.8 first, then Unity 6 URP**. Neither prototype has been tested.
+Can the player cross the island, enter a crowded harbour and get home through a storm without a loading pause or a lasting drop in performance? Run the same trip on the same M1 MacBook Air with **Godot 4.8 first, then Unity 6 URP**. The target Mac trials are pending for both candidates.
 
 **Before downloading anything**, estimate peak storage in [02](#eval-02) and check the Mac in [03](#eval-03). If either check fails, continue with the work that can run remotely. A low-space hold tells us about the Mac today. It tells us nothing about which engine will run better.
 
