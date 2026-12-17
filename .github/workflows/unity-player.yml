@@ -21,19 +21,20 @@ concurrency:
 
 jobs:
   player:
-    name: Probe Unity physics and build the Apple Silicon app
+    name: ${{ inputs.approved && 'Probe Unity physics and build the Apple Silicon app' || 'Preflight only without Editor installation' }}
     if: >-
-      inputs.approved && github.ref == 'refs/heads/main' && github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' && github.event.repository.private == false &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Check activation and temporary runner space before download
         env:
+          BUILD: ${{ inputs.approved }}
           READY: ${{ secrets.UNITY_LICENSE != '' && secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
           REVIEW_CERT: ${{ inputs.review_certificate }}
         run: |
-          if [[ "$READY" != true ]]; then
+          if [[ "$BUILD" == true && "$READY" != true ]]; then
             echo "::error::Unity Personal setup required. See docs/testing/UNITY_LANDSCAPE.md"
             exit 1
           fi
@@ -41,6 +42,7 @@ jobs:
             printf '%s' "$REVIEW_CERT" | openssl base64 -A -d | openssl x509 -noout -checkend 86400
           fi
           test "$(uname -m)" = arm64
+          echo "Host architecture $(uname -m). Activation configured $READY. Build requested $BUILD."
           python3 - <<'PY'
           import shutil
           # Hosted installer plus expanded Editor, module, import, app and packaging.
@@ -55,6 +57,7 @@ jobs:
       - name: Verify the map and stage the disposable Unity project
         run: python3 tools/stage_unity.py UnityTrial
       - name: Import URP, run character and island probes, export the offline app
+        if: inputs.approved
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -68,18 +71,19 @@ jobs:
           versioning: None
           cacheUnityInstallationOnMac: false
       - name: Verify arm64, signature, size, ZIP round trip and headless launch
+        if: inputs.approved
         run: |
           mkdir "$RUNNER_TEMP/build"
           mv UnityTrial/Build/Skifia-Unity-A.app "$RUNNER_TEMP/build/"
           shasum -a 256 UnityTrial/Packages/packages-lock.json
           python3 tools/package_unity.py
       - name: Seal the app for the certificate holder
-        if: inputs.review_certificate != ''
+        if: inputs.approved && inputs.review_certificate != ''
         env:
           REVIEW_CERT: ${{ inputs.review_certificate }}
         run: bash tools/seal_prototype.sh arm64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.review_certificate != ''
+        if: inputs.approved && inputs.review_certificate != ''
         with:
           name: sealed-unity-arm64
           path: ${{ runner.temp }}/arm64.cms

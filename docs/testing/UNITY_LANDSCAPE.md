@@ -21,7 +21,7 @@ The owner handles the account and terms. Keep the Editor, platform modules, proj
 | `UNITY_PASSWORD` | That Unity ID's password |
 
 4. Clear any clipboard copy. Sign out of the Hub after saving the license to release the local Personal seat. Close the Hub. Leave account security enabled. If sign-in fails, stop and review the activation error privately.
-5. Tell the assistant only that setup is complete. Review the terms for installation on the hosted runner before authorizing a build. The owner-only [Mac workflow](https://github.com/Ingwarski/skifia-survival/actions/workflows/unity-player.yml) runs manually on `main`. Its installer accepts the Editor terms during installation. Ordinary pushes use no Unity credentials.
+5. Tell the assistant only that setup is complete. Review the terms for installation on the hosted runner before authorizing a build. The owner-only [Mac workflow](https://github.com/Ingwarski/skifia-survival/actions/workflows/unity-player.yml) runs manually on `main`. Its installer accepts the Editor terms during installation. Leave the approval box clear to check the hosted Mac and stage inputs without installing the Editor. Ordinary pushes use no Unity credentials.
 
 For a private app, supply only the owner's **public** review certificate in the workflow's certificate field. The assistant can prepare this when arranging the build. With the field blank, the workflow tests the app and discards it. With a certificate it keeps only the encrypted ZIP for 1 day. Keep the private key off GitHub. Remove the repository secrets when hosted Unity builds are no longer needed.
 
