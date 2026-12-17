@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Shared test island
+
+- Bound the original terrain and surface grids, [asset register](tests/fixtures/engine-evaluation/asset_register.json), site placements and timed route to seed 1701.
+- Added source decoders for Godot and Unity, an offline inspection map and import notes in [English](docs/testing/SHARED_TERRAIN.md) and [Ukrainian](docs/testing/SHARED_TERRAIN_UK.md).
+- Added regeneration, integrity, placement and route checks. Native import, movement, visuals and performance await builds.
+
 ## 2026-12-17 · Development roadmap and test workload
 
 - Linked all 11 [GitHub milestones](https://github.com/Ingwarski/skifia-survival/milestones) to the [English](docs/roadmap/DEVELOPMENT_ROADMAP.md) and [Ukrainian](docs/roadmap/DEVELOPMENT_ROADMAP_UK.md) release plans.

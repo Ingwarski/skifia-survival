@@ -66,7 +66,9 @@ Use `python3 tools/engine_preflight.py` for a read-only snapshot. For a planned 
 
 Run `python3 tools/check_island.py` from the repository root. Add `--schedule sustained` or `--schedule thermal` to print the timed checkpoints. A successful check validates the plan. It cannot establish how either engine plays.
 
-**Next.** Prepare the shared heightmap and biome layout, register the source assets and lock the placement and replay data. Establish the initial world state, checkpoint tolerances and actual rendering settings. Match each build to its digest. Keep unresolved inputs visible until the files exist and have been checked.
+**Shared terrain.** The [heightmap, biome layout and asset register](../testing/SHARED_TERRAIN.md) are available with proposed site positions, timed paths and source decoders. The native comparison is still open.
+
+**Next.** Record and verify movement and camera inputs against the reference path. Establish the initial world state, checkpoint tolerances and actual rendering settings. Match each build to its digest. Keep unresolved inputs visible until the files exist and have been checked.
 
 **Exit.** Show the owner paired gameplay, stills, recordings, late-session results, development overhead and visual compromises. Explain blockers before dropping either candidate. If neither qualifies, pause full production and revisit architecture. Record the chosen version, visual approval, exceptions and reasons to reopen the decision before starting 0.1.
 

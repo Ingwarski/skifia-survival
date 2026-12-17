@@ -28,5 +28,7 @@ jobs:
         run: python3 tools/check_spec.py
       - name: Validate the proposed island workload
         run: python3 tools/check_island.py
-      - name: Test package size, Mac preflight and island schedules
+      - name: Reproduce terrain and placements byte for byte
+        run: python3 tools/build_terrain.py
+      - name: Test package size, Mac preflight, terrain and island schedules
         run: python3 -m unittest discover -s tests -v

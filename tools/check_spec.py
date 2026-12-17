@@ -203,6 +203,22 @@ def check_roadmap():
     print(f"Compared the roadmap overview and {len(english) - 1} releases in English and Ukrainian")
 
 
+def check_terrain_guide():
+    editions = []
+    for name in ("SHARED_TERRAIN.md", "SHARED_TERRAIN_UK.md"):
+        source = read("docs/testing/" + name)
+        editions.append({
+            "values": numbers(source),
+            "links": Counter(link.replace("_UK.md", ".md") for link in re.findall(r"\]\(([^)]+)\)", source)),
+            "commands": re.findall(r"^```sh\n(.*?)^```", source, re.M | re.S),
+            "surface IDs": re.findall(r"^\| (\d) \|", source, re.M),
+        })
+        require(editions[-1]["surface IDs"] == list("01234567"), f"{name} needs all terrain IDs")
+    for key in editions[0]:
+        require(editions[0][key] == editions[1][key], f"Terrain guides differ in {key}")
+    print("Compared the shared terrain guides in English and Ukrainian")
+
+
 if __name__ == "__main__":
     check_links()
     check_register()
@@ -210,6 +226,7 @@ if __name__ == "__main__":
     check_game_design()
     check_engine_protocol()
     check_roadmap()
+    check_terrain_guide()
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

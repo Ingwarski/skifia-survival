@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "seed": 1701,
+  "status": "proposed",
+  "coordinates": {
+    "origin": "northwest",
+    "columns": "east",
+    "rows": "south",
+    "extent_m": [
+      1500,
+      1500
+    ],
+    "vertices": [
+      513,
+      513
+    ],
+    "step_m": 2.9296875,
+    "godot_xyz": [
+      "east",
+      "height",
+      "south"
+    ],
+    "unity_xyz": [
+      "east",
+      "height",
+      "-south"
+    ]
+  },
+  "elevation": {
+    "format": "uint16_le",
+    "sea_code": 8192,
+    "units_per_m": 256,
+    "min_m": -31.5,
+    "max_m": 173.48046875
+  },
+  "files": {
+    "heights.r16": "6713b4212fcbc863cf28dec4531a6b5420682cf42f30b14c371ea68466c5c21a",
+    "biomes.r8": "fe5e9b3d7b3c87edf5189b30c087982d1546ae894a06f4651298c506f45ffad0"
+  },
+  "classes": [
+    {
+      "id": 0,
+      "name": "ocean",
+      "vertices": 122939
+    },
+    {
+      "id": 1,
+      "name": "beach",
+      "vertices": 10759
+    },
+    {
+      "id": 2,
+      "name": "meadow",
+      "vertices": 27092
+    },
+    {
+      "id": 3,
+      "name": "pine_forest",
+      "vertices": 32094
+    },
+    {
+      "id": 4,
+      "name": "rock",
+      "vertices": 16403
+    },
+    {
+      "id": 5,
+      "name": "snow",
+      "vertices": 19667
+    },
+    {
+      "id": 6,
+      "name": "dry_scrub",
+      "vertices": 16539
+    },
+    {
+      "id": 7,
+      "name": "shallow_water",
+      "vertices": 17676
+    }
+  ],
+  "probes": [
+    {
+      "column": 0,
+      "row": 0,
+      "code": 128,
+      "metres": -31.5,
+      "biome": 0
+    },
+    {
+      "column": 512,
+      "row": 512,
+      "code": 128,
+      "metres": -31.5,
+      "biome": 0
+    },
+    {
+      "column": 268,
+      "row": 437,
+      "code": 8658,
+      "metres": 1.8203125,
+      "biome": 1
+    },
+    {
+      "column": 222,
+      "row": 298,
+      "code": 32256,
+      "metres": 94.0,
+      "biome": 5
+    },
+    {
+      "column": 326,
+      "row": 388,
+      "code": 9536,
+      "metres": 5.25,
+      "biome": 2
+    },
+    {
+      "column": 224,
+      "row": 398,
+      "code": 11616,
+      "metres": 13.375,
+      "biome": 3
+    },
+    {
+      "column": 408,
+      "row": 267,
+      "code": 18926,
+      "metres": 41.9296875,
+      "biome": 6
+    },
+    {
+      "column": 195,
+      "row": 317,
+      "code": 25866,
+      "metres": 69.0390625,
+      "biome": 4
+    },
+    {
+      "column": 242,
+      "row": 451,
+      "code": 7376,
+      "metres": -3.1875,
+      "biome": 7
+    },
+    {
+      "column": 425,
+      "row": 412,
+      "code": 5920,
+      "metres": -8.875,
+      "biome": 0
+    }
+  ]
+}

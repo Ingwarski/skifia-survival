@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 import sys
 
+if __package__:
+    from .terrain_assets import validate_register
+else:
+    from terrain_assets import validate_register
+
 
 PLAN = Path(__file__).resolve().parents[1] / "tests/fixtures/engine-evaluation/island.json"
 # Protocol edition 1, sections 01 and 06. The previous end fixes the next start.
@@ -38,7 +43,7 @@ def read_bindings(bindings):
     names = ARTIFACTS + BUILDS
     if set(bindings) != {"seed", *(name + "_sha256" for name in names)}:
         raise ValueError("Declare each binding once, with null for unresolved inputs")
-    simulation = None
+    resolved = {}
     for name in names:
         digest = bindings[name + "_sha256"]
         if digest is None:
@@ -53,10 +58,16 @@ def read_bindings(bindings):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f"SHA-256 mismatch for {path.name}")
-        artifact = json.loads(data)
-        if name == "simulation_and_weather":
-            simulation = artifact
-    return simulation
+        resolved[name] = json.loads(data)
+    for name in ("asset_register", "terrain_and_biomes", "placements_and_paths", "simulation_and_weather"):
+        if not isinstance(resolved.get(name), dict):
+            raise ValueError(f"Missing shared fixture {name}")
+    register = resolved["asset_register"]
+    validate_register(PLAN.parent, register)
+    check(resolved["terrain_and_biomes"], "terrain", seed=bindings["seed"],
+          files={a["file"]: a["sha256"] for a in register["assets"]})
+    check(resolved["placements_and_paths"], "placements", seed=bindings["seed"], status="proposed")
+    return resolved["simulation_and_weather"]
 
 
 def validate(plan):

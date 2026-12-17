@@ -14,12 +14,18 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). The test schedule is defined. No build or native benchmark yet. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Shared terrain and proposed routes are available. No build or native benchmark yet. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
 | Languages | Ukrainian and English, with independent interface and voice selection. |
 | Verification | [Hosted checks](https://github.com/Ingwarski/skifia-survival/actions/workflows/baseline.yml) cover the specification and measurement tools. Gameplay, thermal behaviour and visual quality await a native build. |
+
+## Test island · 1701
+
+[Shared terrain](docs/testing/SHARED_TERRAIN.md) · [Спільний рельєф острова](docs/testing/SHARED_TERRAIN_UK.md) · [Asset register](tests/fixtures/engine-evaluation/asset_register.json)
+
+Run `python3 tools/terrain_inspector.py` and open `output/island.html` for a bilingual, offline map. Explore the coast, ridge, harbour and home, inspect the surface under the pointer and trace the proposed path. This view uses the same two grids as the prototype decoders.
 
 ## Development
 
@@ -30,6 +36,7 @@ Run the current checks from the repository root with Git and Python 3.9 or newer
 ```sh
 python3 tools/check_spec.py
 python3 tools/check_island.py
+python3 tools/build_terrain.py
 python3 -m unittest discover -s tests
 ```
 

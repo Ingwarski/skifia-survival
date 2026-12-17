@@ -71,9 +71,9 @@
   ],
   "bindings": {
     "seed": 1701,
-    "terrain_and_biomes_sha256": null,
-    "asset_register_sha256": null,
-    "placements_and_paths_sha256": null,
+    "terrain_and_biomes_sha256": "681a56902c93b4faec573216a1ce3c7888aec35be4505f7acea23a9c21b2bc22",
+    "asset_register_sha256": "e464f3450a48a8d9050ff8294c121ee955c3ea441da6042ca31f5e195418995a",
+    "placements_and_paths_sha256": "81764514193afa9ffbcabea44c37569c66d29ce657d2ed8ce3e8c8e30aaa7e15",
     "initial_world_sha256": null,
     "input_and_camera_replay_sha256": null,
     "simulation_and_weather_sha256": "2d09f539ff2fc608398901076b2823b8f13b8980cd7c9cd2b506fd11957a20d5",

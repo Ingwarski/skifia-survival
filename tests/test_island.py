@@ -56,7 +56,12 @@ class IslandPlanTests(unittest.TestCase):
         fixture = json.loads(PLAN.with_name("simulation_and_weather.json").read_bytes())
         fixture["segments"][0]["end_s"] += 1
         changed = json.dumps(fixture).encode()
-        with patch.object(Path, "read_bytes", return_value=changed):
+        original = Path.read_bytes
+
+        def read_fixture(path):
+            return changed if path.name == "simulation_and_weather.json" else original(path)
+
+        with patch.object(Path, "read_bytes", read_fixture):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 validate(plan)
             plan["bindings"]["simulation_and_weather_sha256"] = hashlib.sha256(changed).hexdigest()
@@ -91,6 +96,9 @@ class IslandPlanTests(unittest.TestCase):
             (("status",), "ready"),
             (("bindings",), {}),
             (("bindings", "seed"), None),
+            (("bindings", "terrain_and_biomes_sha256"), None),
+            (("bindings", "asset_register_sha256"), None),
+            (("bindings", "placements_and_paths_sha256"), None),
             (("bindings", "simulation_and_weather_sha256"), None),
             (("bindings", "unity_build_sha256"), "unknown"),
         ]:
