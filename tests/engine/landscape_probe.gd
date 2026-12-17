@@ -17,7 +17,9 @@ func _run() -> void:
 		quit(1)
 		return
 	game.set_physics_process(false)
-	if "--views" in OS.get_cmdline_user_args():
+	if "--mouse" in OS.get_cmdline_user_args():
+		await _mouse_probe()
+	elif "--views" in OS.get_cmdline_user_args():
 		await _views()
 	else:
 		await _exercise()
@@ -228,12 +230,21 @@ func _mouse_probe() -> void:
 	_motion(Vector2(-70, 40))
 	game._refresh()
 	check(not game.guided and is_equal_approx(player.yaw_deg, heading), "Manual look after guided mode")
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await process_frame
+	game.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	check(game.suspended and ui.panel.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE,
+			"Focus return must leave pause in control")
+	_click(ui.back.get_global_rect().get_center())
+	_motion(Vector2(50, 0))
+	check(not game.suspended and is_equal_approx(player.yaw_deg, heading + 5), "Look after focus loss")
+	_motion(Vector2(-50, 0))
 	if failure.is_empty():
-		print("MOUSE_CHECK hud pause sensitivity resume recapture guided manual")
+		print("MOUSE_CHECK hud pause sensitivity resume recapture guided manual focus ", DisplayServer.get_name(),
+				" ", RenderingServer.get_current_rendering_driver_name())
 
 
 func _views() -> void:
-	await _mouse_probe()
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.fov = 65.0
@@ -265,3 +276,7 @@ func _views() -> void:
 	print("RENDER_CHECK ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_current_rendering_driver_name(),
 			" output=", root.size, " scale=", root.scaling_3d_scale)
 	camera.queue_free()
+	game.walker.camera.current = true
+	game.hud.menu(false, false)
+	game.hud.overlay.visible = true
+	await _mouse_probe()

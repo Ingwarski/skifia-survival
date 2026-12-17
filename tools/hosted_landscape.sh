@@ -43,7 +43,7 @@ case "$1" in
     timeout 240 xvfb-run -a -s "-screen 0 1280x800x24" "$engine" --verbose --windowed --resolution 1280x800 --rendering-method forward_plus \
       --rendering-driver vulkan --audio-driver Dummy --script res://landscape_probe.gd -- --views 2>&1 | tee ../render.log
     grep -Fx ISLAND_PROBE_OK ../render.log
-    grep -F 'MOUSE_CHECK hud pause sensitivity resume recapture guided manual' ../render.log
+    grep -F 'MOUSE_CHECK hud pause sensitivity resume recapture guided manual focus' ../render.log
     grep -F 'RENDER_CHECK forward_plus vulkan' ../render.log
     check_log ../render.log
     ;;
@@ -69,6 +69,19 @@ case "$1" in
     "$out/Скіфія.app/Contents/MacOS/Скіфія" --verbose --headless --fixed-fps 60 --quit-after 100 2>&1 | tee "$scratch/smoke.log"
     grep -F 'ISLAND_A_READY seed=1701 fps_cap=30 physics_hz=60 tiles=64 trees=1800 rocks=240' "$scratch/smoke.log"
     check_log "$scratch/smoke.log"
+    # Test actual macOS window dispatch after sealing the app contents.
+    # Runners without a Metal device can still exercise AppKit through OpenGL.
+    cp tests/engine/landscape_probe.gd "$scratch/project/"
+    renderer=(--rendering-method forward_plus --rendering-driver metal)
+    if ! swift -e 'import Metal; import Darwin; exit(MTLCreateSystemDefaultDevice() == nil ? 1 : 0)'; then
+      renderer=(--rendering-method gl_compatibility --rendering-driver opengl3)
+    fi
+    python3 -c 'import subprocess, sys; subprocess.run(sys.argv[1:], check=True, timeout=90)' \
+      "$engine" --path "$scratch/project" --windowed --resolution 1280x800 "${renderer[@]}" \
+      --audio-driver Dummy --script res://landscape_probe.gd -- --mouse 2>&1 | tee "$scratch/mouse.log"
+    grep -F 'MOUSE_CHECK hud pause sensitivity resume recapture guided manual focus' "$scratch/mouse.log"
+    grep -Fx ISLAND_PROBE_OK "$scratch/mouse.log"
+    check_log "$scratch/mouse.log"
     ;;
   *) exit 2 ;;
 esac

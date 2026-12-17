@@ -12,15 +12,19 @@ Use the verified owner build only after the [space and temperature checks](ENGIN
 
 | Input | Effect |
 | --- | --- |
-| W A S D and external mouse | Walk and look around |
+| W A S D and external mouse | Walk and look around. If the pointer is visible during play, left-click once in the game to capture it again. |
 | Hold Shift | Run |
 | Space | Jump on land or surface in water |
 | Hold Control in water | Dive. Release to float back up. |
-| T at the start | Follow the first 5 minutes of the [shared replay](TRIAL_REPLAY.md) under normal physics. Press T again or use movement keys to take over. |
-| Escape | Pause, resume, adjust mouse sensitivity, change language or quit |
+| T at the start | Follow the first 5 minutes of the [shared replay](TRIAL_REPLAY.md) under normal physics. Move the mouse to look around while the walk continues. Press T again or use movement keys to take over walking. |
+| Escape | Pause, resume, adjust mouse sensitivity, toggle **Sharper image**, change language or quit |
 | F1 / F2 / H | Toggle statistics, switch Ukrainian and English, or hide the display. Use Fn with the function keys if required. |
 
-**First trip.** Start the guided leg before moving. Control returns at the harbour approach. Turning it off keeps the current position. Relaunch to start a new route. On a separate manual trip, jump, swim, dive and turn quickly across the forest edge. When paused or unfocused the simulation clock, listener and wind stop. Resume explicitly. After 15 minutes of simulation the test ends. Exit and let the Mac cool. A stopped or interrupted run cannot count toward acceptance.
+**First trip.** On the beach, turn left and right, then look up and down with the interface visible. Check the compass. Press Escape, move the sensitivity slider and click Resume. Check that moving the mouse in the menu left the view still and that you can turn again. Repeat after switching away from the app and returning. When paused or unfocused the simulation clock, listener and wind stop. Resume explicitly.
+
+Start the guided leg before walking. Leave the mouse still for the scripted camera. Moving it gives you control of the view for the rest of the trip. The walk ends at the harbour approach. Turning it off keeps the current position. Relaunch to start a new route. On a separate manual trip, jump, swim, dive and turn quickly across the forest edge. After 15 minutes of simulation the test ends. Exit and let the Mac cool. A stopped or interrupted run cannot count toward acceptance.
+
+**Picture.** The default scene fits within 1600 × 1000 pixels. Smaller windows use their full resolution. **Sharper image** raises the ceiling to 1920 × 1200 for this session and can increase power use. The interface stays at output resolution. Both modes use 2× MSAA and FXAA. Compare pine tips, stone edges, the snow line and the surf while turning slowly. Record the setting and any remaining shimmer or sharp corners.
 
 **Safety.** The requested caps are 30 FPS during play and 10 in the pause menu, with physics at 60 Hz. They cannot measure heat. Before a native session require 5 continuous minutes at nominal thermal state, green memory pressure and a fresh disk estimate leaving 10 GB free after peak growth. Include extraction, caches, possible swap, backup and evidence. Follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) throughout. End earlier for serious heat, a system warning, lost safety signals, inadequate space or discomfort. The app contains no independent system health monitor.
 
@@ -31,7 +35,7 @@ The [workflow](../../.github/workflows/baseline.yml) uses standard public runner
 | Check | Evidence and boundary |
 | --- | --- |
 | Godot 4.8 stable on Linux | Replay 18000 ticks of Jolt physics. Compare 300 one-second positions, swimming state and view angles with the shared reference. Check seam, tree and rock contacts, pause, language, movement input and return to manual control. |
-| Forward+ software Vulkan | Capture the beach, forest, ridge, underwater view and menu with an independent inspection camera. Check for rendering errors and empty frames. Review the images separately. |
+| Forward+ software Vulkan | Send synthetic mouse events through the live viewport with the HUD visible. Check the camera, menu clicks, sensitivity, capture recovery and guided look. Then capture the beach, forest, ridge, underwater view and menu with an independent inspection camera. Check for rendering errors and empty frames. Review the images separately. |
 | macOS arm64 export | Use the [export preset](../../prototypes/godot/export_presets.cfg) with the matching template. [Check](../../tools/package_prototype.py) the executable architecture, bundle, ad hoc signature, unpacked size, hashes and ZIP round trip. Launch the packaged app headlessly to verify startup and floor contact. |
 
 For an owner rebuild, dispatch **Design baseline** on the reviewed commit with the Mac export enabled. The [build script](../../tools/hosted_landscape.sh) pins the official editor and templates by hash and extracts only the Mac template. With no review certificate, temporary outputs expire with the runner. For private retrieval supply only a base64-encoded public PEM certificate in `review_certificate`. CI seals the ZIP and images separately, with 1 day of retention. Keep the private key off GitHub, decrypt locally after preflight, verify the plaintext hashes from the run and archive privately. Never publish a release from this job.

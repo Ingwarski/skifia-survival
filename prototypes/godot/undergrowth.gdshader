@@ -14,6 +14,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Two-sided ground cover receives sky light from above on both faces.
+	NORMAL = normalize(mix(VIEW_MATRIX[1].xyz, FRONT_FACING ? NORMAL : -NORMAL, 0.42));
 	ALBEDO = COLOR.a > 0.8 ? vec3(0.93, 0.63, 0.11) : COLOR.rgb;
+	if (COLOR.a > 0.25) {
+		BACKLIGHT = ALBEDO * 0.36;
+	}
 	ROUGHNESS = 0.96;
 }

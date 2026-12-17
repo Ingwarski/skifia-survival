@@ -74,7 +74,7 @@ func _populate(id: Vector2i) -> void:
 		var size := rng.randf_range(0.58, 1.36) * (0.53 + patch)
 		if biome == 1:
 			if h > 1.5 and patch > 0.62 and roll < 0.49:
-				pigment = Color(0.43, 0.327, 0.13)
+				pigment = Color(0.63, 0.455, 0.184)
 			elif h > 0.12 and h < 0.67 and roll < 0.23 * patch:
 				kind = Kind.WRACK
 				pigment = Color(0.133, 0.091, 0.039)
@@ -126,6 +126,28 @@ func _blade(tool: SurfaceTool, root: Vector3, side: Vector3, tip: Vector3, brigh
 	tool.add_vertex(tip)
 
 
+func _grass(tool: SurfaceTool) -> void:
+	# Three triangles per curved blade. A tuft fans out from a narrow root
+	# and bends most at the tips. Reuse this indexed mesh in every cell.
+	for i in range(15):
+		var a := i * 2.39996
+		var ray := Vector3(cos(a), 0, sin(a))
+		var side := ray.cross(Vector3.UP) * (0.0085 + 0.0025 * cos(i * 1.9))
+		var fan := 0.5 + 0.5 * sin(i * 4.32)
+		var root := ray * (0.028 + 0.068 * fan) - Vector3.UP * 0.048
+		var length_m := 0.34 - 0.15 * fan + 0.036 * sin(i * 3.5)
+		var bend := ray * (0.07 + 0.14 * fan) + Vector3(0.042, 0, 0.017)
+		var mid := root + Vector3.UP * (length_m * 0.68) + bend * 0.21
+		var tip := root + Vector3.UP * length_m + bend
+		var points := [root - side, root + side, mid - side * 0.72, mid + side * 0.72, tip]
+		var tones := [0.49, 0.49, 0.88, 0.88, 1.0]
+		tool.set_normal((Vector3.UP + ray * 0.25).normalized())
+		for index in [0, 1, 2, 2, 1, 3, 2, 3, 4]:
+			var tone: float = tones[index]
+			tool.set_color(Color(tone, tone, tone * 0.87, 0.5))
+			tool.add_vertex(points[index])
+
+
 func _mesh(kind: int) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -143,21 +165,21 @@ func _mesh(kind: int) -> ArrayMesh:
 		for i in range(7):
 			var twig := Vector3(0.13 + i * 0.023, 0.0, sin(i * 2.4) * 0.093)
 			_blade(tool, -twig * 0.42, Vector3(0, 0.015, 0.018), twig, 0.85, 0.0)
-	else:
-		var fern := kind == Kind.FERN
-		for i in range(7 if fern else 18):
+	elif kind == Kind.FERN:
+		for i in range(7):
 			var angle := 2.4 * i
 			var ray := Vector3(cos(angle), 0, sin(angle))
 			var side := ray.cross(Vector3.UP)
-			var root := ray * (0.065 if fern else 0.11) * sin(4.32 * i) - Vector3.UP * 0.052
-			var bend := ray * (0.35 if fern else 0.106) + Vector3.UP * (0.225 + 0.089 * cos(i * 3.5))
-			_blade(tool, root, side * (0.024 if fern else 0.014), root + bend, 0.98, 0.5)
-			if fern:
-				for j in range(4):
-					var p := root + bend * (j * 0.16 + 0.19)
-					var wing := side * (0.108 - 0.016 * j)
-					for direction in [-1, 1]:
-						_blade(tool, p, ray * 0.024, p + wing * float(direction) + bend * 0.22, 0.87, 0.5)
+			var root := ray * 0.065 * sin(4.32 * i) - Vector3.UP * 0.052
+			var bend := ray * 0.35 + Vector3.UP * (0.225 + 0.089 * cos(i * 3.5))
+			_blade(tool, root, side * 0.024, root + bend, 0.98, 0.5)
+			for j in range(4):
+				var p := root + bend * (j * 0.16 + 0.19)
+				var wing := side * (0.108 - 0.016 * j)
+				for direction in [-1, 1]:
+					_blade(tool, p, ray * 0.024, p + wing * float(direction) + bend * 0.22, 0.87, 0.5)
+	else:
+		_grass(tool)
 		if kind == Kind.BLOOM:
 			for j in range(3):
 				var head := Vector3(0.09 * (j - 1), 0.325 + 0.088 * sin(j * 4.2), j * 0.031)
@@ -165,4 +187,5 @@ func _mesh(kind: int) -> ArrayMesh:
 				for i in range(6):
 					var petal := Vector3(cos(i * TAU / 6), 0.51, sin(i * TAU / 6)) * 0.031
 					_blade(tool, head + petal, petal.cross(Vector3.UP) * 0.42, head, 0.95, 1.0)
+	tool.index()
 	return tool.commit()

@@ -127,7 +127,7 @@
       "dimensions": "Five meshes of about 0.08–0.4 m each, with per-instance scaling.",
       "lod": "25 cells of 12 m. Shrink from 14 to 23 m, no cast shadows.",
       "collision": "Decorative only. Terrain contact stays unchanged.",
-      "estimates": {"triangles_per_mesh": [18, 63, 39, 18, 7], "maximum_instances": 10800, "maximum_instance_bytes": 691200},
+      "estimates": {"triangles_per_mesh": [45, 63, 66, 18, 7], "maximum_instances": 10800, "maximum_instance_bytes": 691200},
       "measured_runtime_bytes": null
     },
     {
