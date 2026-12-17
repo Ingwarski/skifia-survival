@@ -116,4 +116,4 @@ These are acceptance targets. No engine, visual result, installation size or per
 
 Development is solo. The repository is public and the game is independently designed. Each future specification should identify the player-visible rule, the simulation or asset it depends on, how to test it, and what the native build demonstrated. Hosted checks and design documents cannot establish playability.
 
-The [decision register](../decisions/README.md) preserves all 204 interview decisions with amendments applied. The [Game Design Document](../game-design/GDD.md) explains how those decisions work in play. The engine evaluation protocol and detailed release plan come next.
+The [decision register](../decisions/README.md) preserves all 204 interview decisions with amendments applied. The [Game Design Document](../game-design/GDD.md) explains how those decisions work in play. The [Engine Evaluation Protocol](../testing/ENGINE_EVALUATION_PROTOCOL.md) defines the comparison on the target Mac. The detailed release plan comes next.

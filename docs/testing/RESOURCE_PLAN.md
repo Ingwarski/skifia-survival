@@ -2,11 +2,13 @@
 
 [Product vision](../product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Acceptance decisions](../decisions/04-governance.md)
 
+For milestone 0.0, follow the [Engine Evaluation Protocol](ENGINE_EVALUATION_PROTOCOL.md) or [Протокол оцінювання рушіїв](ENGINE_EVALUATION_PROTOCOL_UK.md). Check [peak disk use](ENGINE_EVALUATION_PROTOCOL.md#eval-02) before downloading and apply the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) throughout testing.
+
 ## Where work runs
 
 | Place | Run here | Keep out |
 | --- | --- | --- |
-| Standard GitHub-hosted runners | Current specification checks and size utility tests. Later, eligible headless simulations, compilation and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
+| Standard GitHub-hosted runners | Current specification checks and synthetic tests for size and preflight tools. Later, eligible headless simulations, compilation and package inspection. | Unapproved paid runners, private Drive credentials and native performance claims. |
 | Physical M1 MacBook Air | Thin working copy, direct interaction, visual review, offline launch, save recovery and sustained performance of standalone builds. | Public CI jobs, simultaneous editor imports, unrelated builds during profiling and duplicate asset trees. |
 | Private archive | Verified results, short clips, source masters and selected historic builds. | Required build inputs, runtime dependencies, signing secrets and irreplaceable single copies. |
 
@@ -21,7 +23,7 @@ Use standard public [Actions compute](https://docs.github.com/en/billing/concept
 
 ## Heat and performance
 
-Begin with a short capped smoke test. Stop if the system reports critical thermal pressure. Under serious pressure reduce frame rate or detail and record the change. Use the [Metal HUD](https://developer.apple.com/documentation/xcode/understanding-metal-performance-hud-metrics) for frame timing, thermal state and memory. Check [memory pressure and swap](https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac). Follow [Apple's thermal guidance](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum/serious).
+Begin with a short capped smoke test. Stop if the system reports critical thermal pressure. Under serious pressure end a timed trial immediately and suspend or reduce the workload while exiting. Use the [Metal HUD](https://developer.apple.com/documentation/xcode/understanding-metal-performance-hud-metrics) for frame timing and memory. Record [thermal state changes](https://developer.apple.com/documentation/foundation/processinfo/thermalstatedidchangenotification) separately. Check [memory pressure and swap](https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac). Follow [Apple's thermal guidance](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum/serious).
 
 For acceptance, test the intended preset with identical route, seed, camera motion, time of day, weather and NPC load. Record the power source, actual resolution, caps, build identifier, first and final ten minutes, frame-time distribution, 1% lows, peak memory and changes in thermal state. Count any intervention during the run. A 30 FPS comfort test cannot pass the ordinary exploration target.
 

@@ -6,12 +6,14 @@
 
 **[Game Design Document](docs/game-design/GDD.md) · [Дизайн-документ гри](docs/game-design/GDD_UK.md)**
 
+**[Engine Evaluation Protocol](docs/testing/ENGINE_EVALUATION_PROTOCOL.md) · [Протокол оцінювання рушіїв](docs/testing/ENGINE_EVALUATION_PROTOCOL_UK.md)**
+
 [Product Idea and Game Vision](docs/product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Ідея та бачення гри](docs/product/VISION_UK.md) · [204 design decisions](docs/decisions/README.md)
 
 | Project status | Current position |
 | --- | --- |
-| Phase | Game design. Both editions describe the intended rules and the first playable release. No build yet. |
-| Engine | Open. Compare Godot and Unity URP in matched trials. |
+| Phase | Pre-production. The engine comparison is planned. No build or native benchmark yet. |
+| Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
 | Languages | Ukrainian and English, with independent interface and voice selection. |

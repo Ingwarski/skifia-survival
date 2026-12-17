@@ -1,6 +1,6 @@
 # Скіфія · Game Design Document
 
-[Українською](GDD_UK.md) · [Game vision](../product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Decision register](../decisions/README.md) · [Resource plan](../testing/RESOURCE_PLAN.md)
+[Українською](GDD_UK.md) · [Game vision](../product/PRODUCT_IDEA_AND_GAME_VISION.md) · [Decision register](../decisions/README.md) · [Engine protocol](../testing/ENGINE_EVALUATION_PROTOCOL.md) · [Resource plan](../testing/RESOURCE_PLAN.md)
 
 **Design edition 1 · 17 December 2026 · Pre-production**
 

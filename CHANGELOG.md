@@ -1,5 +1,11 @@
 # Change history
 
+## 2026-12-17 · Engine evaluation
+
+- Defined the [English](docs/testing/ENGINE_EVALUATION_PROTOCOL.md) and [Ukrainian](docs/testing/ENGINE_EVALUATION_PROTOCOL_UK.md) protocols for matched Godot and Unity trials on the M1 MacBook Air.
+- Added a read-only startup disk and thermal check, synthetic tests and bilingual protocol checks.
+- Separated the proposed storage reserve from the installed size limit. Neither engine has been benchmarked.
+
 ## 2026-12-17 · Game design
 
 - Added the [English](docs/game-design/GDD.md) and [Ukrainian](docs/game-design/GDD_UK.md) editions with matching chapter links and native playtest scenarios.
