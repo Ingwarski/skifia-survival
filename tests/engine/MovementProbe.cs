@@ -1,0 +1,168 @@
+// Exercises the controller's fixed-step rules. Actual contacts need a Unity scene.
+using System;
+using System.Numerics;
+using Skifia.Prototypes;
+
+internal static class MovementProbe
+{
+    private static void Check(bool ok, string label)
+    {
+        if (!ok) throw new InvalidOperationException(label);
+    }
+
+    private static void Near(float actual, float expected, string label) =>
+        Check(Math.Abs(actual - expected) < 0.0001f, $"{label} expected {expected}, got {actual}");
+
+    private static void Pace()
+    {
+        var m = new Movement();
+        void Tick(bool crouch, bool sprint) =>
+            m.Advance(0f, 0f, true, false, Vector2.One, false, crouch, sprint, false);
+        void Measure(bool crouch, bool sprint, float metres)
+        {
+            for (int i = 0; i < 18; i++) Tick(crouch, sprint);
+            Vector2 distance = Vector2.Zero;
+            for (int i = 0; i < 60; i++)
+            {
+                Tick(crouch, sprint);
+                distance += m.Travel(750f, -750f, 1500f);
+            }
+            Near(distance.Length(), metres, "One second diagonal travel");
+            Check(m.Sprinting == (sprint && !crouch), "Crouch must override sprint");
+        }
+        Tick(false, false);
+        Near(m.Stride.Length(), 0.4f, "Acceleration per ground tick");
+        Measure(false, false, 3.5f);
+        Measure(false, true, 6.4f);
+        Measure(true, true, 1.8f);
+        Measure(false, false, 3.5f);
+        Near(m.Travel(1500f - 0.32f, -0.32f, 1500f).Length(), 0f, "Northeast boundary");
+        m.Aim(180f, 0f);
+        Measure(false, true, 6.4f);
+        Near(m.Travel(0.32f, 0.32f - 1500f, 1500f).Length(), 0f, "Southwest boundary");
+    }
+
+    private static void StanceAndJump()
+    {
+        var m = new Movement();
+        void Tick(bool crouch, bool overhead, bool jump) =>
+            m.Advance(0f, 0f, true, overhead, Vector2.Zero, jump, crouch, false, false);
+        for (int i = 1; i <= 9; i++)
+        {
+            Tick(true, false, false);
+            Near(m.Height, 1.80f - i * (4f / 60f), "Smooth stance");
+            Near(m.EyeHeight, m.Height - 0.18f, "Eye tracks stance");
+        }
+        for (int i = 0; i < 30; i++)
+        {
+            Tick(false, true, true);
+            Check(m.Crouched, "Ceiling blocks standing");
+            Near(m.Vertical, 0f, "Ceiling blocks jumping");
+            Near(m.Height, 1.20f, "Low capsule");
+            Near(m.EyeHeight, 1.02f, "Low view");
+        }
+        for (int i = 0; i < 9; i++) Tick(false, false, true);
+        Check(!m.Crouched, "Automatic stand after clearing ceiling");
+        Near(m.Height, 1.8f, "Standing capsule");
+        Near(m.EyeHeight, 1.62f, "Standing view");
+        Near(m.Vertical, 0f, "Held jump must not repeat");
+        Tick(false, false, false);
+        Tick(false, false, true);
+        Near(m.Vertical, 6.1f, "Jump");
+        m.Advance(0f, 0.1f, false, false, Vector2.UnitY, true, false, false, false);
+        Near(m.Vertical, 6.1f - 19.6f / 60f, "Gravity");
+        Near(m.Stride.Length(), 0.10f, "Air control");
+        m.ResolveContacts(false, true);
+        Near(m.Vertical, 0f, "Head contact");
+        for (int i = 0; i < 120; i++)
+            m.Advance(-100f, 0f, false, false, Vector2.Zero, false, false, false, false);
+        Near(m.Vertical, -35f, "Fall speed limit");
+        m.ResolveContacts(true, false);
+        Near(m.Vertical, 0f, "Landing");
+    }
+
+    private static void Swim()
+    {
+        var m = new Movement();
+        void Tick(float depth, float feet, bool dive = false, bool rise = false) =>
+            m.Advance(-depth, feet, false, false, Vector2.UnitY, rise, true, true, dive);
+        Tick(2f, -1f);
+        Check(!m.Swimming, "Feet above water entry threshold");
+        Tick(1.47f, -1.3f);
+        Check(!m.Swimming, "Wading");
+        Tick(1.48f, -1.3f);
+        Check(m.Swimming, "Entered water");
+        for (int i = 0; i < 60; i++) Tick(1.40f, -1.30f);
+        Check(m.Swimming && !m.Crouched && !m.Sprinting, "Surf hysteresis and swim posture");
+        Near(m.Stride.Length(), 2.1f, "Swim pace");
+        Near(m.Vertical, 0f, "Crouch input alone must not dive");
+        for (int i = 0; i < 20; i++) Tick(5f, -2f, true);
+        Near(m.Vertical, -1.7f, "Dive");
+        for (int i = 0; i < 20; i++) Tick(5f, -2f);
+        Near(m.Vertical, 0.95f, "Float");
+        for (int i = 0; i < 20; i++) Tick(5f, -2f, false, true);
+        Near(m.Vertical, 2.5f, "Surface");
+        Tick(1.32f, -1.3f);
+        Check(!m.Swimming, "Beach exit");
+    }
+
+    private static void ViewAndGuide()
+    {
+        var m = new Movement();
+        m.Aim(244.59f, -6f);
+        m.Look(1250f, -1300f);
+        Near(m.YawDeg, 9.59f, "Wrap heading");
+        Near(m.PitchDeg, -89f, "Pitch limit");
+        m.Aim(90f, 0f);
+        for (int i = 0; i < 10; i++)
+            m.Advance(0f, 0f, true, false, Vector2.UnitY, false, false, false, false);
+        Near(m.Stride.X, 3.5f, "Facing east");
+        Near(m.Stride.Y, 0f, "Facing east");
+        var guided = new Vector2(-1.7f, 2.1f);
+        for (int i = 0; i < 20; i++)
+            m.Advance(0f, 0f, true, false, Vector2.One, true, true, true, true, guided);
+        Near((m.Stride - guided).Length(), 0f, "Replay keeps its recorded world velocity");
+        Check(!m.Crouched && !m.Sprinting && m.Vertical == 0f, "Manual modifiers during guide");
+    }
+
+    private static void Controls()
+    {
+        var input = new TrialControls();
+        Check(input.Crouch(true) && !input.Sprint(false), "Default hold");
+        input.SetToggles(true, true);
+        input.Press(false, true, false, true, true, false);
+        Check(input.Crouch(false) && input.Sprint(false), "Tap both controls");
+        input.Advance(true);
+        Check(!input.Crouch(true) && !input.Sprint(true), "Water clears toggles");
+        input.Press(true, true, false, false, false, false);
+        Check(!input.Guided, "Crouch cancels start");
+        input = new TrialControls();
+        input.Press(true, true, false, false, false, false);
+        input.Pause(true);
+        input.Advance(false);
+        input.MouseMoved();
+        Check(input.GuideTick == 0 && input.Tick == 0 && !input.FreeLook, "Pause freezes route and look");
+        input.Pause(false);
+        input.MouseMoved();
+        Check(input.FreeLook && input.Guided, "Mouse can look during guidance");
+        for (int i = 0; i < 18000; i++) input.Advance(false);
+        Check(!input.Guided && input.GuideTick == 18000 && !input.AtStart, "Guide hands back control");
+        for (int i = 18000; i < 54001; i++) input.Advance(false);
+        input.Pause(false);
+        Check(input.Ended && input.Paused && input.Tick == 54000, "Cannot resume a finished trial");
+        input = new TrialControls();
+        input.Press(true, true, false, false, false, false);
+        input.Press(false, true, false, true, false, false);
+        Check(!input.Guided && !input.AtStart, "Crouching interrupts the route");
+    }
+
+    public static void Main()
+    {
+        Pace();
+        StanceAndJump();
+        Swim();
+        ViewAndGuide();
+        Controls();
+        Console.WriteLine("CSHARP_MOVEMENT_OK");
+    }
+}

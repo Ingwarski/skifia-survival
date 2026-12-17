@@ -1,0 +1,72 @@
+"""Produce a disposable Unity project from approved, verified island inputs."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+
+if __package__:
+    from .check_island import PLAN, load_plan, read_bindings
+    from .check_replay import Trial
+else:
+    from check_island import PLAN, load_plan, read_bindings
+    from check_replay import Trial
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "prototypes/unity"
+CONFIG = ("Packages/manifest.json", "ProjectSettings/ProjectVersion.txt",
+          "ProjectSettings/InputManager.asset")
+
+
+def copy(source, destination):
+    if not source.is_file() or source.is_symlink():
+        raise ValueError(f"Unexpected project input {source.name}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+
+
+def stage(destination):
+    # load_plan validates content hashes, terrain, routes, ranges and provenance.
+    data = read_bindings(load_plan()["bindings"])
+    trial = Trial(data)
+    if destination.exists() or destination.is_symlink():
+        raise ValueError("Use a new staging directory")
+    destination.mkdir(parents=True)
+    assets = destination / "Assets"
+    for name in CONFIG:
+        copy(SOURCE / name, destination / name)
+    for pattern in ("*.cs", "Editor/*.cs", "Resources/*.shader"):
+        for source in sorted(SOURCE.glob(pattern)):
+            copy(source, assets / source.relative_to(SOURCE))
+    fixture = assets / "Resources/Island"
+    for name, output in (("heights.r16", "heights.bytes"), ("biomes.r8", "biomes.bytes"),
+                         ("input_and_camera_replay.json", "replay.json"),
+                         ("initial_world.json", "world.json")):
+        copy(PLAN.with_name(name), fixture / output)
+    # JsonUtility cannot decode arrays of arrays. Preserve every row and column
+    # in order as a Vector4. Conversion to negative Z happens in IslandGrove.
+    layout = data["placements_and_paths"]
+    scatter = {"seed": layout["seed"]}
+    for kind in ("pine", "boulder"):
+        scatter[kind] = [dict(zip("xyzw", row)) for row in layout["scatter"][kind]]
+    (fixture / "scatter.json").write_text(json.dumps(scatter, separators=(",", ":")), encoding="utf-8")
+    # Expected positions are for the Editor probe only. Never ship a second path
+    # for the player that could bypass character motion or collision.
+    editor = assets / "Editor"
+    editor.mkdir(exist_ok=True)
+    route = {"probes": data["terrain_and_biomes"]["probes"],
+             "samples": [trial.reference(i * 60) for i in range(301)]}
+    (editor / "route.json").write_text(json.dumps(route), encoding="utf-8")
+    notices = destination / "Assets/StreamingAssets"
+    copy(ROOT / "LICENSE", notices / "LICENSE.txt")
+    (notices / "Credits.txt").write_text(
+        "Скіфія · Prototype A · Ingwarski\nhttps://github.com/Ingwarski/skifia-survival\n"
+        "Terrain, procedural forms, textures and sound adapted for Unity. CC BY 4.0\n"
+        "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n",
+        encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path)
+    stage(parser.parse_args().destination)

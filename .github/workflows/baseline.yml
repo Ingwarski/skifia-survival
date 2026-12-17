@@ -73,6 +73,14 @@ jobs:
           cp "$GITHUB_WORKSPACE/prototypes/unity/SharedReplay.cs" .
           dotnet run --configuration Release > results.txt
           grep -Fx CSHARP_REPLAY_OK results.txt
+      - name: Exercise Unity movement rules and session controls without an editor
+        run: |
+          dotnet new console --no-restore --name MovementCheck --output "$RUNNER_TEMP/movement"
+          cp prototypes/unity/{Movement,TrialControls}.cs "$RUNNER_TEMP/movement/"
+          cp tests/engine/MovementProbe.cs "$RUNNER_TEMP/movement/Program.cs"
+          cd "$RUNNER_TEMP/movement"
+          dotnet run --configuration Release > results.txt
+          grep -Fx CSHARP_MOVEMENT_OK results.txt
       - name: Check Godot 4.8 controls and terrain headlessly
         shell: bash
         run: |

@@ -28,3 +28,7 @@ evidence/
 captures/
 saves/
 output/
+# Disposable engine staging and activation material
+/UnityTrial/
+*.ulf
+*.alf

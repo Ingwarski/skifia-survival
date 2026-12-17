@@ -1,0 +1,250 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Skifia.Prototypes
+{
+    // The rehearsal holds clear dawn. Only the water and sound use the simulation clock.
+    public sealed class IslandCoast
+    {
+        private static readonly Vector3 Sun = new Vector3(-0.7464f, 0.2250f, -0.6263f).normalized;
+        private static readonly int Seconds = Shader.PropertyToID("_Seconds");
+        private readonly Transform eye, sea;
+        private readonly Material sky, ocean;
+        private readonly IslandSound sound;
+        private bool submerged;
+
+        public IslandCoast(Transform root, Camera camera)
+        {
+            eye = camera.transform;
+            camera.clearFlags = CameraClearFlags.Skybox;
+            var light = new GameObject("MorningSun").AddComponent<Light>();
+            light.transform.SetParent(root, false);
+            light.transform.rotation = Quaternion.LookRotation(-Sun);
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.855f, 0.70f);
+            light.intensity = 2.1f;
+            light.shadows = LightShadows.Soft;
+            RenderSettings.sun = light;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.47f, 0.58f, 0.72f);
+            RenderSettings.ambientEquatorColor = new Color(0.57f, 0.56f, 0.54f);
+            RenderSettings.ambientGroundColor = new Color(0.31f, 0.29f, 0.26f);
+
+            var fields = new CoastalFields();
+            var dawn = fields.Dawn();
+            sky = MakeMaterial("Sky", dawn);
+            RenderSettings.skybox = sky;
+            ocean = MakeMaterial("Ocean", dawn);
+            ocean.SetTexture("_WaveNoise", fields.Ripples());
+            sea = new GameObject("Sea").transform;
+            sea.SetParent(root, false);
+            sea.gameObject.AddComponent<MeshFilter>().sharedMesh = Surface();
+            var renderer = sea.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = ocean;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Exponential;
+            SetSubmerged(false);
+            UpdateView(0f);
+            if (!Application.isBatchMode) sound = new IslandSound(root);
+        }
+
+        private static Material MakeMaterial(string name, Cubemap dawn)
+        {
+            var shader = Resources.Load<Shader>(name);
+            if (!shader) throw new System.InvalidOperationException($"Missing {name} shader.");
+            var material = new Material(shader);
+            material.SetTexture("_Dawn", dawn);
+            material.SetVector("_SunDirection", Sun);
+            return material;
+        }
+
+        private void SetSubmerged(bool value)
+        {
+            submerged = value;
+            sky.SetFloat("_Submerged", value ? 1f : 0f);
+            ocean.SetFloat("_Submerged", value ? 1f : 0f);
+            RenderSettings.fogColor = value ? new Color(0.11f, 0.44f, 0.51f)
+                                            : new Color(0.64f, 0.73f, 0.80f);
+            RenderSettings.fogDensity = value ? 0.12f : 0.00051f;
+        }
+
+        public void UpdateView(float seconds)
+        {
+            Vector3 p = eye.position;
+            sea.position = new Vector3(p.x, 0f, p.z);
+            ocean.SetFloat(Seconds, seconds);
+            if (submerged && p.y > 0.04f) SetSubmerged(false);
+            else if (!submerged && p.y < -0.04f) SetSubmerged(true);
+        }
+
+        public void Listen(IslandWalker walker, int biome) => sound?.Listen(walker, biome);
+        public void Pause(bool paused) => sound?.Pause(paused);
+
+        private static Mesh Surface()
+        {
+            const int steps = 160, side = steps + 1;
+            var vertices = new Vector3[side * side];
+            var indices = new int[6 * steps * steps];
+            // Concentrate geometry around the swimmer without rings or cracks.
+            float Offset(int i)
+            {
+                float u = 2f * i / steps - 1f;
+                return 1800f * u * (0.006f + 0.994f * u * u);
+            }
+
+            int k = 0;
+            for (int z = 0; z < side; ++z)
+            for (int x = 0; x < side; ++x)
+            {
+                int i = x + side * z;
+                vertices[i] = new Vector3(Offset(x), 0, Offset(z));
+                if (x == steps || z == steps) continue;
+                indices[k++] = i;
+                indices[k++] = i + side;
+                indices[k++] = i + 1;
+                indices[k++] = i + 1;
+                indices[k++] = i + side;
+                indices[k++] = i + side + 1;
+            }
+            var mesh = new Mesh { name = "Sea", vertices = vertices, triangles = indices };
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(3600f, 0.4f, 3600f));
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+
+        // Two small textures generated once, with no recordings, downloads or per-frame cloud noise.
+        private sealed class CoastalFields
+        {
+            private const int Side = 256;
+            private readonly float[] lattice = new float[Side * Side];
+
+            public CoastalFields()
+            {
+                var random = new System.Random(1701);
+                for (int i = 0; i < lattice.Length; ++i) lattice[i] = (float)random.NextDouble();
+            }
+
+            private float Noise(float x, float y, int mask = Side - 1)
+            {
+                int col = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y);
+                x -= col;
+                y -= row;
+                x = x * x * (3f - 2f * x);
+                y = y * y * (3f - 2f * y);
+                int a = col & mask, b = (col + 1) & mask;
+                int u = (row & mask) * Side, v = ((row + 1) & mask) * Side;
+                float top = Mathf.LerpUnclamped(lattice[a + u], lattice[b + u], x);
+                float bottom = Mathf.LerpUnclamped(lattice[a + v], lattice[b + v], x);
+                return Mathf.LerpUnclamped(top, bottom, y);
+            }
+
+            public Texture2D Ripples()
+            {
+                var samples = new float[Side * Side];
+                for (int i = 0; i < samples.Length; ++i)
+                {
+                    float u = (float)(i % Side) / Side, v = (float)(i / Side) / Side;
+                    for (int size = 8; size <= 64; size *= 2)
+                        samples[i] += (4.25f / size) * Noise(size * u, size * v, size - 1);
+                }
+                // Store both wrapped gradients and the scalar foam noise in one lookup.
+                var pixels = new Color32[samples.Length];
+                for (int i = 0; i < pixels.Length; ++i)
+                {
+                    int right = i % Side == Side - 1 ? i + 1 - Side : i + 1;
+                    float dx = samples[right] - samples[i];
+                    float dz = samples[(i + Side) % samples.Length] - samples[i];
+                    pixels[i] = new Color(0.5f + 2f * dx, 0.5f + 2f * dz, samples[i]);
+                }
+                var result = new Texture2D(Side, Side, TextureFormat.RGBA32, true, true)
+                {
+                    name = "Crossing ripples", wrapMode = TextureWrapMode.Repeat,
+                    filterMode = FilterMode.Trilinear, anisoLevel = 4
+                };
+                result.SetPixels32(pixels);
+                result.Apply(true, true);
+                return result;
+            }
+
+            private static Vector3 FaceRay(CubemapFace face, float u, float v)
+            {
+                switch (face)
+                {
+                    case CubemapFace.PositiveX: return new Vector3(1, -v, -u);
+                    case CubemapFace.NegativeX: return new Vector3(-1, -v, u);
+                    case CubemapFace.PositiveY: return new Vector3(u, 1, v);
+                    case CubemapFace.NegativeY: return new Vector3(u, -1, -v);
+                    case CubemapFace.PositiveZ: return new Vector3(u, -v, 1);
+                    default: return new Vector3(-u, -v, -1);
+                }
+            }
+
+            private float Clouds(float x, float y)
+            {
+                float mass = 0f, weight = 0.51f;
+                for (int i = 0; i < 5; ++i)
+                {
+                    mass += weight * Noise(x, y);
+                    float nextX = 1.61f * x - 1.23f * y + 12.7f;
+                    y = 1.23f * x + 1.61f * y + 9.6f;
+                    x = nextX;
+                    weight *= 0.5f;
+                }
+                return mass;
+            }
+
+            private static float Smooth(float a, float b, float v) =>
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, v));
+
+            private Color Radiance(Vector3 ray)
+            {
+                var floor = new Color(0.09f, 0.105f, 0.10f);
+                if (ray.y < -0.2f) return floor;
+                float h = Mathf.Max(ray.y, 0f), facing = Mathf.Max(Vector3.Dot(ray, Sun), 0f);
+                Color horizon = Color.Lerp(new Color(0.26f, 0.363f, 0.49f),
+                    new Color(0.62f, 0.315f, 0.13f), Mathf.Pow(facing, 6f));
+                Color air = Color.Lerp(new Color(0.026f, 0.105f, 0.256f), horizon, Mathf.Exp(-6.3f * h));
+                air += new Color(1f, 0.54f, 0.19f) *
+                    (0.034f * Mathf.Pow(facing, 14f) + 0.135f * Mathf.Pow(facing, 72f));
+                if (h <= 0.02f) return Color.Lerp(floor, air, Smooth(-0.2f, 0f, ray.y));
+
+                float x = 13f + ray.x * 1.7f / (h + 0.075f);
+                float y = 31f - ray.z * 2.45f / (h + 0.075f);
+                float cloud = Clouds(x, y);
+                if (cloud <= 0.50f) return air;
+                float edge = Mathf.Clamp01((cloud - Clouds(x + 0.092f * Sun.x, y - 0.092f * Sun.z)) * 6f);
+                float cover = Smooth(0.50f, 0.65f, cloud) * Smooth(0.02f, 0.16f, h);
+                Color shade = Color.Lerp(new Color(0.37f, 0.375f, 0.387f),
+                    new Color(0.159f, 0.197f, 0.247f), Smooth(0.52f, 0.88f, cloud));
+                shade += new Color(1f, 0.54f, 0.22f) * (0.24f * edge + 0.105f * Mathf.Pow(facing, 8f));
+                return Color.Lerp(air, shade, 0.92f * cover);
+            }
+
+            public Cubemap Dawn()
+            {
+                var cube = new Cubemap(Side, TextureFormat.RGBAHalf, true)
+                {
+                    name = "Dawn", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp
+                };
+                var pixels = new Color[Side * Side];
+                for (int i = 0; i < 6; ++i)
+                {
+                    var face = (CubemapFace)i;
+                    for (int y = 0; y < Side; ++y)
+                    for (int x = 0; x < Side; ++x)
+                    {
+                        float u = (2f * x + 1f) / Side - 1f;
+                        float v = (2f * y + 1f) / Side - 1f;
+                        pixels[y * Side + x] = Radiance(FaceRay(face, u, v).normalized);
+                    }
+                    cube.SetPixels(pixels, face);
+                }
+                cube.Apply(true, true);
+                return cube;
+            }
+        }
+    }
+}

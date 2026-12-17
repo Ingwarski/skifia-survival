@@ -1,0 +1,63 @@
+namespace Skifia.Prototypes
+{
+    // Button edges arrive once per display frame. Held state is sampled by
+    // every physics step. Keep camera takeover independent of route motion.
+    public sealed class TrialControls
+    {
+        public const int End = 15 * 60 * 60, GuideEnd = 300 * 60;
+        public int Tick { get; private set; }
+        public int GuideTick { get; private set; }
+        public bool Guided { get; private set; }
+        public bool FreeLook { get; private set; }
+        public bool AtStart { get; private set; } = true;
+        public bool Paused { get; private set; }
+        public bool Ended => Tick >= End;
+        bool toggleLow, toggleFast, low, fast;
+
+        public void Pause(bool value)
+        {
+            Paused = value || Ended;
+        }
+
+        public void SetToggles(bool crouch, bool sprint)
+        {
+            if (toggleLow != crouch) low = false;
+            if (toggleFast != sprint) fast = false;
+            toggleLow = crouch;
+            toggleFast = sprint;
+        }
+
+        public void Press(bool guide, bool nearSpawn, bool manual, bool crouch, bool sprint, bool swimming)
+        {
+            if (Paused) return;
+            if (guide)
+            {
+                Guided = !Guided && AtStart && nearSpawn;
+                if (Guided) AtStart = false;
+            }
+            if (manual || crouch) Guided = AtStart = false;
+            if (Guided || swimming) low = fast = false;
+            else
+            {
+                if (toggleLow && crouch) low = !low;
+                if (toggleFast && sprint) fast = !fast;
+            }
+        }
+
+        public void MouseMoved()
+        {
+            if (Guided && !Paused) FreeLook = true;
+        }
+
+        public bool Crouch(bool held) => toggleLow ? low : held;
+        public bool Sprint(bool held) => toggleFast ? fast : held;
+
+        public void Advance(bool swimming)
+        {
+            if (Paused) return;
+            if (swimming) low = fast = false;
+            if (Guided && ++GuideTick == GuideEnd) Guided = false;
+            if (++Tick == End) Paused = true;
+        }
+    }
+}

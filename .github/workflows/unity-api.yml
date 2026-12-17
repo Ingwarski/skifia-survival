@@ -1,0 +1,30 @@
+name: Unity reference assembly check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/**', 'fix/**', 'experiment/**', main]
+    paths:
+      - 'prototypes/unity/**'
+      - 'tools/stage_unity.py'
+      - 'tools/hosted_unity_api.sh'
+      - '.github/workflows/unity-api.yml'
+permissions:
+  contents: read
+concurrency:
+  group: unity-api-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  api:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Stage from the common verified fixtures
+        run: python3 tools/stage_unity.py "$RUNNER_TEMP/UnityTrial"
+      - name: Compile gameplay and the physics probe against Unity core modules without running the editor
+        run: bash tools/hosted_unity_api.sh
