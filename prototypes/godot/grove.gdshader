@@ -41,6 +41,7 @@ float grain(vec2 p) {
 void fragment() {
 	vec3 pigment = COLOR.rgb;
 	float detail = 1.0 - smoothstep(12.0, 57.0, length(VERTEX));
+	float footprint = fwidth(UV.x) + 0.23 * fwidth(UV.y);
 	if (detail > 0.0) {
 		vec2 p = local.xz + vec2(0.51, -0.87) * local.y;
 		if (material_id < 0.12) {
@@ -59,10 +60,25 @@ void fragment() {
 			float plates = smoothstep(0.19, 0.65, grain(bark) + 0.34 * flakes);
 			pigment *= 1.0 + detail * (0.84 * plates + 0.57 * flakes - 0.55);
 		} else {
+			// Signed shoulder coordinates keep the cutouts attached to
+			// each swaying branch. Retain a continuous woody centre.
+			float shoulder = UV.y > 0.0 ? 0.37 : 0.59;
+			float envelope = min(UV.x / shoulder, (1.0 - UV.x) / (1.0 - shoulder));
+			float edge = abs(UV.y) / max(envelope, 0.001);
 			float buds = grain(p * 11.0) - 0.5;
-			vec2 comb = vec2(length(local.xz) + local.y * 0.35, local.y);
-			float needles = grain(comb * vec2(42.0, 13.0) + buds) - 0.5;
-			pigment *= 1.0 + detail * (0.76 * needles + 0.83 * buds);
+			float stem = UV.x - 0.23 * abs(UV.y);
+			float clusters = 1.0 - abs(2.0 * fract(stem * 6.7 + shoulder + buds * 0.29) - 1.0);
+			float needles = 0.5 - abs(2.0 * fract(stem * 31.0 + buds * 0.7) - 1.0);
+			// Fade subpixel cuts before they start to shimmer. Surviving
+			// fragments write opaque depth, with no transparent draw pass.
+			float fine = 1.0 - smoothstep(0.012, 0.045, footprint);
+			float outline = 0.28 + 0.78 * clusters + 0.38 * fine * needles;
+			if (edge > mix(1.001, outline, detail)) {
+				discard;
+			}
+			float twig = 1.0 - smoothstep(0.0, 0.085, edge);
+			pigment *= 1.0 + detail * (0.45 * fine * needles + 0.76 * buds + 0.26 * edge);
+			pigment = mix(pigment, vec3(0.071, 0.048, 0.025), twig * detail * fine);
 		}
 	}
 	ALBEDO = pigment;

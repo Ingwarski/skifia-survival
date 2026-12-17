@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D grain_map : repeat_enable, filter_linear_mipmap;
+uniform sampler2D slope_map : repeat_disable, filter_linear;
 varying vec3 ground_m;
 
 void vertex() {
@@ -21,10 +22,32 @@ float wave(float angle, float depth) {
 	return cos(angle) * (1.0 - smoothstep(12.0, 46.0, depth));
 }
 
+// A cubic B-spline evaluated as four hardware-filtered samples. Blend the
+// neighbouring slopes independently of which half of the quad is visible.
+vec3 hillside(vec2 point) {
+	vec2 grid = point * (512.0 / 1500.0);
+	vec2 f = fract(grid);
+	vec2 g = 1.0 - f;
+	vec2 a = g*g*g / 6.0;
+	vec2 b = (4.0 - 6.0*f*f + 3.0*f*f*f) / 6.0;
+	vec2 d = f*f*f / 6.0;
+	vec2 low = a + b;
+	vec2 high = 1.0 - low;
+	vec2 l = (floor(grid) - 0.5 + b / low) / 513.0;
+	vec2 r = (floor(grid) + 1.5 + d / high) / 513.0;
+	vec2 north = mix(textureLod(slope_map, l, 0.0).rg, textureLod(slope_map, vec2(r.x, l.y), 0.0).rg, high.x);
+	vec2 south = mix(textureLod(slope_map, vec2(l.x, r.y), 0.0).rg, textureLod(slope_map, r, 0.0).rg, high.x);
+	vec2 side = 2.0 * mix(north, south, high.y) - 1.0;
+	return vec3(side.x, sqrt(max(0.0, 1.0 - dot(side, side))), side.y);
+}
+
 void fragment() {
 	vec2 p = ground_m.xz;
 	float h = ground_m.y;
 	vec3 n = normalize(NORMAL);
+	if (h > 38.0) {
+		n = normalize(mix(n, mat3(VIEW_MATRIX) * hillside(p), smoothstep(38.0, 58.0, h)));
+	}
 	float steepness = 1.0 - dot(n, VIEW_MATRIX[1].xyz);
 	vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 	float region = grain(q * 0.026);
@@ -48,7 +71,7 @@ void fragment() {
 	// Gradual drift deposits cover the base of the cliffs. Blending height
 	// with the biome keeps the transition off the grid-aligned cell edges.
 	float alpine = smoothstep(70.0, 96.0, h + 7.0 * mask.a + 16.0 * drift);
-	float snow = alpine * (1.0 - smoothstep(0.02, 0.62, steepness + drift * 0.52));
+	float snow = alpine * (1.0 - smoothstep(0.025, 0.48, steepness + drift * 0.72));
 	float sand = mask.r;
 	float wet = sand * (1.0 - smoothstep(-0.2, 0.7, h + 0.18 * clump + 0.06 * chips));
 
@@ -63,7 +86,11 @@ void fragment() {
 	float fault = smoothstep(0.03, 0.44, outcrop - 0.43 * weathering + 0.16 * chips);
 	vec3 stone = mix(vec3(0.130, 0.140, 0.153), vec3(0.251, 0.198, 0.151),
 		clamp(0.40 - region + 0.65 * mottle + weathering, 0.0, 1.0));
-	stone *= 0.94 - 0.22 * fault + 0.26 * weathering + 0.28 * chips + 0.19 * grit;
+	// Weathered seams follow elevation and dip beneath the snow pack.
+	float strata_m = h + 0.19 * p.x - 0.11 * p.y + 0.56 * weathering + 0.12 * chips;
+	float fissure = 1.0 - smoothstep(0.02, 0.21, abs(fract(strata_m * 0.71) - 0.5));
+	fissure *= smoothstep(0.12, 0.42, steepness) * (1.0 - smoothstep(25.0, 96.0, -VERTEX.z));
+	stone *= 0.94 - 0.22 * fault + 0.36 * weathering + 0.33 * chips + 0.19 * grit - 0.18 * fissure;
 	land = mix(land, stone, rock);
 	vec3 frost = vec3(0.622, 0.682, 0.742) * (1.0 + clump * 0.14 + grit * 0.13);
 	land = mix(land, frost, snow);
@@ -86,6 +113,7 @@ void fragment() {
 	// resolve. Differentiating it at that distance creates square highlights.
 	float fine = 1.0 - smoothstep(2.0, 9.0, -VERTEX.z);
 	float relief = mix(0.018 * chips + fine * 0.005 * grit, 0.021 * chips + 0.036 * weathering - 0.009 * fault, rock);
+	relief -= fissure * 0.024;
 	relief = mix(relief, 0.012 * clump + 0.005 * chips + fine * 0.002 * grit, snow);
 	relief = mix(relief, 0.0016 * ripple + fine * (0.0012 * shingle + 0.0016 * grit), sand);
 	vec3 dx = dFdx(VERTEX);

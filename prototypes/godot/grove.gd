@@ -140,15 +140,14 @@ func _stream(batch: MultiMeshInstance3D, poses: Array[Transform3D], mesh: Mesh, 
 	batch.multimesh = mm
 
 
-func _face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, hint: Vector3, paint: Color, tint: float = 1.0) -> void:
+func _face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, hint: Vector3, paint: Color) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	if n.dot(hint) < 0.0:
 		var swap := b
 		b = c
 		c = swap
-	tool.set_color(_shade(paint, tint))
-	tool.add_vertex(a)
 	tool.set_color(paint)
+	tool.add_vertex(a)
 	tool.add_vertex(b)
 	tool.add_vertex(c)
 
@@ -165,22 +164,38 @@ func _join(tool: SurfaceTool, lower: PackedVector3Array, upper: PackedVector3Arr
 		_face(tool, lower[i], upper[j], upper[i], hint, paint)
 
 
+func _frond(tool: SurfaceTool, start: Vector3, rib: Vector3, wing: Vector3, paint: Color, shoulder: Vector2, tip: bool) -> void:
+	# U runs along the branch. V is zero on the spine and signed at
+	# either shoulder so individual sprays can be cut into the edge.
+	tool.set_color(_shade(paint, 1.32 if tip else 0.51))
+	tool.set_uv(Vector2(1.0 if tip else 0.0, 0.0))
+	tool.add_vertex(start)
+	tool.set_color(paint)
+	var rib_uv := Vector2(0.46, 0.0)
+	var flip := (wing - start).cross(rib - start).y < 0.0
+	tool.set_uv(shoulder if flip else rib_uv)
+	tool.add_vertex(wing if flip else rib)
+	tool.set_uv(rib_uv if flip else shoulder)
+	tool.add_vertex(rib if flip else wing)
+
+
 func _spray(tool: SurfaceTool, base: Vector3, tip: Vector3, span: Vector3, paint: Color) -> void:
 	# Unequal shoulders let light through between the tips of each pair.
 	var lift := Vector3.UP * span.length()
 	var rib := base.lerp(tip, 0.46) + lift * 0.23
 	var left := base.lerp(tip, 0.37) + span - lift * 0.36
 	var right := base.lerp(tip, 0.59) - span * 0.86 - lift * 0.63
-	_face(tool, base, rib, left, Vector3.UP, paint, 0.51)
-	_face(tool, base, rib, right, Vector3.UP, paint, 0.51)
-	_face(tool, tip, rib, left, Vector3.UP, paint, 1.32)
-	_face(tool, tip, rib, right, Vector3.UP, paint, 1.32)
+	_frond(tool, base, rib, left, paint, Vector2(0.37, 1.0), false)
+	_frond(tool, base, rib, right, paint, Vector2(0.59, -1.0), false)
+	_frond(tool, tip, rib, left, paint, Vector2(0.37, 1.0), true)
+	_frond(tool, tip, rib, right, paint, Vector2(0.59, -1.0), true)
 
 
 func _pine(close: bool) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_material(_material)
+	tool.set_uv(Vector2.ZERO)
 	var sides := 10 if close else 5
 	var previous := PackedVector3Array()
 	for section in [Vector2(-0.7, 0.42), Vector2(0.55, 0.24), Vector2(5.5, 0.18), Vector2(13.1, 0.028)]:
@@ -211,7 +226,7 @@ func _pine(close: bool) -> ArrayMesh:
 		var tip := base + outward * reach + Vector3.UP * rise
 		var width := reach * rng.randf_range(0.28, 0.44)
 		var paint := _shade(NEEDLES, rng.randf_range(0.77, 1.13) + 0.31 * u)
-		var span := side * width * (0.71 if close else 1.15)
+		var span := side * width * (0.78 if close else 1.15)
 		_spray(tool, base, tip, span, paint)
 		if close:
 			var rib := base.lerp(tip, 0.46) + Vector3.UP * span.length() * 0.23
@@ -223,7 +238,7 @@ func _pine(close: bool) -> ArrayMesh:
 				end += (tip - base) * shoots.randf_range(0.2, 0.39)
 				end.y += width * shoots.randf_range(-0.78, 0.16)
 				var across := (end - root).cross(Vector3.UP).normalized()
-				_spray(tool, root, end, across * width * (0.34 - t * 0.18), _shade(paint, 1.19))
+				_spray(tool, root, end, across * width * (0.43 - t * 0.22), _shade(paint, 1.19))
 	tool.generate_normals()
 	tool.index()
 	return tool.commit()

@@ -20,9 +20,9 @@
       "redistribution": "Credit author and project, link project and license, indicate changes.",
       "materials": ["Wet and dry sand", "Seabed", "Meadow", "Pine litter", "Bedded rock", "Snow", "Scrub"],
       "dimensions": "1500 × 1500 m, 513 × 513 samples. Each of 64 tiles spans 187.5 m per side.",
-      "lod": "Full grid with independent tile culling. Shared 256 × 256 R8 grain with mipmaps and distance fading.",
+      "lod": "Full grid with independent tile culling. Shared 256 × 256 R8 grain with mipmaps and distance fading. Cubic filtering of a 513 × 513 RG8 slope field above 38 m.",
       "collision": "One static HeightMapShape3D from the same elevations. Surface detail changes normals only.",
-      "estimates": {"vertices_with_tile_borders": 270400, "triangles": 524288, "array_input_bytes_per_tile": 301104, "grain_bytes_with_mips": 87381, "transient_shading_bytes": 1052676},
+      "estimates": {"vertices_with_tile_borders": 270400, "triangles": 524288, "array_input_bytes_per_tile": 301104, "grain_bytes_with_mips": 87381, "slope_map_bytes": 526338, "transient_shading_bytes": 1052676},
       "measured_runtime_bytes": null
     },
     {
@@ -35,9 +35,9 @@
       "redistribution": "Credit author and project, link project and license, indicate changes.",
       "materials": ["Fissured bark", "Wind-animated needles"],
       "dimensions": "Trunk from −0.7 to 13.1 m relative to ground before 80–120% uniform scale.",
-      "lod": "64 m cells. Lateral sprays and shadows within 130 m of cell centre, simplified crowns to 840 m. Exit margin 16 m.",
+      "lod": "64 m cells. Opaque needle cutouts fade between 12 and 57 m. Lateral sprays and shadows within 130 m of cell centre, simplified crowns to 840 m. Exit margin 16 m.",
       "collision": "Resident trunk cylinders with radius 0.22 m and height 9.2 m before scaling. Foliage has no collider.",
-      "estimates": {"instances": 1800, "triangles_per_near_instance": 1880, "triangles_per_far_instance": 290, "shared_shape_sizes": 41},
+      "estimates": {"instances": 1800, "triangles_per_near_instance": 1880, "triangles_per_far_instance": 290, "shared_shape_sizes": 41, "uv_bytes_both_shared_meshes": 21280},
       "measured_runtime_bytes": null
     },
     {

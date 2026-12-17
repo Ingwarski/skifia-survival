@@ -69,11 +69,13 @@ case "$1" in
     "$out/Скіфія.app/Contents/MacOS/Скіфія" --verbose --headless --fixed-fps 60 --quit-after 100 2>&1 | tee "$scratch/smoke.log"
     grep -F 'ISLAND_A_READY seed=1701 fps_cap=30 physics_hz=60 tiles=64 trees=1800 rocks=240' "$scratch/smoke.log"
     check_log "$scratch/smoke.log"
-    # Exercise macOS window dispatch without drawing on the runner's virtual GPU.
+    # The hosted Metal device times out even when drawing is disabled.
+    # Use AppKit with OpenGL for window input only. Leave the app preset on Metal.
     # Inject the test script into the staging tree only after exporting the app.
     cp tests/engine/landscape_probe.gd "$scratch/project/"
     python3 -c 'import subprocess, sys; subprocess.run(sys.argv[1:], check=True, timeout=90)' \
       "$engine" --path "$scratch/project" --windowed --resolution 960x600 --disable-render-loop \
+      --rendering-method gl_compatibility --rendering-driver opengl3 \
       --audio-driver Dummy --script res://landscape_probe.gd -- --mouse 2>&1 | tee "$scratch/mouse.log"
     grep -F 'MOUSE_CHECK hud pause sensitivity resume recapture guided manual focus' "$scratch/mouse.log"
     grep -Fx ISLAND_PROBE_OK "$scratch/mouse.log"

@@ -39,14 +39,17 @@ func build(field: SharedTerrain) -> void:
 	material.set_shader_parameter("grain_map", _grain_map())
 	var indices := _tile_indices()
 	var shading := _shading_heights()
+	# One shared normal field for continuous lighting across triangle diagonals.
+	var slopes := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RG8)
 	for row in range(0, SIDE - 1, CELLS):
 		for col in range(0, SIDE - 1, CELLS):
 			var tile := MeshInstance3D.new()
 			tile.name = "Ground_%d_%d" % [col, row]
-			tile.mesh = _tile_mesh(col, row, indices, shading)
+			tile.mesh = _tile_mesh(col, row, indices, shading, slopes)
 			tile.material_override = material
 			add_child(tile)
 			tile_count += 1
+	material.set_shader_parameter("slope_map", ImageTexture.create_from_image(slopes))
 
 
 func class_at(x: float, z: float) -> int:
@@ -101,7 +104,7 @@ func _shading_heights() -> PackedFloat32Array:
 	return smooth
 
 
-func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array, shading: PackedFloat32Array) -> ArrayMesh:
+func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array, shading: PackedFloat32Array, slopes: Image) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var layers := PackedColorArray()
@@ -130,6 +133,7 @@ func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array, shading: PackedFloa
 			var i := z * SIDE + x
 			vertices[cursor] = Vector3(x * PITCH, h[i], z * PITCH)
 			normals[cursor] = Vector3(dx, 1.0, dz).normalized()
+			slopes.set_pixel(x, z, Color(0.5 + normals[cursor].x * 0.5, 0.5 + normals[cursor].z * 0.5, 0.0))
 			# Feather coverage across the four neighbours, including those
 			# in adjacent tiles. Never interpolate the source biome IDs.
 			layers[cursor] = (LAYERS[classes[i]] * 4.0 + LAYERS[classes[w]]
