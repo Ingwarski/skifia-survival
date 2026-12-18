@@ -1,6 +1,6 @@
 # Скіфія · Prototype A in Godot
 
-[Українською](GODOT_LANDSCAPE_UK.md) · [Roadmap](../roadmap/DEVELOPMENT_ROADMAP.md#release-0-0) · [Native checks](ENGINE_EVALUATION_PROTOCOL.md#eval-05)
+[Українською](GODOT_LANDSCAPE_UK.md) · [Roadmap](../roadmap/DEVELOPMENT_ROADMAP.md#release-0-0) · [Native checks](ENGINE_EVALUATION_PROTOCOL.md#eval-05) · [Inhabited island](LOADED_ISLAND.md)
 
 **Landscape and movement · Seed 1701 · Private playtest**
 

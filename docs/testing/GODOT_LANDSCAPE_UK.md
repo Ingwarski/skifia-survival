@@ -1,6 +1,6 @@
 # Скіфія · Прототип A на Godot
 
-[English](GODOT_LANDSCAPE.md) · [Дорожня карта](../roadmap/DEVELOPMENT_ROADMAP_UK.md#release-0-0) · [Перевірки на Mac](ENGINE_EVALUATION_PROTOCOL_UK.md#eval-05)
+[English](GODOT_LANDSCAPE.md) · [Дорожня карта](../roadmap/DEVELOPMENT_ROADMAP_UK.md#release-0-0) · [Перевірки на Mac](ENGINE_EVALUATION_PROTOCOL_UK.md#eval-05) · [Заселений острів](LOADED_ISLAND_UK.md)
 
 **Ландшафт і пересування · Ключ генерації 1701 · Приватне випробування**
 

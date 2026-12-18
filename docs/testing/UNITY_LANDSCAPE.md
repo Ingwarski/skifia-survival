@@ -1,6 +1,6 @@
 # Скіфія · Prototype A in Unity
 
-[Українською](UNITY_LANDSCAPE_UK.md) · [Godot comparison](GODOT_LANDSCAPE.md) · [Engine protocol](ENGINE_EVALUATION_PROTOCOL.md#eval-05)
+[Українською](UNITY_LANDSCAPE_UK.md) · [Godot comparison](GODOT_LANDSCAPE.md) · [Engine protocol](ENGINE_EVALUATION_PROTOCOL.md#eval-05) · [Inhabited island](LOADED_ISLAND.md)
 
 **Unity 6000.3.30f1 · URP 17.3.0 · Seed 1701 · Private playtest**
 

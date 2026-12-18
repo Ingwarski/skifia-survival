@@ -5,6 +5,7 @@ from collections import defaultdict
 import unittest
 
 from tools.check_replay import Trial, load_plan, read_bindings
+from tools.field_data import prepare
 from tools.site_layout import build
 
 
@@ -35,6 +36,19 @@ class SiteLayoutTests(unittest.TestCase):
             self.assertGreater(min(p[k] for k in "whd"), 0)
             if p["group"] in ("lid", "car"):
                 self.assertFalse(p["solid"])
+
+    def test_engine_inputs_match_sites_and_patrol_order(self):
+        scene = prepare(self.data)
+        self.assertEqual(scene["seed"], 1701)
+        self.assertEqual(scene["parts"], self.parts)
+        self.assertEqual(len(scene["anchors"]), len(self.origins))
+        self.assertEqual({a["group"]: (a["x"], a["z"]) for a in scene["anchors"]},
+                         {key: tuple(value) for key, value in self.origins.items()})
+        actors = self.trial.placements["actors"]
+        expected = [[x, z, x+2, z] for x, z in actors["guard"]]
+        expected.extend([*start, *end] for start, end in actors["wildlife_paths"])
+        self.assertEqual(len(expected), 23)
+        self.assertEqual([[path[key] for key in "xyzw"] for path in scene["paths"]], expected)
 
     def test_swept_route_and_patrols(self):
         # Expand every rectangle by a walking or driving clearance. Spatial

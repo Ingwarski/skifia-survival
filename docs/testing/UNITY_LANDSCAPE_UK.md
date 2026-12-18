@@ -1,6 +1,6 @@
 # Скіфія · Прототип A в Unity
 
-[English](UNITY_LANDSCAPE.md) · [Порівняння з Godot](GODOT_LANDSCAPE_UK.md) · [Протокол оцінювання](ENGINE_EVALUATION_PROTOCOL_UK.md#eval-05)
+[English](UNITY_LANDSCAPE.md) · [Порівняння з Godot](GODOT_LANDSCAPE_UK.md) · [Протокол оцінювання](ENGINE_EVALUATION_PROTOCOL_UK.md#eval-05) · [Заселений острів](LOADED_ISLAND_UK.md)
 
 **Unity 6000.3.30f1 · URP 17.3.0 · Зерно 1701 · Приватне випробування**
 
