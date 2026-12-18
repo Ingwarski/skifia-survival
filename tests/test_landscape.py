@@ -60,7 +60,7 @@ class PrototypeTests(unittest.TestCase):
             fixture = dest / "fixture"
             self.assertEqual({f.name for f in fixture.iterdir()}, {
                 "heights.r16", "biomes.r8", "placements_and_paths.json", "initial_world.json",
-                "input_and_camera_replay.json", "credits.txt", "godot_LICENSE.txt", "godot_COPYRIGHT.txt"})
+                "input_and_camera_replay.json", "sites.json", "credits.txt", "godot_LICENSE.txt", "godot_COPYRIGHT.txt"})
             for file in stage_landscape.DATA:
                 self.assertEqual((fixture / file).read_bytes(), stage_landscape.PLAN.with_name(file).read_bytes())
             route = json.loads((base / "probe/route.json").read_bytes())

@@ -31,6 +31,9 @@ case "$1" in
     timeout 150 "$engine" --verbose --headless --fixed-fps 60 --script res://landscape_probe.gd 2>&1 | tee ../route.log
     grep -Fx ISLAND_PROBE_OK ../route.log
     check_log ../route.log
+    timeout 170 "$engine" --headless --fixed-fps 60 --script res://landscape_probe.gd -- --outing 2>&1 | tee ../outing.log
+    grep -Fx ISLAND_PROBE_OK ../outing.log
+    check_log ../outing.log
     ;;
   render)
     engine="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"

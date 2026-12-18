@@ -12,6 +12,7 @@ var sound := IslandSound.new()
 var hud := FieldDisplay.new()
 var tick := 0
 var trial: RouteLog
+var outing: FieldRun
 var replay: SharedReplay
 var guided := false
 var guide_free_look := false
@@ -83,6 +84,20 @@ func _adjust(value: float) -> void:
 	sensitivity = value
 
 
+func start_outing(laps: int) -> void:
+	if suspended or not at_start or hud.detail.button_pressed or walker.global_position.distance_to(origin) >= 0.15:
+		return
+	outing = FieldRun.new()
+	if not outing.begin(self, laps, true):
+		push_error("Interaction or storage check failed")
+		get_tree().quit(1)
+		return
+	hud.diagnostics = true
+	at_start = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60 if laps == 6 else 30
+
+
 func start_trial(cap: int) -> void:
 	if not at_start or suspended or tick >= LIMIT_TICKS - 18000 or hud.detail.button_pressed:
 		return
@@ -108,6 +123,11 @@ func finish_trial(status: String) -> void:
 
 
 func set_suspended(value: bool) -> void:
+	if value and outing:
+		outing.close()
+		suspended = true
+		get_tree().quit()
+		return
 	if value and trial:
 		finish_trial("interrupted")
 		return
@@ -133,7 +153,7 @@ func _notification(what: int) -> void:
 # Captured motion lands at the centre of the HUD. Read it before GUI dispatch.
 # During pause, all motion and clicks go to the normal menu controls.
 func _input(event: InputEvent) -> void:
-	if not initialized or suspended or _headless or trial:
+	if not initialized or suspended or _headless or trial or outing:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -155,11 +175,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not initialized:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if trial:
+		if trial or outing:
 			if event.physical_keycode == KEY_ESCAPE:
-				finish_trial("interrupted")
+				set_suspended(true)
 			return
 		match event.physical_keycode:
+			KEY_7, KEY_8, KEY_9:
+				start_outing({KEY_7: 1, KEY_8: 6, KEY_9: 9}[event.physical_keycode])
 			KEY_3, KEY_4, KEY_5, KEY_6:
 				start_trial({KEY_3: 30, KEY_4: 40, KEY_5: 45, KEY_6: 60}[event.physical_keycode])
 			KEY_T:
@@ -208,7 +230,14 @@ func _physics_process(delta: float) -> void:
 func advance(delta: float) -> void:
 	if suspended or not initialized:
 		return
-	if guided:
+	if outing:
+		outing.step(self, delta)
+		if not outing.failed.is_empty() or outing.state.tick == outing.stop_tick:
+			outing.close()
+			suspended = true
+			get_tree().quit(0 if outing.failed.is_empty() else 1)
+			return
+	elif guided:
 		walker.step_player(delta, replay.sample(guide_tick), not guide_free_look)
 		guide_tick += 1
 		if trial and guide_tick % SharedReplay.TICK_HZ == 0:
@@ -231,5 +260,5 @@ func advance(delta: float) -> void:
 	if tick == 30 and walker.is_on_floor() and land.tile_count == 64 and grove.pine_count == 1800 and grove.boulder_count == 240:
 		print("ISLAND_A_READY seed=1701 fps_cap=%d physics_hz=%d tiles=%d trees=%d rocks=%d" % [
 			Engine.max_fps, Engine.physics_ticks_per_second, land.tile_count, grove.pine_count, grove.boulder_count])
-	if tick >= LIMIT_TICKS:
+	if tick >= LIMIT_TICKS and not outing:
 		set_suspended(true)

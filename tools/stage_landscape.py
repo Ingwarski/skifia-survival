@@ -8,9 +8,11 @@ import shutil
 if __package__:
     from .check_island import PLAN, load_plan, read_bindings
     from .check_replay import Trial
+    from .field_data import prepare
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
+    from field_data import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ("heights.r16", "biomes.r8", "placements_and_paths.json", "initial_world.json",
@@ -23,7 +25,8 @@ NOTICES = {
 
 def stage(dest, licenses, probes=False):
     plan = load_plan()
-    trial = Trial(read_bindings(plan["bindings"]))
+    data = read_bindings(plan["bindings"])
+    trial = Trial(data)
     if dest.exists() or dest.is_symlink():
         raise ValueError("Use a new staging directory")
     for name, expected in NOTICES.items():
@@ -36,6 +39,7 @@ def stage(dest, licenses, probes=False):
             if not file.is_file() or file.is_symlink():
                 raise ValueError("Unexpected project input")
             shutil.copyfile(file, dest / file.name)
+    (fixture / "sites.json").write_text(json.dumps(prepare(data), separators=(",", ":")), encoding="utf-8")
     for name in DATA:
         shutil.copyfile(PLAN.with_name(name), fixture / name)
     for name in NOTICES:
