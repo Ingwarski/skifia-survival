@@ -41,6 +41,13 @@ Shader "Skifia/Cover"
             Varyings o;
             float3 origin = TransformObjectToWorld(float3(0,0,0));
             float scale = 1 - smoothstep(14,23,distance(_WorldSpaceCameraPos.xz, origin.xz));
+            // Use one stable shape per plant, including petals and stems.
+            if (v.color.a > 0.25)
+            {
+                float spread = frac(dot(origin.xz, float2(0.317,-0.739)));
+                v.positionOS.xz *= lerp(0.83, 1.22, spread);
+                v.positionOS.y *= lerp(1.12, 0.56, spread);
+            }
             o.world = TransformObjectToWorld(v.positionOS * scale);
             if (v.color.a > 0.25)
             {

@@ -139,6 +139,14 @@ namespace Skifia.Prototypes
                     else if (roll < .038f * patch) kind = Kind.Bloom;
                 }
                 Batch batch = cell.Batches[(int)kind];
+                if (kind == Kind.Grass || kind == Kind.Bloom)
+                {
+                    // Reuse the scatter roll for dry tips near the patch edges.
+                    float straw = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.34f, .92f, .68f * (1f - patch) + roll * .54f));
+                    tint.r *= Mathf.Lerp(.77f, 1.43f, straw);
+                    tint.g *= Mathf.Lerp(.96f, .86f, straw);
+                    tint.b *= Mathf.Lerp(1.08f, .72f, straw);
+                }
                 Quaternion spin = Quaternion.AngleAxis(-360f * rng.Unit(), Vector3.up);
                 batch.Poses.Add(Matrix4x4.TRS(new Vector3(x, h, -south), spin, Vector3.one * scale));
                 batch.Colors.Add(tint * rng.Range(.62f, 1.22f));
@@ -163,15 +171,15 @@ namespace Skifia.Prototypes
                 Vector3 ray = PlantMesh.Ray(i * 2.39996f);
                 Vector3 side = Vector3.Cross(Vector3.up, ray) * (.0085f + .0025f * Mathf.Cos(i * 1.9f));
                 float fan = .5f + .5f * Mathf.Sin(i * 4.32f);
-                Vector3 root = ray * (.028f + .068f * fan) - Vector3.up * .048f;
-                float length = .34f - .15f * fan + .036f * Mathf.Sin(i * 3.5f);
-                Vector3 bend = ray * (.07f + .14f * fan) + new Vector3(.042f, 0, -.017f);
-                Vector3 mid = root + Vector3.up * (length * .68f) + bend * .21f;
+                Vector3 root = ray * (.021f + .105f * fan) - Vector3.up * .052f;
+                float length = .37f - .19f * fan + .074f * Mathf.Sin(i * 3.5f);
+                Vector3 bend = ray * (.065f + .19f * fan) + new Vector3(.042f, 0, -.017f);
+                Vector3 mid = root + Vector3.up * (length * (.63f + .23f * fan)) + bend * .29f;
                 Vector3 tip = root + Vector3.up * length + bend;
-                int a = mesh.Point(root - side, new Color(.49f, .49f, .43f, .5f));
-                mesh.Point(root + side, new Color(.49f, .49f, .43f, .5f));
-                mesh.Point(mid - side * .72f, new Color(.88f, .88f, .77f, .5f));
-                mesh.Point(mid + side * .72f, new Color(.88f, .88f, .77f, .5f));
+                int a = mesh.Point(root - side, new Color(.31f, .31f, .27f, .5f));
+                mesh.Point(root + side, new Color(.31f, .31f, .27f, .5f));
+                mesh.Point(mid - side * .72f, new Color(.78f, .78f, .68f, .5f));
+                mesh.Point(mid + side * .72f, new Color(.78f, .78f, .68f, .5f));
                 mesh.Point(tip, new Color(1f, 1f, .87f, .5f));
                 mesh.Face(a, a + 1, a + 2);
                 mesh.Face(a + 2, a + 1, a + 3);
@@ -238,7 +246,7 @@ namespace Skifia.Prototypes
                         }
                     }
             }
-            return mesh.Bake(kind.ToString(), .12f);
+            return mesh.Bake(kind.ToString(), .25f);
         }
     }
 }

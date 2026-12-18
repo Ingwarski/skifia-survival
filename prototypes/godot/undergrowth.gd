@@ -97,6 +97,13 @@ func _populate(id: Vector2i) -> void:
 		var spin := Basis(Vector3.UP, rng.randf() * TAU)
 		var offset := Vector3(x, h, z) - holder.position
 		var tint := rng.randf_range(0.62, 1.22)
+		if kind == Kind.GRASS or kind == Kind.BLOOM:
+			# Pale straw at patch edges. Reuse the scatter roll so no
+			# change in foliage treatment shifts the next plant.
+			var straw := smoothstep(0.34, 0.92, 0.68 * (1.0 - patch) + roll * 0.54)
+			pigment.r *= lerpf(0.77, 1.43, straw)
+			pigment.g *= lerpf(0.96, 0.86, straw)
+			pigment.b *= lerpf(1.08, 0.72, straw)
 		poses[kind].append(Transform3D(spin.scaled(Vector3.ONE * size), offset))
 		paints[kind].append(Color(pigment.r * tint, pigment.g * tint, pigment.b * tint))
 	for kind in range(Kind.size()):
@@ -112,7 +119,7 @@ func _populate(id: Vector2i) -> void:
 			mm.set_instance_transform(i, poses[kind][i])
 			mm.set_instance_color(i, paints[kind][i])
 		batch.multimesh = mm
-		batch.extra_cull_margin = 0.12
+		batch.extra_cull_margin = 0.25
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(batch)
 
@@ -134,13 +141,13 @@ func _grass(tool: SurfaceTool) -> void:
 		var ray := Vector3(cos(a), 0, sin(a))
 		var side := ray.cross(Vector3.UP) * (0.0085 + 0.0025 * cos(i * 1.9))
 		var fan := 0.5 + 0.5 * sin(i * 4.32)
-		var root := ray * (0.028 + 0.068 * fan) - Vector3.UP * 0.048
-		var length_m := 0.34 - 0.15 * fan + 0.036 * sin(i * 3.5)
-		var bend := ray * (0.07 + 0.14 * fan) + Vector3(0.042, 0, 0.017)
-		var mid := root + Vector3.UP * (length_m * 0.68) + bend * 0.21
+		var root := ray * (0.021 + 0.105 * fan) - Vector3.UP * 0.052
+		var length_m := 0.37 - 0.19 * fan + 0.074 * sin(i * 3.5)
+		var bend := ray * (0.065 + 0.19 * fan) + Vector3(0.042, 0, 0.017)
+		var mid := root + Vector3.UP * (length_m * (0.63 + 0.23 * fan)) + bend * 0.29
 		var tip := root + Vector3.UP * length_m + bend
 		var points := [root - side, root + side, mid - side * 0.72, mid + side * 0.72, tip]
-		var tones := [0.49, 0.49, 0.88, 0.88, 1.0]
+		var tones := [0.31, 0.31, 0.78, 0.78, 1.0]
 		tool.set_normal((Vector3.UP + ray * 0.25).normalized())
 		for index in [0, 1, 2, 2, 1, 3, 2, 3, 4]:
 			var tone: float = tones[index]

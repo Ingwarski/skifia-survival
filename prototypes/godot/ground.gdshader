@@ -48,19 +48,24 @@ void fragment() {
 	if (h > 38.0) {
 		n = normalize(mix(n, mat3(VIEW_MATRIX) * hillside(p), smoothstep(38.0, 58.0, h)));
 	}
-	float steepness = 1.0 - dot(n, VIEW_MATRIX[1].xyz);
+	vec3 world_n = mat3(INV_VIEW_MATRIX) * n;
+	float steepness = 1.0 - world_n.y;
 	vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
 	float region = grain(q * 0.026);
-	float mottle = grain(p * 0.17 + 2.5 * region);
-	float clump = grain(q * 0.87 + 1.3 * mottle);
-	// Cross the grain on steeper faces. This field also breaks up the
-	// snow edge at a scale independent of the heightfield triangles.
-	vec2 strata = vec2(dot(p, vec2(0.44, 0.9)), h + dot(p, vec2(0.16, -0.09)));
-	float weathering = grain(strata * vec2(0.31, 0.71) + vec2(mottle, clump) * 0.65);
-	float outcrop = grain(vec2(q.y * 0.74, h * 2.25 - q.x * 0.13) + 0.84 * weathering);
-	float chips = grain((p + vec2(clump, weathering) * 0.23) * 4.6);
-	float grit = grain(q * 16.0 + 0.54 * chips);
-	float flecks = grain(vec2(0.94 * p.x + 0.34 * p.y, -0.34 * p.x + 0.94 * p.y) * 54.0);
+	// Warp the meadow at two scales to break up rows in the noise lattice.
+	vec2 skew = vec2(0.94 * p.x + 0.34 * p.y, -0.34 * p.x + 0.94 * p.y);
+	float mottle = grain(skew * 0.17 + vec2(2.5, -1.7) * region);
+	float clump = grain(q * 0.87 + vec2(1.3 * mottle, 2.7 * region - mottle));
+	float weathering = grain(vec2(q.x + h * 0.64, q.y - h * 0.48) * 0.42 + vec2(mottle, clump) * 0.55);
+	float outcrop = grain(vec2(skew.y + h * 0.7, h - skew.x * 0.82) * 1.07 + 0.84 * weathering);
+	// Blend three world-space projections continuously across tile boundaries.
+	vec3 weights = world_n * world_n;
+	weights *= weights;
+	weights /= dot(weights, vec3(1.0));
+	vec3 crag = vec3(p.x, h, p.y) * 4.6 + vec3(clump, mottle, weathering) * 1.4;
+	float chips = dot(weights, vec3(grain(crag.zy + vec2(31.0, 17.0)),
+		grain(crag.xz), grain(crag.xy + vec2(79.0, 47.0))));
+	float grit = grain(q * 16.0 + vec2(chips, clump) * 0.7);
 
 	// Break up the painted edges without changing the underlying class IDs.
 	float variation = 0.42 * mottle + 0.36 * clump + 0.22 * chips;
@@ -86,13 +91,15 @@ void fragment() {
 	float fault = smoothstep(0.03, 0.44, outcrop - 0.43 * weathering + 0.16 * chips);
 	vec3 stone = mix(vec3(0.130, 0.140, 0.153), vec3(0.251, 0.198, 0.151),
 		clamp(0.40 - region + 0.65 * mottle + weathering, 0.0, 1.0));
-	// Weathered seams follow elevation and dip beneath the snow pack.
-	float strata_m = h + 0.19 * p.x - 0.11 * p.y + 0.56 * weathering + 0.12 * chips;
-	float fissure = 1.0 - smoothstep(0.02, 0.21, abs(fract(strata_m * 0.71) - 0.5));
+	// Broken fracture lines, without regularly spaced bands around the ridge.
+	float seam = weathering + 0.54 * outcrop - 0.27 * mottle + 0.18 * chips;
+	float fissure = 1.0 - smoothstep(0.012, 0.078, abs(seam));
 	fissure *= smoothstep(0.12, 0.42, steepness) * (1.0 - smoothstep(25.0, 96.0, -VERTEX.z));
 	stone *= 0.94 - 0.22 * fault + 0.36 * weathering + 0.33 * chips + 0.19 * grit - 0.18 * fissure;
 	land = mix(land, stone, rock);
-	vec3 frost = vec3(0.622, 0.682, 0.742) * (1.0 + clump * 0.14 + grit * 0.13);
+	float wind = smoothstep(-0.21, 0.24, clump - 0.54 * weathering + 0.27 * chips);
+	vec3 frost = mix(vec3(0.32, 0.395, 0.49), vec3(0.54, 0.585, 0.62), wind);
+	frost *= 1.0 + chips * 0.16 + grit * 0.13;
 	land = mix(land, frost, snow);
 
 	float ripple = wave(dot(q, vec2(18.0, 8.0)) + 7.4 * clump + 1.1 * chips, -VERTEX.z * 3.1);
@@ -101,7 +108,7 @@ void fragment() {
 	tide = mix(tide, stone, shingle * (0.41 + 0.45 * clump));
 	tide = mix(tide, vec3(0.081, 0.106, 0.084), UV.y);
 	land = mix(land, tide, sand);
-	ALBEDO = min(vec3(1.0), land * (1.0 + region * 0.19 + mottle * 0.22 + flecks * 0.12 - wet * 0.49));
+	ALBEDO = min(vec3(1.0), land * (1.0 + region * 0.19 + mottle * 0.22 - wet * 0.49));
 	// Reflect the sun on exposed wet sand only. Submerged sand is diffuse.
 	float exposed = smoothstep(-0.11, 0.12, h);
 	SPECULAR = exposed * (0.22 + 0.16 * wet);
@@ -114,13 +121,15 @@ void fragment() {
 	float fine = 1.0 - smoothstep(2.0, 9.0, -VERTEX.z);
 	float relief = mix(0.018 * chips + fine * 0.005 * grit, 0.021 * chips + 0.036 * weathering - 0.009 * fault, rock);
 	relief -= fissure * 0.024;
-	relief = mix(relief, 0.012 * clump + 0.005 * chips + fine * 0.002 * grit, snow);
+	relief = mix(relief, 0.029 * wind + 0.006 * chips + fine * 0.002 * grit, snow);
 	relief = mix(relief, 0.0016 * ripple + fine * (0.0012 * shingle + 0.0016 * grit), sand);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
+	// Fade subpixel normal detail on grazing views while retaining broad colour.
+	float resolved = 1.0 - smoothstep(0.004, 0.09, max(dot(dx, dx), dot(dy, dy)));
 	vec3 tx = cross(dy, n);
 	vec3 ty = cross(n, dx);
 	float area = dot(dx, tx);
 	vec3 gradient = tx * dFdx(relief) + ty * dFdy(relief);
-	NORMAL = normalize(n * max(abs(area), 0.000000001) - gradient * sign(area));
+	NORMAL = normalize(n * max(abs(area), 0.000000001) - resolved * gradient * sign(area));
 }

@@ -6,6 +6,16 @@
 
 Start on the south coast, cross the shallows, swim parallel to the beach, then turn inland. The pine trail climbs through rock to a snowy pass. Look downhill at the coast. Can you move from sea to snow without sticking at a terrain edge, falling through a slope or seeing the forest disappear when you turn?
 
+## Matched graphics and frame rate checks
+
+The rock texture now follows steep faces. Check snow detail at the crest, branch outlines against the sky, variation between stones and repeating rows in the meadow. The new materials reuse the terrain, grain map and collision shapes.
+
+On a fresh beach with default detail, press **3, 4, 5 or 6** for a single **30, 40, 45 or 60 FPS** run respectively. Each requests VSync off and keeps the 1600 × 1000 ceiling. The requested cap is a test input. Measure presented frames independently with Metal. The normal T route remains available for free play.
+
+The timed route controls the camera and movement for 300 seconds at 60 physics ticks per second. Esc or loss of focus ends the attempt as interrupted. Completion quits the disposable game. Each attempt writes a small CSV to the prototype’s application data directory. Run `python3 tools/check_route_log.py PATH RATE` on the file to check all 301 samples against the shared movement, view and clock limits. Missing samples, mismatched settings or a paused run invalidate the result. No player saves are read or written.
+
+Follow the [cooling and stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) before and throughout each attempt. Keep the longer interaction and thermal trials separate.
+
 ## Play on the target Mac
 
 Use the verified owner build only after the [space and temperature checks](ENGINE_EVALUATION_PROTOCOL.md#eval-02). The offline app starts directly on the beach. It uses a separate prototype data directory, has no save system and cannot change the player's world. Each launch starts fresh. This is an unscored landscape trial. The harbour buildings, NPCs, workshop, vehicles and survival systems belong to later stages.

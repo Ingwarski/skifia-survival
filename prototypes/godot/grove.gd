@@ -221,24 +221,27 @@ func _pine(close: bool) -> ArrayMesh:
 		var side := outward.cross(Vector3.UP)
 		var height := 2.86 + 9.62 * u + rng.randf_range(-0.19, 0.19)
 		var base := Vector3.UP * height
-		var reach := (0.34 + 2.24 * pow(1.0 - u, 0.68)) * rng.randf_range(0.67, 1.18)
-		var rise := -0.68 + 1.59 * u + rng.randf_range(-0.37, 0.33)
+		# Short old limbs below, a broad middle crown and a fine leader.
+		var crown := smoothstep(0.0, 0.28, u)
+		var reach := (0.21 + (1.86 + 0.92 * crown) * pow(1.0 - u, 0.82)) * rng.randf_range(0.63, 1.18)
+		var rise := -0.57 + 1.48 * u + rng.randf_range(-0.42, 0.33)
 		var tip := base + outward * reach + Vector3.UP * rise
 		var width := reach * rng.randf_range(0.28, 0.44)
 		var paint := _shade(NEEDLES, rng.randf_range(0.77, 1.13) + 0.31 * u)
-		var span := side * width * (0.78 if close else 1.15)
+		var span := side * width * (0.48 if close else 1.05)
 		_spray(tool, base, tip, span, paint)
 		if close:
 			var rib := base.lerp(tip, 0.46) + Vector3.UP * span.length() * 0.23
 			for k in range(6):
-				var t := 0.14 + 0.11 * k + shoots.randf_range(-0.04, 0.04)
+				var t := 0.12 + 0.13 * k + shoots.randf_range(-0.05, 0.05)
 				var root := base.lerp(rib, t / 0.46) if t < 0.46 else rib.lerp(tip, (t - 0.46) / 0.54)
 				var fan := side * (1.0 if k % 2 == 0 else -1.0)
 				var end := root + fan * width * (1.41 - t) * shoots.randf_range(0.84, 1.19)
-				end += (tip - base) * shoots.randf_range(0.2, 0.39)
-				end.y += width * shoots.randf_range(-0.78, 0.16)
+				end += (tip - base) * minf(1.02 - t, shoots.randf_range(0.17, 0.42))
+				# Older fans weep, new growth near the tip lifts skyward.
+				end.y += width * (shoots.randf_range(-0.91, -0.1) + 0.69 * t)
 				var across := (end - root).cross(Vector3.UP).normalized()
-				_spray(tool, root, end, across * width * (0.43 - t * 0.22), _shade(paint, 1.19))
+				_spray(tool, root, end, across * width * (0.41 - t * 0.19), _shade(paint, 0.95 + 0.45 * t))
 	tool.generate_normals()
 	tool.index()
 	return tool.commit()

@@ -134,6 +134,9 @@ internal static class MovementProbe
     private static void Controls()
     {
         var input = new TrialControls();
+        Check(input.CanMeasure && TrialControls.ValidRate(30) && TrialControls.ValidRate(40)
+            && TrialControls.ValidRate(45) && TrialControls.ValidRate(60)
+            && !TrialControls.ValidRate(0) && !TrialControls.ValidRate(120), "Bounded replay rates");
         Check(input.Crouch(true) && !input.Sprint(false), "Default hold");
         input.SetToggles(true, true);
         input.Press(false, true, false, true, true, false);
@@ -141,7 +144,7 @@ internal static class MovementProbe
         input.Advance(true);
         Check(!input.Crouch(true) && !input.Sprint(true), "Water clears toggles");
         input.Press(true, true, false, false, false, false);
-        Check(!input.Guided, "Crouch cancels start");
+        Check(!input.Guided && !input.CanMeasure, "Crouch cancels start");
         input = new TrialControls();
         input.Press(true, true, false, false, false, false);
         input.Pause(true);

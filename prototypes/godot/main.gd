@@ -11,6 +11,7 @@ var coast := Coast.new()
 var sound := IslandSound.new()
 var hud := FieldDisplay.new()
 var tick := 0
+var trial: RouteLog
 var replay: SharedReplay
 var guided := false
 var guide_free_look := false
@@ -82,7 +83,34 @@ func _adjust(value: float) -> void:
 	sensitivity = value
 
 
+func start_trial(cap: int) -> void:
+	if not at_start or suspended or tick >= LIMIT_TICKS - 18000 or hud.detail.button_pressed:
+		return
+	if trial or walker.global_position.distance_to(origin) >= 0.15:
+		return
+	var logbook := RouteLog.new()
+	if not logbook.begin(cap):
+		return
+	trial = logbook
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = cap
+	hud.diagnostics = true
+	toggle_guide()
+	trial.sample(0, walker, "run")
+
+
+func finish_trial(status: String) -> void:
+	trial.sample(guide_tick, walker, status)
+	trial = null
+	suspended = true
+	Engine.max_fps = 10
+	get_tree().quit()
+
+
 func set_suspended(value: bool) -> void:
+	if value and trial:
+		finish_trial("interrupted")
+		return
 	if not initialized or (not value and tick >= LIMIT_TICKS):
 		return
 	suspended = value
@@ -105,7 +133,7 @@ func _notification(what: int) -> void:
 # Captured motion lands at the centre of the HUD. Read it before GUI dispatch.
 # During pause, all motion and clicks go to the normal menu controls.
 func _input(event: InputEvent) -> void:
-	if not initialized or suspended or _headless:
+	if not initialized or suspended or _headless or trial:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -127,7 +155,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not initialized:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if trial:
+			if event.physical_keycode == KEY_ESCAPE:
+				finish_trial("interrupted")
+			return
 		match event.physical_keycode:
+			KEY_3, KEY_4, KEY_5, KEY_6:
+				start_trial({KEY_3: 30, KEY_4: 40, KEY_5: 45, KEY_6: 60}[event.physical_keycode])
 			KEY_T:
 				if not suspended:
 					toggle_guide()
@@ -177,6 +211,11 @@ func advance(delta: float) -> void:
 	if guided:
 		walker.step_player(delta, replay.sample(guide_tick), not guide_free_look)
 		guide_tick += 1
+		if trial and guide_tick % SharedReplay.TICK_HZ == 0:
+			if guide_tick == 300 * SharedReplay.TICK_HZ:
+				finish_trial("complete")
+				return
+			trial.sample(guide_tick, walker, "run")
 		if guide_tick == 300 * SharedReplay.TICK_HZ:
 			guided = false
 	else:

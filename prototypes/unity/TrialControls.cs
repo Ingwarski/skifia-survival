@@ -5,6 +5,8 @@ namespace Skifia.Prototypes
     public sealed class TrialControls
     {
         public const int End = 15 * 60 * 60, GuideEnd = 300 * 60;
+        public static bool ValidRate(int rate) => rate == 30 || rate == 40 || rate == 45 || rate == 60;
+        public bool CanMeasure => !Paused && AtStart && Tick < End - GuideEnd;
         public int Tick { get; private set; }
         public int GuideTick { get; private set; }
         public bool Guided { get; private set; }

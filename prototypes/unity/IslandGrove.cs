@@ -174,24 +174,27 @@ namespace Skifia.Prototypes
                 Vector3 ray = PlantMesh.Ray(2.39996f * i + rng.Range(-.39f, .39f));
                 Vector3 side = Vector3.Cross(Vector3.up, ray);
                 Vector3 stem = Vector3.up * (2.86f + 9.62f * u + rng.Range(-.19f, .19f));
-                float reach = (.34f + 2.24f * Mathf.Pow(1f - u, .68f)) * rng.Range(.67f, 1.18f);
-                Vector3 tip = stem + ray * reach + Vector3.up * (-.68f + 1.59f * u + rng.Range(-.37f, .33f));
+                // Short old limbs below, a broad middle crown and a fine leader.
+                float crown = Mathf.SmoothStep(0f, 1f, u / .28f);
+                float reach = (.21f + (1.86f + .92f * crown) * Mathf.Pow(1f - u, .82f)) * rng.Range(.63f, 1.18f);
+                Vector3 tip = stem + ray * reach + Vector3.up * (-.57f + 1.48f * u + rng.Range(-.42f, .33f));
                 float width = reach * rng.Range(.28f, .44f);
                 Color paint = Shade(Needles, rng.Range(.77f, 1.13f) + .31f * u);
-                Vector3 span = side * width * (close ? .78f : 1.15f);
+                Vector3 span = side * width * (close ? .48f : 1.05f);
                 Spray(mesh, stem, tip, span, paint);
                 if (!close) continue;
                 Vector3 rib = Vector3.Lerp(stem, tip, .46f) + Vector3.up * (.23f * span.magnitude);
                 for (int k = 0; k < 6; k++)
                 {
-                    float t = .14f + .11f * k + shoots.Range(-.04f, .04f);
+                    float t = .12f + .13f * k + shoots.Range(-.05f, .05f);
                     Vector3 start = t < .46f ? Vector3.Lerp(stem, rib, t / .46f)
                         : Vector3.Lerp(rib, tip, (t - .46f) / .54f);
                     Vector3 fan = k % 2 == 0 ? side : -side;
                     Vector3 end = start + fan * width * (1.41f - t) * shoots.Range(.84f, 1.19f)
-                        + (tip - stem) * shoots.Range(.2f, .39f) + Vector3.up * width * shoots.Range(-.78f, .16f);
+                        + (tip - stem) * Mathf.Min(1.02f - t, shoots.Range(.17f, .42f))
+                        + Vector3.up * width * (shoots.Range(-.91f, -.1f) + .69f * t);
                     Vector3 across = Vector3.Cross(Vector3.up, end - start).normalized;
-                    Spray(mesh, start, end, across * width * (.43f - t * .22f), Shade(paint, 1.19f));
+                    Spray(mesh, start, end, across * width * (.41f - t * .19f), Shade(paint, .95f + .45f * t));
                 }
             }
             return mesh.Bake(close ? "Pine, near" : "Pine, distant", 1.3f);

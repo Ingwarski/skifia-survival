@@ -42,13 +42,16 @@ Shader "Skifia/Grove"
             Varyings o;
             float2 origin = TransformObjectToWorld(float3(0,0,0)).xz * float2(1,-1);
             o.model = v.positionOS * float3(1,1,-1);
+            float2 seed = frac(origin * float2(0.1591, 0.4187));
+            // Offset the vein field independently on each stone, preserving local height.
+            if (v.color.a < 0.12) o.model.xz += 6.0 * seed;
             float3 pos = v.positionOS;
             if (v.color.a > 0.5)
             {
                 float crown = frac(dot(origin, float2(0.2541,0.6181)));
                 float radius = length(pos.xz);
                 pos.xz *= lerp(0.81, 1.16, crown);
-                pos.y += (0.5 - crown) * radius * 0.47;
+                pos.y += (0.5 - crown) * radius * 0.40 + dot(o.model.xz, seed - 0.5) * 0.29;
                 float3 world = TransformObjectToWorld(pos);
                 float phase = dot(world.xz, float2(0.34,-0.21)) + _BreezeSeconds * 1.4;
                 float gust = sin(phase) + 0.29 * sin(phase * 2.56 + world.y * 1.6);
@@ -94,10 +97,15 @@ Shader "Skifia/Grove"
                 float beds = i.model.y * 8 + i.model.x * 1.75 + 1.9 * mineral;
                 float vein = Grain(float2(p.x * 3.7,beds)) - 0.5;
                 float flecks = Grain(p * 57) - 0.5;
-                float wear = 0.55 * mineral + 0.46 * vein + 0.33 * flecks;
-                paint *= 1 + detail * (wear - 0.35 * (1 - smoothstep(-0.1,0.47,i.model.y)));
-                float lichen = smoothstep(0.19,0.36,mineral + 0.31 * flecks);
-                paint = lerp(paint, float3(0.117,0.129,0.063), lichen * detail * 0.81);
+                float exposure = smoothstep(-0.1, 0.59, i.model.y);
+                float ridge = abs(vein + 0.62 * mineral);
+                float crack = 1 - smoothstep(0.006, 0.053, ridge);
+                float quartz = smoothstep(0.36, 0.54, ridge + 0.14 * flecks);
+                float wear = 0.53 * mineral + 0.28 * vein + 0.30 * flecks - 0.48 * crack;
+                paint *= 1 + detail * (wear - 0.42 * (1 - exposure));
+                paint += detail * quartz * float3(0.105, 0.091, 0.069);
+                float lichen = smoothstep(0.13, 0.31, mineral + 0.38 * flecks - 0.10 * exposure);
+                paint = lerp(paint, float3(0.101, 0.115, 0.043), lichen * detail * 0.81);
             }
             else if (i.color.a < 0.5)
             {
@@ -113,14 +121,15 @@ Shader "Skifia/Grove"
                 float envelope = min(i.uv.x / shoulder, (1 - i.uv.x) / (1 - shoulder));
                 float edge = abs(i.uv.y) / max(envelope, 0.001);
                 float buds = Grain(p * 11) - 0.5;
-                float stem = i.uv.x - 0.23 * abs(i.uv.y);
-                float clusters = 1 - abs(2 * frac(stem * 6.7 + shoulder + buds * 0.29) - 1);
-                float needles = 0.5 - abs(2 * frac(stem * 31 + buds * 0.7) - 1);
+                float stem = i.uv.x - abs(i.uv.y) * (0.16 + i.uv.x * 0.19);
+                float clusters = 1 - abs(2 * frac(stem * 7.3 + shoulder + buds * 0.58) - 1);
+                float needles = 0.5 - abs(2 * frac(stem * 33 + buds * 1.28) - 1);
                 float fine = 1 - smoothstep(0.012,0.045,footprint);
-                float outline = 0.28 + 0.78 * clusters + 0.38 * fine * needles;
+                float outline = max(0.075, 0.15 + 0.94 * clusters + 0.19 * buds + 0.66 * fine * needles);
                 clip(lerp(1.001, outline, detail) - edge);
                 float twig = 1 - smoothstep(0,0.085,edge);
-                paint *= 1 + detail * (0.45 * fine * needles + 0.76 * buds + 0.26 * edge);
+                paint *= 1 + detail * (0.56 * fine * needles + 0.76 * buds + 0.26 * edge);
+                paint *= lerp(float3(0.79, 0.83, 0.93), float3(1.18, 1.12, 0.81), i.uv.x);
                 paint = lerp(paint, float3(0.071,0.048,0.025), twig * detail * fine);
             }
             return paint;

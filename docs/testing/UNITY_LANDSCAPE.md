@@ -8,6 +8,16 @@ This is the second implementation of the south beach, shallows, forest and snowy
 
 The [first successful GitHub build](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243) used revision `9c19db3`. Unity Personal activated on the hosted Mac and returned the license after export. The physics probe passed all 301 route checkpoints, including spawn. It also verified walking, sprinting, crouching under an obstacle, jumping, swimming and diving. The arm64 app passed the signature check, ZIP round trip and headless launch. It occupies **74 425 639 bytes** unpacked. The owner still needs to compare mouse response, graphics, sound and sustained performance on the M1.
 
+## Matched graphics and frame rate checks
+
+The rock texture now follows steep faces. Check snow detail at the crest, branch outlines against the sky, variation between stones and repeating rows in the meadow. The new materials reuse the terrain, grain map and collision shapes.
+
+On a fresh beach with default detail, press **3, 4, 5 or 6** for a single **30, 40, 45 or 60 FPS** run respectively. Each requests VSync off and keeps the 1600 × 1000 ceiling. The requested cap is a test input. Measure presented frames independently with Metal. The normal T route remains available for free play.
+
+The timed route controls the camera and movement for 300 seconds at 60 physics ticks per second. Esc or loss of focus ends the attempt as interrupted. Completion quits the disposable game. Each attempt writes a small CSV to the prototype’s application data directory. Run `python3 tools/check_route_log.py PATH RATE` on the file to check all 301 samples against the shared movement, view and clock limits. Missing samples, mismatched settings or a paused run invalidate the result. No player saves are read or written.
+
+Follow the [cooling and stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) before and throughout each attempt. Keep the longer interaction and thermal trials separate.
+
 ## Set up Unity Personal once
 
 Keep the Editor, import cache and builds on GitHub. On macOS the pinned [GameCI v0.1.82 activation script](https://github.com/game-ci/cli/blob/v0.1.82/dist/platforms/mac/steps/activate.sh#L234-L351) can request a Personal seat with a Unity ID. Supplying a license file changes the [activation method](https://github.com/game-ci/cli/blob/v0.1.82/dist/platforms/mac/steps/licensing_method.sh#L59-L82). Leave the file out. Start without installing anything on the target Mac.
