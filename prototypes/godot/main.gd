@@ -11,6 +11,7 @@ var coast := Coast.new()
 var sound := IslandSound.new()
 var hud := FieldDisplay.new()
 var tick := 0
+var hour_pending := false
 var trial: RouteLog
 var outing: FieldRun
 var replay: SharedReplay
@@ -60,6 +61,7 @@ func _ready() -> void:
 	hud.toggle_crouch.toggled.connect(walker.set_crouch_toggle)
 	hud.toggle_sprint.toggled.connect(walker.set_sprint_toggle)
 	initialized = true
+	hour_pending = not _headless and OS.get_cmdline_user_args().has("--skifia-hour")
 	if not _headless:
 		hud.detail.toggled.connect(func(_on: bool): _resize_scene())
 		get_window().size_changed.connect(_resize_scene)
@@ -123,6 +125,10 @@ func finish_trial(status: String) -> void:
 
 
 func set_suspended(value: bool) -> void:
+	if value and hour_pending:
+		hour_pending = false
+		get_tree().quit(1)
+		return
 	if value and outing:
 		outing.close()
 		suspended = true
@@ -175,7 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not initialized:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if trial or outing:
+		if hour_pending or trial or outing:
 			if event.physical_keycode == KEY_ESCAPE:
 				set_suspended(true)
 			return
@@ -224,6 +230,13 @@ func _refresh() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if hour_pending and tick >= 120:
+		hour_pending = false
+		if get_window().has_focus() and not outing and not trial:
+			start_outing(6)
+		if not outing:
+			get_tree().quit(1)
+			return
 	advance(delta)
 
 

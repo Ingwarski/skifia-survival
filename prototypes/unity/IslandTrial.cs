@@ -8,6 +8,7 @@ namespace Skifia.Prototypes
         readonly IslandDisplay hud = new IslandDisplay();
         RouteLog trial;
         FieldRun outing;
+        bool hourPending;
         int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
         IslandCoast coast;
@@ -30,6 +31,8 @@ namespace Skifia.Prototypes
             hud.Quit = () => Application.Quit();
             hud.Resume = () => Pause(false);
             Pause(!Application.isFocused && !Application.isBatchMode);
+            hourPending = !Application.isBatchMode && !Application.isEditor &&
+                System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--skifia-hour") >= 0;
         }
 
         void Capture()
@@ -79,6 +82,12 @@ namespace Skifia.Prototypes
 
         void Pause(bool value)
         {
+            if (value && hourPending)
+            {
+                hourPending = false;
+                Application.Quit(1);
+                return;
+            }
             if (value && outing != null)
             {
                 controls.Pause(true);
@@ -107,6 +116,7 @@ namespace Skifia.Prototypes
 
         void OnApplicationFocus(bool focused)
         {
+            if (focused && hourPending && controls.Paused) Pause(false);
             if (!focused && coast != null && !Application.isBatchMode) Pause(true);
         }
 
@@ -122,7 +132,7 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             if (Down(KeyCode.Escape)) Pause(!controls.Paused);
-            if (!controls.Paused && trial == null && outing == null)
+            if (!hourPending && !controls.Paused && trial == null && outing == null)
             {
                 int rate = Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
                            Down(KeyCode.Alpha5) ? 45 : Down(KeyCode.Alpha6) ? 60 : 0;
@@ -165,6 +175,16 @@ namespace Skifia.Prototypes
         void FixedUpdate()
         {
             if (controls.Paused) return;
+            if (hourPending && controls.Tick >= 120)
+            {
+                hourPending = false;
+                if (Application.isFocused && outing == null && trial == null) StartOuting(6);
+                if (outing == null)
+                {
+                    Application.Quit(1);
+                    return;
+                }
+            }
             if (outing != null)
             {
                 outing.Step();

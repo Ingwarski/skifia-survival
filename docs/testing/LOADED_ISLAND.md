@@ -16,6 +16,8 @@ After 5 minutes of nominal thermal state and normal memory pressure, check free 
 
 These settings use the 1600 × 1000 ceiling and request VSync off. They leave the fixed graphics preset and unrestricted end-to-end qualification open. The game closes on completion. An external monitor stops the game if heat or disk usage reaches the limits in the protocol. The game cannot detect discomfort.
 
+For an attended Mac benchmark with the external monitor running, launch the standalone app with the arguments `-- --skifia-hour`. After 120 physics ticks at the beach, it starts the same 6 laps as key 8. Keep the window focused. Escape and loss of focus still interrupt the attempt. Ordinary launches do not start the benchmark.
+
 ## What changes in the world
 
 A fresh run verifies transfers, support and a balcony, floating gear, a separate submerged torch, expiry, output saturation, vehicle contents, cancelled wipe and recovery using temporary files. This is a simulation and serialization check with one backpack and one held-item slot. It does not exercise an interactive construction UI or production player saves.
