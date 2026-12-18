@@ -199,7 +199,7 @@ func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> v
 			(extent - global_position.x) / delta)
 	horizontal.z = clampf(horizontal.z, (RADIUS - global_position.z) / delta,
 			(extent - global_position.z) / delta)
-	# Carry only displacement lost to single-precision coordinate rounding.
+	# Accumulate sub-millimetre displacement remainders across floor sweeps.
 	# Never carry blocked motion, an obstacle correction or any route target.
 	var before := global_position
 	var intended := _stride * delta + _fraction
@@ -208,7 +208,7 @@ func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> v
 	_fraction = Vector3.ZERO
 	if not manual and not is_on_wall():
 		var remainder := intended - (global_position - before)
-		if absf(remainder.x) < 0.00008:
+		if absf(remainder.x) < 0.00095:
 			_fraction.x = remainder.x
-		if absf(remainder.z) < 0.00008:
+		if absf(remainder.z) < 0.00095:
 			_fraction.z = remainder.z

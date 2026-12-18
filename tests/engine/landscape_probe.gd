@@ -457,7 +457,7 @@ func _outing() -> void:
 	for i in range(6 * 36000):
 		await physics_frame
 		run.step(game, 1.0 / 60.0)
-		if i % 36000 == 35999 or not run.failed.is_empty():
+		if i % 36000 == 35999 or (i < 36000 and i % 1800 == 1799) or not run.failed.is_empty():
 			print("FIELD ", run.state.tick, " ", game.walker.global_position, " ", run.failed)
 		if not run.failed.is_empty():
 			check(false, run.failed)

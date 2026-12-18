@@ -103,7 +103,7 @@ namespace Skifia.Prototypes
             Planar travel = motion.Travel(feet.x, feet.z, SharedTerrain.ExtentM);
             float dy = motion.Vertical * Movement.Dt;
             if (Grounded && !Swimming && dy == 0f) dy = -Snap;
-            // Carry only sub-millimetre float rounding, never contact offsets or route error.
+            // Carry sub-millimetre floor sweep remainders, never wall contact or route error.
             Vector3 request = new Vector3(travel.X, dy, travel.Y) + fraction;
             CollisionFlags hit = body.Move(request);
             Grounded = (hit & CollisionFlags.Below) != 0;
@@ -113,8 +113,8 @@ namespace Skifia.Prototypes
             if (guide.HasValue && (hit & CollisionFlags.Sides) == 0)
             {
                 Vector3 remaining = request - actual;
-                if (Mathf.Abs(remaining.x) < .00008f) fraction.x = remaining.x;
-                if (Mathf.Abs(remaining.z) < .00008f) fraction.z = remaining.z;
+                if (Mathf.Abs(remaining.x) < .00095f) fraction.x = remaining.x;
+                if (Mathf.Abs(remaining.z) < .00095f) fraction.z = remaining.z;
             }
             Speed = new Vector2(actual.x, actual.z).magnitude / Movement.Dt;
         }
