@@ -7,9 +7,11 @@ import shutil
 if __package__:
     from .check_island import PLAN, load_plan, read_bindings
     from .check_replay import Trial
+    from .field_data import prepare
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
+    from field_data import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +45,7 @@ def stage(destination):
                          ("input_and_camera_replay.json", "replay.json"),
                          ("initial_world.json", "world.json")):
         copy(PLAN.with_name(name), fixture / output)
+    (fixture / "sites.json").write_text(json.dumps(prepare(data), separators=(",", ":")), encoding="utf-8")
     # JsonUtility cannot decode arrays of arrays. Preserve every row and column
     # in order as a Vector4. Conversion to negative Z happens in IslandGrove.
     layout = data["placements_and_paths"]

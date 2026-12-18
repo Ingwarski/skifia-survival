@@ -7,6 +7,8 @@ namespace Skifia.Prototypes
         readonly TrialControls controls = new TrialControls();
         readonly IslandDisplay hud = new IslandDisplay();
         RouteLog trial;
+        FieldRun outing;
+        int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
         IslandCoast coast;
         Vector3 spawn;
@@ -61,8 +63,30 @@ namespace Skifia.Prototypes
             Application.Quit();
         }
 
+        void StartOuting(int laps)
+        {
+            if (!controls.CanMeasure || hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = laps == 6 ? 60 : 30;
+            hud.Diagnostics = true;
+            try { outing = new FieldRun(transform, world, coast, laps, true); }
+            catch (System.Exception error)
+            {
+                Debug.LogException(error);
+                Application.Quit(1);
+            }
+        }
+
         void Pause(bool value)
         {
+            if (value && outing != null)
+            {
+                controls.Pause(true);
+                outing.Dispose();
+                Application.targetFrameRate = 10;
+                Application.Quit(outing.Failed == null ? 0 : 1);
+                return;
+            }
             if (value && trial != null)
             {
                 StopMeasurement("interrupted");
@@ -98,16 +122,20 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             if (Down(KeyCode.Escape)) Pause(!controls.Paused);
-            if (!controls.Paused && trial == null)
+            if (!controls.Paused && trial == null && outing == null)
             {
                 int rate = Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
                            Down(KeyCode.Alpha5) ? 45 : Down(KeyCode.Alpha6) ? 60 : 0;
                 if (rate > 0) Measure(rate);
+                else if (Down(KeyCode.Alpha7)) StartOuting(1);
+                else if (Down(KeyCode.Alpha8)) StartOuting(6);
+                else if (Down(KeyCode.Alpha9)) StartOuting(9);
                 else ReadInput();
             }
 
             // Instanced draws must be submitted on every rendered frame, even in the menu.
-            float seconds = controls.Tick / (float)SharedReplay.TickHz;
+            outing?.Sites.Draw();
+            float seconds = Clock / (float)SharedReplay.TickHz;
             world.Grove.UpdateFocus(world.Walker.Position, seconds);
             coast.UpdateView(seconds);
         }
@@ -137,6 +165,13 @@ namespace Skifia.Prototypes
         void FixedUpdate()
         {
             if (controls.Paused) return;
+            if (outing != null)
+            {
+                outing.Step();
+                coast.Listen(world.Walker, Biome);
+                if (outing.Ended) Pause(true);
+                return;
+            }
             bool ctrl = Held(KeyCode.LeftControl) || Held(KeyCode.RightControl);
             var move = new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
             SharedReplay.Frame? guide = controls.Guided ? world.Replay.Sample(controls.GuideTick) : null;
@@ -160,7 +195,7 @@ namespace Skifia.Prototypes
             if (controls.Ended) Pause(true);
         }
 
-        void OnGUI() => hud.Draw(world.Walker, Biome, controls.Tick, world.Grove.ActiveCells,
-            controls.Guided, controls.AtStart, controls.Paused, controls.Ended);
+        void OnGUI() => hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells,
+            controls.Guided, controls.AtStart && outing == null, controls.Paused, controls.Ended);
     }
 }

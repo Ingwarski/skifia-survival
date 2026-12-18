@@ -39,6 +39,10 @@ namespace Skifia.Prototypes
             settings.FindProperty("m_FogStripping").intValue = 1; // Custom
             settings.FindProperty("m_FogKeepExp").boolValue = true;
             settings.ApplyModifiedPropertiesWithoutUndo();
+            // Keep the runtime-built harbour and patrols' URP shader in the player.
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (!lit) throw new InvalidOperationException("Missing URP Lit");
+            AssetDatabase.CreateAsset(new Material(lit), "Assets/Resources/FieldLit.mat");
             EditorUtility.SetDirty(pipeline);
             AssetDatabase.SaveAssets();
         }
@@ -74,6 +78,24 @@ namespace Skifia.Prototypes
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = new IslandWorld(new GameObject("Probe").transform);
             IslandProbe.Run(world.Land, world.Grove, world.Walker, world.Replay);
+
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var field = new GameObject("Field probe").transform;
+            var loaded = new IslandWorld(field);
+            for (int i = 0; i < 30; ++i)
+                loaded.Walker.Step(Vector2.zero, false, false, false, null, false);
+            using (var trial = new FieldRun(field, loaded, null, 6, false))
+            {
+                while (!trial.Ended) trial.Step();
+                var s = trial.State;
+                var at = loaded.Walker.Position;
+                float error = Vector2.Distance(new Vector2(at.x, -at.z), new Vector2(786, 1280));
+                if (trial.Failed != null || s.actions_done != 54 || s.fittings != 60 || s.energy != 120 ||
+                    s.blanks != 60 || s.door_open || s.vehicle_occupied || s.player_scrap != 6 ||
+                    s.storage_scrap != 3 || error > .5f)
+                    throw new InvalidOperationException($"Field probe at tick {s.tick}, drift {error} m, {trial.Failed}");
+                Debug.Log($"OUTING_PROBE_OK {s.tick} ticks, drift {error} m");
+            }
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.fog = true;

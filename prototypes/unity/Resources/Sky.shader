@@ -23,7 +23,7 @@ Shader "Skifia/Dawn"
             SAMPLER(sampler_Dawn);
             CBUFFER_START(UnityPerMaterial)
                 float4 _SunDirection;
-                float _Submerged;
+                float _Submerged, _Dusk, _Storm;
             CBUFFER_END
 
             struct Varyings
@@ -49,7 +49,9 @@ Shader "Skifia/Dawn"
                 float disc = 1.0 - smoothstep(0.0070, 0.0087, distanceToSun);
                 float aureole = 0.00038 / (distanceToSun * distanceToSun + 0.00055);
                 sky += float3(1.0, 0.59, 0.224) * (3.3 * disc + aureole);
-                return half4(lerp(sky, unity_FogColor.rgb, lerp(0.025, 0.90, _Submerged)), 1.0);
+                sky *= 1.0 - 0.22 * _Dusk - 0.28 * _Storm;
+                float haze = lerp(0.025 + _Storm * 0.86, 0.90, _Submerged);
+                return half4(lerp(sky, unity_FogColor.rgb, haze), 1.0);
             }
             ENDHLSL
         }

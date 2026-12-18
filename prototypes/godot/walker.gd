@@ -31,6 +31,7 @@ var _sprint_latched := false
 var _land: Landscape
 var _stride := Vector3.ZERO
 var _space_held := false
+var _fraction := Vector3.ZERO
 
 
 func build(land: Landscape, player: Dictionary) -> void:
@@ -198,5 +199,16 @@ func step_player(delta: float, frame: Dictionary = {}, follow_view := true) -> v
 			(extent - global_position.x) / delta)
 	horizontal.z = clampf(horizontal.z, (RADIUS - global_position.z) / delta,
 			(extent - global_position.z) / delta)
-	velocity = Vector3(horizontal.x, vertical, horizontal.z)
+	# Carry only displacement lost to single-precision coordinate rounding.
+	# Never carry blocked motion, an obstacle correction or any route target.
+	var before := global_position
+	var intended := _stride * delta + _fraction
+	velocity = Vector3(horizontal.x, vertical, horizontal.z) + _fraction / delta
 	move_and_slide()
+	_fraction = Vector3.ZERO
+	if not manual and not is_on_wall():
+		var remainder := intended - (global_position - before)
+		if absf(remainder.x) < 0.00008:
+			_fraction.x = remainder.x
+		if absf(remainder.z) < 0.00008:
+			_fraction.z = remainder.z

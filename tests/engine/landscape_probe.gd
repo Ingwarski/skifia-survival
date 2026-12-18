@@ -451,19 +451,19 @@ func _outing() -> void:
 		await physics_frame
 		game.advance(1.0 / 60.0)
 	var run := FieldRun.new()
-	if not run.begin(game, 1, false):
+	if not run.begin(game, 6, false):
 		check(false, "Interaction recovery check failed")
 		return
-	for i in range(36000):
+	for i in range(6 * 36000):
 		await physics_frame
 		run.step(game, 1.0 / 60.0)
-		if i % 1800 == 1799 or not run.failed.is_empty():
+		if i % 36000 == 35999 or not run.failed.is_empty():
 			print("FIELD ", run.state.tick, " ", game.walker.global_position, " ", run.failed)
 		if not run.failed.is_empty():
 			check(false, run.failed)
 			return
 	var s := run.state
-	check(s.actions_done == 9 and s.fittings == 10 and s.energy == 320 and s.blanks == 160, "Incomplete work")
-	check(not s.door_open and not s.vehicle_occupied and s.player_scrap == 1 and s.storage_scrap == 8, "Incomplete return")
+	check(s.actions_done == 54 and s.fittings == 60 and s.energy == 120 and s.blanks == 60, "Incomplete work")
+	check(not s.door_open and not s.vehicle_occupied and s.player_scrap == 6 and s.storage_scrap == 3, "Incomplete return")
 	check(Vector2(game.walker.position.x, game.walker.position.z).distance_to(Vector2(786, 1280)) <= 0.5, "Return drift")
 	print("OUTING_PROBE ", s.tick, " ", game.walker.position)

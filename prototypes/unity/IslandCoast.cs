@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Skifia.Prototypes
 {
-    // The rehearsal holds clear dawn. Only the water and sound use the simulation clock.
+    // Free play holds clear dawn. The loaded route drives weather from the physics clock.
     public sealed class IslandCoast
     {
         private static readonly Vector3 Sun = new Vector3(-0.7464f, 0.2250f, -0.6263f).normalized;
@@ -69,6 +69,19 @@ namespace Skifia.Prototypes
             RenderSettings.fogColor = value ? new Color(0.11f, 0.44f, 0.51f)
                                             : new Color(0.64f, 0.73f, 0.80f);
             RenderSettings.fogDensity = value ? 0.12f : 0.00051f;
+        }
+
+        public void Weather(float day, float dusk, float storm)
+        {
+            Light light = RenderSettings.sun;
+            light.intensity = 2.1f + .7f * day - .92f * dusk - .81f * storm;
+            light.color = Color.Lerp(Color.Lerp(new Color(1, .855f, .70f), Color.white, day),
+                new Color(.56f, .65f, .76f), storm);
+            sky.SetFloat("_Dusk", dusk);
+            sky.SetFloat("_Storm", storm);
+            if (submerged) return;
+            RenderSettings.fogDensity = .00051f + storm * .007f;
+            RenderSettings.fogColor = Color.Lerp(new Color(.64f, .73f, .80f), new Color(.28f, .35f, .42f), storm);
         }
 
         public void UpdateView(float seconds)
