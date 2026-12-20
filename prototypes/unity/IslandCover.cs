@@ -168,18 +168,23 @@ namespace Skifia.Prototypes
         {
             for (int i = 0; i < 15; i++)
             {
-                Vector3 ray = PlantMesh.Ray(i * 2.39996f);
-                Vector3 side = Vector3.Cross(Vector3.up, ray) * (.0085f + .0025f * Mathf.Cos(i * 1.9f));
+                float angle = i * 2.39996f;
+                Vector3 ray = PlantMesh.Ray(angle);
+                Vector3 side = Vector3.Cross(Vector3.up, ray) * (.009f + .0035f * Mathf.Cos(i * 1.9f));
                 float fan = .5f + .5f * Mathf.Sin(i * 4.32f);
-                Vector3 root = ray * (.021f + .105f * fan) - Vector3.up * .052f;
-                float length = .37f - .19f * fan + .074f * Mathf.Sin(i * 3.5f);
-                Vector3 bend = ray * (.065f + .19f * fan) + new Vector3(.042f, 0, -.017f);
-                Vector3 mid = root + Vector3.up * (length * (.63f + .23f * fan)) + bend * .29f;
+                // Three loose fans per instance, reflected in local Z as in the tree mesh.
+                Vector3 anchor = i >= 10 ? new Vector3(-.18f, 0, -.12f) :
+                    i >= 5 ? new Vector3(.21f, 0, .052f) : Vector3.zero;
+                Vector3 root = anchor + ray * (.021f + .105f * fan) - Vector3.up * .061f;
+                float length = .38f - .17f * fan + .072f * Mathf.Sin(i * 3.5f);
+                Vector3 bend = ray * (.07f + .16f * fan) + new Vector3(.042f, 0, -.017f);
+                Vector3 mid = root + Vector3.up * (length * (.59f + .42f * fan)) + bend * .29f;
+                mid += side * (Mathf.Sin(angle * 1.45f) * 1.28f);
                 Vector3 tip = root + Vector3.up * length + bend;
-                int a = mesh.Point(root - side, new Color(.31f, .31f, .27f, .5f));
-                mesh.Point(root + side, new Color(.31f, .31f, .27f, .5f));
-                mesh.Point(mid - side * .72f, new Color(.78f, .78f, .68f, .5f));
-                mesh.Point(mid + side * .72f, new Color(.78f, .78f, .68f, .5f));
+                int a = mesh.Point(root - side, new Color(.24f, .24f, .209f, .34f));
+                mesh.Point(root + side, new Color(.31f, .31f, .27f, .66f));
+                mesh.Point(mid - side * .72f, new Color(.64f, .64f, .557f, .34f));
+                mesh.Point(mid + side * .72f, new Color(.88f, .88f, .766f, .66f));
                 mesh.Point(tip, new Color(1f, 1f, .87f, .5f));
                 mesh.Face(a, a + 1, a + 2);
                 mesh.Face(a + 2, a + 1, a + 3);
@@ -220,14 +225,15 @@ namespace Skifia.Prototypes
                     Vector3 ray = PlantMesh.Ray(i * 2.4f);
                     Vector3 side = Vector3.Cross(Vector3.up, ray);
                     Vector3 root = ray * (.065f * Mathf.Sin(4.32f * i)) - Vector3.up * .052f;
-                    Vector3 bend = ray * .35f + Vector3.up * (.225f + .089f * Mathf.Cos(i * 3.5f));
-                    Blade(mesh, root, side * .024f, root + bend, .98f, .5f);
+                    Vector3 bend = ray * .42f + Vector3.up * (.225f + .089f * Mathf.Cos(i * 3.5f));
+                    Blade(mesh, root, side * .012f, root + bend, .98f, .5f);
                     for (int j = 0; j < 4; j++)
                     {
-                        Vector3 p = root + bend * (j * .16f + .19f);
-                        Vector3 wing = side * (.108f - .016f * j);
-                        Blade(mesh, p, ray * .024f, p + wing + bend * .22f, .87f, .5f);
-                        Blade(mesh, p, ray * .024f, p - wing + bend * .22f, .87f, .5f);
+                        Vector3 p = root + bend * (j * .17f + .22f);
+                        Vector3 wing = side * (.15f - .023f * j);
+                        Vector3 lift = Vector3.up * (.07f - .028f * j);
+                        Blade(mesh, p, bend * .075f, p + wing + bend * .26f + lift, .87f, .5f);
+                        Blade(mesh, p, bend * .075f, p - wing + bend * .18f + lift, .87f, .5f);
                     }
                 }
             }

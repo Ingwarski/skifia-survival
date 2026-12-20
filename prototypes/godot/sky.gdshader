@@ -3,9 +3,11 @@ shader_type sky;
 uniform vec3 sun_direction;
 
 float lattice(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
+	int i = (int(p.x) & 255) + 256 * (int(p.y) & 255);
+	int n = (i * 25173 + 1701) & 65535;
+	n = ((n ^ (n >> 7)) * 13807 + 12345) & 65535;
+	n = ((n ^ (n >> 5)) * 31243) & 65535;
+	return float(n) / 65535.0;
 }
 
 float vapor(vec2 p) {
@@ -31,20 +33,24 @@ float cloud_field(vec2 p) {
 vec3 dawn(vec3 ray) {
 	float elevation = clamp(ray.y, 0.0, 1.0);
 	float facing = max(dot(ray, sun_direction), 0.0);
-	vec3 horizon = mix(vec3(0.26, 0.363, 0.49), vec3(0.62, 0.315, 0.13), pow(facing, 6.0));
-	vec3 zenith = vec3(0.026, 0.105, 0.256);
-	vec3 air = mix(horizon, zenith, 1.0 - exp(-6.3 * elevation));
-	air += vec3(1.0, 0.54, 0.19) * (0.034 * pow(facing, 14.0) + 0.135 * pow(facing, 72.0));
-
-	// Project a high, uneven cloud deck. The sunward edge catches the morning light.
+	// Warm aerosols collect at the horizon. Keep the zenith cool and the halo local.
+	vec3 horizon = mix(vec3(0.38, 0.495, 0.616), vec3(0.94, 0.524, 0.282), pow(facing, 4.0));
+	vec3 air = mix(vec3(0.03, 0.121, 0.274), horizon, exp(-4.4 * elevation));
+	air += vec3(1.0, 0.645, 0.332) * (0.081 * pow(facing, 12.0) + 0.30 * pow(facing, 68.0));
 	vec2 p = ray.xz * vec2(1.7, 2.45) / (elevation + 0.075) + vec2(13.0, 31.0);
+	// Thin high streaks above a wind-sheared lower deck. Only runs when baking the sky.
+	float veil = vapor(p * vec2(0.64, 4.7)) * 0.7 + vapor(p * vec2(1.6, 14.0)) * 0.3;
+	float high_cloud = smoothstep(0.46, 0.86, veil) * smoothstep(0.06, 0.44, elevation);
+	air = mix(air, vec3(0.67, 0.717, 0.747), high_cloud * 0.32);
+	p.x += 0.52 * vapor(p * 0.73);
 	float cloud = cloud_field(p);
 	float edge = clamp((cloud - cloud_field(p + 0.092 * sun_direction.xz)) * 6.0, 0.0, 1.0);
-	float cover = smoothstep(0.50, 0.65, cloud) * smoothstep(0.02, 0.16, elevation);
-	vec3 shade = mix(vec3(0.37, 0.375, 0.387), vec3(0.159, 0.197, 0.247),
-		smoothstep(0.52, 0.88, cloud));
-	vec3 lit = shade + vec3(1.0, 0.54, 0.22) * (0.24 * edge + 0.105 * pow(facing, 8.0));
-	air = mix(air, lit, 0.92 * cover);
+	float cover = smoothstep(0.49, 0.65, cloud) * smoothstep(0.02, 0.16, elevation);
+	cover *= 1.0 - smoothstep(0.979, 0.999, facing);
+	vec3 shade = mix(vec3(0.50, 0.529, 0.575), vec3(0.15, 0.185, 0.243),
+		smoothstep(0.515, 0.815, cloud));
+	vec3 lit = shade + vec3(1.0, 0.653, 0.37) * (0.34 * edge + 0.164 * pow(facing, 8.0));
+	air = mix(air, lit, 0.94 * cover);
 	return mix(vec3(0.09, 0.105, 0.10), air, smoothstep(-0.20, 0.0, ray.y));
 }
 
@@ -54,8 +60,8 @@ void sky() {
 		COLOR = dawn(EYEDIR);
 	} else {
 		float to_sun = length(EYEDIR - sun_direction);
-		float disc = 1.0 - smoothstep(0.0070, 0.0087, to_sun);
-		float aureole = 0.00038 / (to_sun * to_sun + 0.00055);
-		COLOR = texture(RADIANCE, EYEDIR).rgb + vec3(1.0, 0.59, 0.224) * (3.3 * disc + aureole);
+		float disc = 1.0 - smoothstep(0.0041, 0.0058, to_sun);
+		float aureole = 0.00055 / (to_sun * to_sun + 0.00078);
+		COLOR = texture(RADIANCE, EYEDIR).rgb + vec3(1.0, 0.71, 0.43) * (4.5 * disc + aureole);
 	}
 }

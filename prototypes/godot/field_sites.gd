@@ -84,14 +84,7 @@ func update_state(state: Outing, at: Vector3, heading: float, coast: Coast) -> v
 	var day := smoothstep(112.0, 137.0, seconds) * (1.0 - smoothstep(274.0, 300.0, seconds))
 	var dusk := smoothstep(274.0, 300.0, seconds) * (1.0 - smoothstep(557.0, 600.0, seconds))
 	var storm := smoothstep(478.0, 493.0, seconds) * (1.0 - smoothstep(554.0, 592.0, seconds))
-	var light: DirectionalLight3D = coast.get_node("MorningSun")
-	light.light_energy = 2.1 + 0.7 * day - 0.92 * dusk - 0.81 * storm
-	light.light_color = Color(1.0, 0.855, 0.70).lerp(Color.WHITE, day).lerp(Color(0.56, 0.65, 0.76), storm)
-	coast.environment.tonemap_exposure = 1.0 - 0.22 * dusk - 0.28 * storm
-	if not coast.underwater:
-		coast.environment.fog_light_color = Color(0.64, 0.73, 0.80).lerp(Color(0.28, 0.35, 0.42), storm)
-		coast.environment.fog_density = 0.00051 + storm * 0.007
-		coast.environment.fog_sky_affect = 0.025 + storm * 0.86
+	coast.weather(day, dusk, storm)
 	rain.visible = storm > 0.05
 	if rain.visible:
 		rain.position = at

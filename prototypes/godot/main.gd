@@ -12,6 +12,7 @@ var sound := IslandSound.new()
 var hud := FieldDisplay.new()
 var tick := 0
 var hour_pending := false
+var reviewing := false
 var trial: RouteLog
 var outing: FieldRun
 var replay: SharedReplay
@@ -62,11 +63,21 @@ func _ready() -> void:
 	hud.toggle_sprint.toggled.connect(walker.set_sprint_toggle)
 	initialized = true
 	hour_pending = not _headless and OS.get_cmdline_user_args().has("--skifia-hour")
+	reviewing = not _headless and OS.get_cmdline_user_args().has("--skifia-views")
+	if reviewing and hour_pending:
+		get_tree().quit(1)
+		return
 	if not _headless:
 		hud.detail.toggled.connect(func(_on: bool): _resize_scene())
 		get_window().size_changed.connect(_resize_scene)
 		_resize_scene()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if reviewing:
+		hud.visible = false
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		var complete: bool = await IslandViews.record(self)
+		get_tree().quit(0 if complete else 1)
+		return
 	_refresh()
 
 
@@ -125,7 +136,7 @@ func finish_trial(status: String) -> void:
 
 
 func set_suspended(value: bool) -> void:
-	if value and hour_pending:
+	if value and (hour_pending or reviewing):
 		hour_pending = false
 		get_tree().quit(1)
 		return
@@ -159,7 +170,7 @@ func _notification(what: int) -> void:
 # Captured motion lands at the centre of the HUD. Read it before GUI dispatch.
 # During pause, all motion and clicks go to the normal menu controls.
 func _input(event: InputEvent) -> void:
-	if not initialized or suspended or _headless or trial or outing:
+	if not initialized or suspended or _headless or trial or outing or reviewing:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -181,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not initialized:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if hour_pending or trial or outing:
+		if hour_pending or trial or outing or reviewing:
 			if event.physical_keycode == KEY_ESCAPE:
 				set_suspended(true)
 			return
@@ -230,6 +241,8 @@ func _refresh() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if reviewing:
+		return
 	if hour_pending and tick >= 120:
 		hour_pending = false
 		if get_window().has_focus() and not outing and not trial:

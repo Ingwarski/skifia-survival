@@ -41,19 +41,18 @@ Shader "Skifia/Cover"
             Varyings o;
             float3 origin = TransformObjectToWorld(float3(0,0,0));
             float scale = 1 - smoothstep(14,23,distance(_WorldSpaceCameraPos.xz, origin.xz));
+            float gust = 0;
             // Use one stable shape per plant, including petals and stems.
             if (v.color.a > 0.25)
             {
                 float spread = frac(dot(origin.xz, float2(0.317,-0.739)));
                 v.positionOS.xz *= lerp(0.83, 1.22, spread);
                 v.positionOS.y *= lerp(1.12, 0.56, spread);
+                float phase = dot(origin.xz,float2(0.53,-0.32)) + _BreezeSeconds * 1.82;
+                gust = sin(phase) * (0.12 + 0.12 * spread);
             }
             o.world = TransformObjectToWorld(v.positionOS * scale);
-            if (v.color.a > 0.25)
-            {
-                float gust = sin(dot(origin.xz,float2(0.53,-0.32)) + _BreezeSeconds * 1.82);
-                o.world += float3(1,0,-0.33) * gust * 0.26 * max(o.world.y - origin.y, 0);
-            }
+            o.world += float3(1,0,-0.33) * gust * max(o.world.y - origin.y, 0);
             o.clipPos = TransformWorldToHClip(o.world);
             o.normal = TransformObjectToWorldNormal(v.normalOS);
             o.color = half4(v.color.rgb * UNITY_ACCESS_INSTANCED_PROP(CoverColors,_CoverTint).rgb, v.color.a);
@@ -77,7 +76,10 @@ Shader "Skifia/Cover"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             half4 CoverFragment(Varyings i, FRONT_FACE_TYPE front : FRONT_FACE_SEMANTIC) : SV_Target
             {
-                half3 pigment = i.color.a > 0.8 ? half3(0.93,0.63,0.11) : i.color.rgb;
+                float ridge = 1 - smoothstep(0.008, 0.036, abs(i.color.a - 0.5));
+                float closeLeaf = 1 - smoothstep(0.04, 0.16, fwidth(i.color.a));
+                half3 blade = i.color.rgb * (1 + half3(0.25,0.13,0.04) * ridge * closeLeaf);
+                half3 pigment = i.color.a > 0.8 ? half3(0.93,0.63,0.11) : blade;
                 half3 face = i.normal * IS_FRONT_VFACE(front, 1, -1);
                 half3 n = normalize(lerp(half3(0,1,0), face, 0.42));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));

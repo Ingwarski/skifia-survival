@@ -44,6 +44,8 @@ namespace Skifia.Prototypes
             Place(root, land, boulder, false);
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             material = new Material(Resources.Load<Shader>("Grove")) { enableInstancing = true };
+            material.SetTexture("_StoneTex", IslandSurface.Load("stone"));
+            material.SetTexture("_BarkTex", IslandSurface.Load("bark"));
             cover = new IslandCover(land);
         }
 
@@ -136,10 +138,10 @@ namespace Skifia.Prototypes
         {
             Vector3 lift = Vector3.up * span.magnitude;
             int a = mesh.Point(stem, Shade(paint, .51f));
-            int b = mesh.Point(Vector3.Lerp(stem, tip, .46f) + lift * .23f, paint, new Vector2(.46f, 0));
+            int b = mesh.Point(Vector3.Lerp(stem, tip, .46f) - lift * .34f, paint, new Vector2(.46f, 0));
             int c = mesh.Point(tip, Shade(paint, 1.32f), Vector2.right);
-            int left = mesh.Point(Vector3.Lerp(stem, tip, .37f) + span - lift * .36f, paint, new Vector2(.37f, 1));
-            int right = mesh.Point(Vector3.Lerp(stem, tip, .59f) - span * .86f - lift * .63f, paint, new Vector2(.59f, -1));
+            int left = mesh.Point(Vector3.Lerp(stem, tip, .37f) + span - lift * .59f, paint, new Vector2(.37f, 1));
+            int right = mesh.Point(Vector3.Lerp(stem, tip, .59f) - span * .86f - lift * .87f, paint, new Vector2(.59f, -1));
             mesh.Face(a, b, left);
             mesh.Face(a, right, b);
             mesh.Face(c, left, b);
@@ -171,28 +173,32 @@ namespace Skifia.Prototypes
             for (int i = 0; i <= 64; i++)
             {
                 float u = i / 64f;
-                Vector3 ray = PlantMesh.Ray(2.39996f * i + rng.Range(-.39f, .39f));
+                float angle = 2.39996f * i + rng.Range(-.39f, .39f);
+                Vector3 ray = PlantMesh.Ray(angle);
                 Vector3 side = Vector3.Cross(Vector3.up, ray);
-                Vector3 stem = Vector3.up * (2.86f + 9.62f * u + rng.Range(-.19f, .19f));
+                float whorl = Mathf.Sin(i * 1.12f + .46f * Mathf.Sin(i * .27f));
+                float height = 2.86f + 9.62f * u + .115f * whorl + rng.Range(-.13f, .13f);
+                Vector3 stem = Vector3.up * height;
                 // Short old limbs below, a broad middle crown and a fine leader.
                 float crown = Mathf.SmoothStep(0f, 1f, u / .28f);
                 float reach = (.21f + (1.86f + .92f * crown) * Mathf.Pow(1f - u, .82f)) * rng.Range(.63f, 1.18f);
-                Vector3 tip = stem + ray * reach + Vector3.up * (-.57f + 1.48f * u + rng.Range(-.42f, .33f));
+                reach *= .93f + .11f * Mathf.Sin(3f * angle + .67f * height);
+                Vector3 tip = stem + ray * reach + Vector3.up * (-.58f + 1.52f * u + rng.Range(-.42f, .33f));
                 float width = reach * rng.Range(.28f, .44f);
                 Color paint = Shade(Needles, rng.Range(.77f, 1.13f) + .31f * u);
-                Vector3 span = side * width * (close ? .48f : 1.05f);
+                Vector3 span = side * width * (close ? .41f : 1.05f);
                 Spray(mesh, stem, tip, span, paint);
                 if (!close) continue;
-                Vector3 rib = Vector3.Lerp(stem, tip, .46f) + Vector3.up * (.23f * span.magnitude);
+                Vector3 rib = Vector3.Lerp(stem, tip, .46f) - Vector3.up * (.34f * span.magnitude);
                 for (int k = 0; k < 6; k++)
                 {
                     float t = .12f + .13f * k + shoots.Range(-.05f, .05f);
                     Vector3 start = t < .46f ? Vector3.Lerp(stem, rib, t / .46f)
                         : Vector3.Lerp(rib, tip, (t - .46f) / .54f);
                     Vector3 fan = k % 2 == 0 ? side : -side;
-                    Vector3 end = start + fan * width * (1.41f - t) * shoots.Range(.84f, 1.19f)
+                    Vector3 end = start + fan * width * (1.52f - t) * shoots.Range(.79f, 1.25f)
                         + (tip - stem) * Mathf.Min(1.02f - t, shoots.Range(.17f, .42f))
-                        + Vector3.up * width * (shoots.Range(-.91f, -.1f) + .69f * t);
+                        + Vector3.up * width * (shoots.Range(-1.04f, -.07f) + .96f * t);
                     Vector3 across = Vector3.Cross(Vector3.up, end - start).normalized;
                     Spray(mesh, start, end, across * width * (.41f - t * .19f), Shade(paint, .95f + .45f * t));
                 }

@@ -37,6 +37,9 @@ func build(field: SharedTerrain) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = GROUND
 	material.set_shader_parameter("grain_map", _grain_map())
+	material.set_shader_parameter("meadow_tex", preload("res://meadow.jpg"))
+	material.set_shader_parameter("sand_tex", preload("res://sand.jpg"))
+	material.set_shader_parameter("stone_tex", preload("res://stone.jpg"))
 	var indices := _tile_indices()
 	var shading := _shading_heights()
 	# One shared normal field for continuous lighting across triangle diagonals.

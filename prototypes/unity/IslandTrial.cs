@@ -9,6 +9,7 @@ namespace Skifia.Prototypes
         RouteLog trial;
         FieldRun outing;
         bool hourPending;
+        IslandViews review;
         int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
         IslandCoast coast;
@@ -30,9 +31,23 @@ namespace Skifia.Prototypes
             coast = new IslandCoast(transform, View);
             hud.Quit = () => Application.Quit();
             hud.Resume = () => Pause(false);
+            bool player = !Application.isBatchMode && !Application.isEditor;
+            var args = System.Environment.GetCommandLineArgs();
+            bool hour = player && System.Array.IndexOf(args, "--skifia-hour") >= 0;
+            if (player && System.Array.IndexOf(args, "--skifia-views") >= 0)
+            {
+                if (hour)
+                {
+                    Application.Quit(1);
+                    return;
+                }
+                review = new IslandViews(world, coast);
+                Cursor.visible = false;
+                StartCoroutine(review.Record());
+                return;
+            }
             Pause(!Application.isFocused && !Application.isBatchMode);
-            hourPending = !Application.isBatchMode && !Application.isEditor &&
-                System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--skifia-hour") >= 0;
+            hourPending = hour;
         }
 
         void Capture()
@@ -116,6 +131,11 @@ namespace Skifia.Prototypes
 
         void OnApplicationFocus(bool focused)
         {
+            if (review != null)
+            {
+                if (!focused) Application.Quit(1);
+                return;
+            }
             if (focused && hourPending && controls.Paused) Pause(false);
             if (!focused && coast != null && !Application.isBatchMode) Pause(true);
         }
@@ -127,6 +147,12 @@ namespace Skifia.Prototypes
 
         void Update()
         {
+            if (review != null)
+            {
+                if (Down(KeyCode.Escape)) Application.Quit(1);
+                else review.Draw();
+                return;
+            }
             controls.SetToggles(hud.ToggleCrouch, hud.ToggleSprint);
             if (Down(KeyCode.F1)) hud.Diagnostics = !hud.Diagnostics;
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
@@ -174,7 +200,7 @@ namespace Skifia.Prototypes
 
         void FixedUpdate()
         {
-            if (controls.Paused) return;
+            if (review != null || controls.Paused) return;
             if (hourPending && controls.Tick >= 120)
             {
                 hourPending = false;
@@ -215,7 +241,11 @@ namespace Skifia.Prototypes
             if (controls.Ended) Pause(true);
         }
 
-        void OnGUI() => hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells,
-            controls.Guided, controls.AtStart && outing == null, controls.Paused, controls.Ended);
+        void OnGUI()
+        {
+            if (review == null)
+                hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells, controls.Guided,
+                    controls.AtStart && outing == null, controls.Paused, controls.Ended);
+        }
     }
 }

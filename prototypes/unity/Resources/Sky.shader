@@ -5,6 +5,8 @@ Shader "Skifia/Dawn"
         _Dawn ("Cloud deck", Cube) = "" {}
         _SunDirection ("Sun direction", Vector) = (0, 1, 0, 0)
         _Submerged ("Underwater", Float) = 0
+        _Dusk ("Dusk", Float) = 0
+        _Storm ("Storm", Float) = 0
     }
     SubShader
     {
@@ -46,10 +48,10 @@ Shader "Skifia/Dawn"
                 float3 sky = SAMPLE_TEXTURECUBE(_Dawn, sampler_Dawn, ray).rgb;
                 // Keep the visible disc sharp independently of the reflection resolution.
                 float distanceToSun = length(ray - _SunDirection.xyz);
-                float disc = 1.0 - smoothstep(0.0070, 0.0087, distanceToSun);
-                float aureole = 0.00038 / (distanceToSun * distanceToSun + 0.00055);
-                sky += float3(1.0, 0.59, 0.224) * (3.3 * disc + aureole);
-                sky *= 1.0 - 0.22 * _Dusk - 0.28 * _Storm;
+                float disc = 1.0 - smoothstep(0.0041, 0.0058, distanceToSun);
+                float aureole = 0.00055 / (distanceToSun * distanceToSun + 0.00078);
+                sky += float3(1.0, 0.71, 0.43) * (4.5 * disc + aureole);
+                sky *= 1.0 - 0.16 * _Dusk - 0.22 * _Storm;
                 float haze = lerp(0.025 + _Storm * 0.86, 0.90, _Submerged);
                 return half4(lerp(sky, unity_FogColor.rgb, haze), 1.0);
             }

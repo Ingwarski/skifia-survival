@@ -8,3 +8,5 @@
 | Third-party components and media | Their own license terms and notices apply. |
 
 Credit original CC BY material to Ingwarski, Скіфія, with a link to [the project](https://github.com/Ingwarski/skifia-survival) and the license. Indicate changes. Record each imported asset's origin, version, permissions and required notices before committing or distributing it.
+
+The [shared surface register](prototypes/surfaces/manifest.json) lists the original 1K diffuse maps used by both visual trials. These maps are [CC0 1.0](https://polyhaven.com/license). The project credits Charlotte Baglioni for [Leafy Grass](https://polyhaven.com/a/leafy_grass), Dario Barresi and Rico Cilliers for [Rock Face 03](https://polyhaven.com/a/rock_face_03), Rob Tuytel for [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) and Dimitrios Savva for [Pine Bark](https://polyhaven.com/a/pine_bark).

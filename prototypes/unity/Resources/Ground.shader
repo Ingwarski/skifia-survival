@@ -4,6 +4,9 @@ Shader "Skifia/Ground"
     {
         [NoScaleOffset] _Grain ("Seeded grain", 2D) = "gray" {}
         [NoScaleOffset] _Slopes ("Shared XZ normals", 2D) = "gray" {}
+        [NoScaleOffset] _MeadowTex ("Meadow albedo", 2D) = "gray" {}
+        [NoScaleOffset] _StoneTex ("Cliff albedo", 2D) = "gray" {}
+        [NoScaleOffset] _SandTex ("Beach albedo", 2D) = "gray" {}
     }
     SubShader
     {
@@ -27,6 +30,19 @@ Shader "Skifia/Ground"
             SAMPLER(sampler_Grain);
             TEXTURE2D(_Slopes);
             SAMPLER(sampler_Slopes);
+            TEXTURE2D(_MeadowTex);
+            SAMPLER(sampler_MeadowTex);
+            TEXTURE2D(_StoneTex);
+            SAMPLER(sampler_StoneTex);
+            TEXTURE2D(_SandTex);
+            SAMPLER(sampler_SandTex);
+
+            // Decoded photos start at the bottom in Unity and the top in Godot.
+            // Reverse V on photos only. The generated maps use raw byte rows.
+            float2 PhotoUV(float2 uv)
+            {
+                return float2(uv.x, -uv.y);
+            }
 
             struct Varyings
             {
@@ -102,13 +118,25 @@ Shader "Skifia/Ground"
                 float clump = Grain(q * 0.87 + float2(1.3 * mottle, 2.7 * region - mottle));
                 float weathering = Grain(float2(q.x + h * 0.64, q.y - h * 0.48) * 0.42 + float2(mottle, clump) * 0.55);
                 float outcrop = Grain(float2(skew.y + h * 0.7, h - skew.x * 0.82) * 1.07 + 0.84 * weathering);
-                // Blend three world-space projections continuously across tile boundaries.
+                // Warp in metres before projecting so adjacent tiles share the same
+                // photograph, even at the seam between a cliff and its horizontal cap.
+                float2 warp = float2(mottle, region) * 1.6 + float2(region, mottle) * float2(2.1, -1.4);
+                float3 crag = float3(p.x + warp.x, -h + region * 2.7 + weathering * 0.42, p.y + warp.y) / 4.2;
                 float3 weights = n * n;
                 weights *= weights;
                 weights /= dot(weights, float3(1.0, 1.0, 1.0));
-                float3 crag = float3(p.x, h, p.y) * 4.6 + float3(clump, mottle, weathering) * 1.4;
-                float chips = dot(weights, float3(Grain(crag.zy + float2(31.0, 17.0)),
-                    Grain(crag.xz), Grain(crag.xy + float2(79.0, 47.0))));
+                half3 cliff = SAMPLE_TEXTURE2D(_StoneTex, sampler_StoneTex, PhotoUV(crag.zy)).rgb * weights.x
+                    + SAMPLE_TEXTURE2D(_StoneTex, sampler_StoneTex, PhotoUV(crag.xz)).rgb * weights.y
+                    + SAMPLE_TEXTURE2D(_StoneTex, sampler_StoneTex, PhotoUV(crag.xy)).rgb * weights.z;
+                half3 meadow = SAMPLE_TEXTURE2D(_MeadowTex, sampler_MeadowTex, PhotoUV((q + warp * 0.68) / 2.0)).rgb;
+                half3 beach = SAMPLE_TEXTURE2D(_SandTex, sampler_SandTex, PhotoUV((skew + warp) / 7.5)).rgb;
+                // Normalise by the linear RGB means of the three diffuse maps. This keeps
+                // the seasonal colours while retaining the local colour of leaves and grit.
+                cliff *= half3(4.31, 6.87, 11.95);
+                meadow *= half3(3.15, 4.27, 9.51);
+                beach *= half3(4.41, 5.77, 9.12);
+                float detail = 1.0 - smoothstep(18.0, 84.0, depth);
+                float chips = 0.55 * outcrop + 0.45 * clump;
                 float grit = Grain(q * 16.0 + float2(chips, clump) * 0.7);
 
                 // Shade the biome boundaries at multiple scales. The source IDs stay discrete.
@@ -126,7 +154,7 @@ Shader "Skifia/Ground"
                 half3 land = lerp(half3(0.074,0.128,0.037), half3(0.217,0.210,0.068), growth);
                 land = lerp(land, lerp(half3(0.059,0.086,0.030), half3(0.135,0.089,0.043), growth), mask.g);
                 land = lerp(land, lerp(half3(0.193,0.149,0.046), half3(0.397,0.276,0.126), growth), dry);
-                land *= 1.0 + clump * 0.39 + chips * 0.48 + grit * 0.41;
+                land *= lerp(half3(1.0,1.0,1.0), meadow, detail) * (1.0 + clump * 0.26 + grit * 0.17);
 
                 // Rust-coloured seams dip beneath the snow. Fade fissures in the distance.
                 float fault = smoothstep(0.03, 0.44, outcrop - 0.43 * weathering + 0.16 * chips);
@@ -136,7 +164,9 @@ Shader "Skifia/Ground"
                 float seam = weathering + 0.54 * outcrop - 0.27 * mottle + 0.18 * chips;
                 float fissure = 1.0 - smoothstep(0.012, 0.078, abs(seam));
                 fissure *= smoothstep(0.12, 0.42, steepness) * (1.0 - smoothstep(25.0, 96.0, depth));
-                stone *= 0.94 - 0.22 * fault + 0.36 * weathering + 0.33 * chips + 0.19 * grit - 0.18 * fissure;
+                // Keep a faint rock pattern on the distant ridge after the grass fades.
+                stone *= lerp(half3(1.0,1.0,1.0), cliff, 0.22 + 0.78 * detail) * (0.98 - 0.15 * fault + 0.24 * weathering
+                    + 0.18 * chips + 0.12 * grit - 0.16 * fissure);
                 land = lerp(land, stone, rock);
                 float wind = smoothstep(-0.21, 0.24, clump - 0.54 * weathering + 0.27 * chips);
                 half3 frost = lerp(float3(0.32, 0.395, 0.49), float3(0.54, 0.585, 0.62), wind);
@@ -146,7 +176,8 @@ Shader "Skifia/Ground"
                 float ripple = cos(dot(q, float2(18.0,8.0)) + 7.4 * clump + 1.1 * chips)
                              * (1.0 - smoothstep(12.0, 46.0, depth * 3.1));
                 float shingle = smoothstep(0.15, 0.45, grit - 0.24 * chips);
-                half3 tide = half3(0.418,0.312,0.191) * (1.0 + ripple * 0.041 + chips * 0.18 + grit * 0.17);
+                half3 tide = half3(0.405,0.316,0.207) * lerp(half3(1.0,1.0,1.0), beach, detail);
+                tide *= 1.0 + ripple * 0.037 + chips * 0.14 + grit * 0.12;
                 tide = lerp(tide, stone, shingle * (0.41 + 0.45 * clump));
                 tide = lerp(tide, half3(0.081,0.106,0.084), i.extras.y);
                 land = lerp(land, tide, sand);
@@ -157,6 +188,11 @@ Shader "Skifia/Ground"
                     0.021 * chips + 0.036 * weathering - 0.009 * fault, rock) - fissure * 0.024;
                 relief = lerp(relief, 0.029 * wind + 0.006 * chips + fine * 0.002 * grit, snow);
                 relief = lerp(relief, 0.0016 * ripple + fine * (0.0012 * shingle + 0.0016 * grit), sand);
+                // Restrict the luminance-derived relief to readable close-up detail.
+                // The snow layer buries the cracks and litter beneath it.
+                half3 surfaceDetail = lerp(lerp(meadow, cliff, rock), beach, sand);
+                float micro = clamp(dot(surfaceDetail, float3(0.213, 0.715, 0.072)) - 1.0, -0.8, 0.8);
+                relief += fine * micro * lerp(lerp(0.002, 0.008, rock) * (1.0 - snow), 0.004, sand);
                 float3 dx = ddx(i.world), dy = ddy(i.world);
                 // Fade subpixel normal detail on grazing views while retaining broad colour.
                 float resolved = 1.0 - smoothstep(0.004, 0.09, max(dot(dx, dx), dot(dy, dy)));

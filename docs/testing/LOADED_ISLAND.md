@@ -1,6 +1,6 @@
 # Скіфія · Inhabited island trials
 
-[Українською](LOADED_ISLAND_UK.md) · [Protocol and stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) · [Reference inputs](TRIAL_REPLAY.md)
+[Українською](LOADED_ISLAND_UK.md) · [Protocol and stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) · [Reference inputs](TRIAL_REPLAY.md) · [Visual comparison](VISUAL_TRIAL.md)
 
 These are disposable, instrumented trials. They leave the normal 15-minute landscape build and its T route available. A completed script alone does not approve an engine.
 

@@ -36,6 +36,8 @@ func build(land: Landscape, scatter: Dictionary) -> void:
 		push_error("Build the grove once per island.")
 		return
 	_material.shader = preload("res://grove.gdshader")
+	_material.set_shader_parameter("stone_tex", preload("res://stone.jpg"))
+	_material.set_shader_parameter("bark_tex", preload("res://bark.jpg"))
 	_near = _pine(true)
 	_far = _pine(false)
 	_stone = _boulder()
@@ -180,11 +182,11 @@ func _frond(tool: SurfaceTool, start: Vector3, rib: Vector3, wing: Vector3, pain
 
 
 func _spray(tool: SurfaceTool, base: Vector3, tip: Vector3, span: Vector3, paint: Color) -> void:
-	# Unequal shoulders let light through between the tips of each pair.
+	# A drooping rib and upswept tip break up the planar silhouette.
 	var lift := Vector3.UP * span.length()
-	var rib := base.lerp(tip, 0.46) + lift * 0.23
-	var left := base.lerp(tip, 0.37) + span - lift * 0.36
-	var right := base.lerp(tip, 0.59) - span * 0.86 - lift * 0.63
+	var rib := base.lerp(tip, 0.46) - lift * 0.34
+	var left := base.lerp(tip, 0.37) + span - lift * 0.59
+	var right := base.lerp(tip, 0.59) - span * 0.86 - lift * 0.87
 	_frond(tool, base, rib, left, paint, Vector2(0.37, 1.0), false)
 	_frond(tool, base, rib, right, paint, Vector2(0.59, -1.0), false)
 	_frond(tool, tip, rib, left, paint, Vector2(0.37, 1.0), true)
@@ -219,27 +221,31 @@ func _pine(close: bool) -> ArrayMesh:
 		var angle := 2.39996 * i + rng.randf_range(-0.39, 0.39)
 		var outward := Vector3(cos(angle), 0.0, sin(angle))
 		var side := outward.cross(Vector3.UP)
-		var height := 2.86 + 9.62 * u + rng.randf_range(-0.19, 0.19)
+		# Uneven whorls form gaps around groups of old branches. Do not
+		# spend RNG draws here, so the two LODs share identical boughs.
+		var whorl := sin(i * 1.12 + 0.46 * sin(i * 0.27))
+		var height := 2.86 + 9.62 * u + 0.115 * whorl + rng.randf_range(-0.13, 0.13)
 		var base := Vector3.UP * height
 		# Short old limbs below, a broad middle crown and a fine leader.
 		var crown := smoothstep(0.0, 0.28, u)
 		var reach := (0.21 + (1.86 + 0.92 * crown) * pow(1.0 - u, 0.82)) * rng.randf_range(0.63, 1.18)
-		var rise := -0.57 + 1.48 * u + rng.randf_range(-0.42, 0.33)
+		reach *= 0.93 + 0.11 * sin(3.0 * angle + 0.67 * height)
+		var rise := -0.58 + 1.52 * u + rng.randf_range(-0.42, 0.33)
 		var tip := base + outward * reach + Vector3.UP * rise
 		var width := reach * rng.randf_range(0.28, 0.44)
 		var paint := _shade(NEEDLES, rng.randf_range(0.77, 1.13) + 0.31 * u)
-		var span := side * width * (0.48 if close else 1.05)
+		var span := side * width * (0.41 if close else 1.05)
 		_spray(tool, base, tip, span, paint)
 		if close:
-			var rib := base.lerp(tip, 0.46) + Vector3.UP * span.length() * 0.23
+			var rib := base.lerp(tip, 0.46) - Vector3.UP * span.length() * 0.34
 			for k in range(6):
 				var t := 0.12 + 0.13 * k + shoots.randf_range(-0.05, 0.05)
 				var root := base.lerp(rib, t / 0.46) if t < 0.46 else rib.lerp(tip, (t - 0.46) / 0.54)
 				var fan := side * (1.0 if k % 2 == 0 else -1.0)
-				var end := root + fan * width * (1.41 - t) * shoots.randf_range(0.84, 1.19)
+				var end := root + fan * width * (1.52 - t) * shoots.randf_range(0.79, 1.25)
 				end += (tip - base) * minf(1.02 - t, shoots.randf_range(0.17, 0.42))
 				# Older fans weep, new growth near the tip lifts skyward.
-				end.y += width * (shoots.randf_range(-0.91, -0.1) + 0.69 * t)
+				end.y += width * (shoots.randf_range(-1.04, -0.07) + 0.96 * t)
 				var across := (end - root).cross(Vector3.UP).normalized()
 				_spray(tool, root, end, across * width * (0.41 - t * 0.19), _shade(paint, 0.95 + 0.45 * t))
 	tool.generate_normals()

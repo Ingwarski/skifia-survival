@@ -134,24 +134,32 @@ func _blade(tool: SurfaceTool, root: Vector3, side: Vector3, tip: Vector3, brigh
 
 
 func _grass(tool: SurfaceTool) -> void:
-	# Three triangles per curved blade. A tuft fans out from a narrow root
-	# and bends most at the tips. Reuse this indexed mesh in every cell.
+	# Three loose fans share one instance. Separate the roots so the
+	# ground doesn't alternate between circular clumps and empty gaps.
 	for i in range(15):
 		var a := i * 2.39996
 		var ray := Vector3(cos(a), 0, sin(a))
-		var side := ray.cross(Vector3.UP) * (0.0085 + 0.0025 * cos(i * 1.9))
+		var side := ray.cross(Vector3.UP) * (0.009 + 0.0035 * cos(i * 1.9))
 		var fan := 0.5 + 0.5 * sin(i * 4.32)
-		var root := ray * (0.021 + 0.105 * fan) - Vector3.UP * 0.052
-		var length_m := 0.37 - 0.19 * fan + 0.074 * sin(i * 3.5)
-		var bend := ray * (0.065 + 0.19 * fan) + Vector3(0.042, 0, 0.017)
-		var mid := root + Vector3.UP * (length_m * (0.63 + 0.23 * fan)) + bend * 0.29
+		var anchor := Vector3.ZERO
+		if i >= 10:
+			anchor = Vector3(-0.18, 0.0, 0.12)
+		elif i >= 5:
+			anchor = Vector3(0.21, 0.0, -0.052)
+		var root := anchor + ray * (0.021 + 0.105 * fan) - Vector3.UP * 0.061
+		var length_m := 0.38 - 0.17 * fan + 0.072 * sin(i * 3.5)
+		var bend := ray * (0.07 + 0.16 * fan) + Vector3(0.042, 0, 0.017)
+		var mid := root + Vector3.UP * (length_m * (0.59 + 0.42 * fan)) + bend * 0.29
+		mid += side * sin(a * 1.45) * 1.28
 		var tip := root + Vector3.UP * length_m + bend
 		var points := [root - side, root + side, mid - side * 0.72, mid + side * 0.72, tip]
-		var tones := [0.31, 0.31, 0.78, 0.78, 1.0]
+		var tones := [0.24, 0.31, 0.64, 0.88, 1.0]
+		# Alpha carries the signed distance to the blade's central vein.
+		var tags := [0.34, 0.66, 0.34, 0.66, 0.5]
 		tool.set_normal((Vector3.UP + ray * 0.25).normalized())
 		for index in [0, 1, 2, 2, 1, 3, 2, 3, 4]:
 			var tone: float = tones[index]
-			tool.set_color(Color(tone, tone, tone * 0.87, 0.5))
+			tool.set_color(Color(tone, tone, tone * 0.87, tags[index]))
 			tool.add_vertex(points[index])
 
 
@@ -178,13 +186,15 @@ func _mesh(kind: int) -> ArrayMesh:
 			var ray := Vector3(cos(angle), 0, sin(angle))
 			var side := ray.cross(Vector3.UP)
 			var root := ray * 0.065 * sin(4.32 * i) - Vector3.UP * 0.052
-			var bend := ray * 0.35 + Vector3.UP * (0.225 + 0.089 * cos(i * 3.5))
-			_blade(tool, root, side * 0.024, root + bend, 0.98, 0.5)
+			var bend := ray * 0.42 + Vector3.UP * (0.225 + 0.089 * cos(i * 3.5))
+			_blade(tool, root, side * 0.012, root + bend, 0.98, 0.5)
 			for j in range(4):
-				var p := root + bend * (j * 0.16 + 0.19)
-				var wing := side * (0.108 - 0.016 * j)
+				var p := root + bend * (j * 0.17 + 0.22)
+				var wing := side * (0.15 - 0.023 * j)
 				for direction in [-1, 1]:
-					_blade(tool, p, ray * 0.024, p + wing * float(direction) + bend * 0.22, 0.87, 0.5)
+					var lift := Vector3.UP * (0.07 - 0.028 * j)
+					var tip := p + wing * float(direction) + bend * (0.22 + 0.04 * float(direction))
+					_blade(tool, p, bend * 0.075, tip + lift, 0.87, 0.5)
 	else:
 		_grass(tool)
 		if kind == Kind.BLOOM:

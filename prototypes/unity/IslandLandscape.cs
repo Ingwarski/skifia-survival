@@ -33,6 +33,9 @@ namespace Skifia.Prototypes
             if (!shader) throw new InvalidOperationException("Missing ground shader.");
             var material = new Material(shader) { name = "Island ground" };
             material.SetTexture("_Grain", Grain());
+            material.SetTexture("_MeadowTex", IslandSurface.Load("meadow"));
+            material.SetTexture("_SandTex", IslandSurface.Load("sand"));
+            material.SetTexture("_StoneTex", IslandSurface.Load("stone"));
 
             // Reuse one set of staging arrays for all 64 meshes. Filter only the lighting
             // heights. The render and collision surfaces both use the original vertices.

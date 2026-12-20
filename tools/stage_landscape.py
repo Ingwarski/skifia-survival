@@ -9,10 +9,12 @@ if __package__:
     from .check_island import PLAN, load_plan, read_bindings
     from .check_replay import Trial
     from .field_data import prepare
+    from .stage_surfaces import stage_surfaces
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
     from field_data import prepare
+    from stage_surfaces import stage_surfaces
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ("heights.r16", "biomes.r8", "placements_and_paths.json", "initial_world.json",
@@ -44,10 +46,11 @@ def stage(dest, licenses, probes=False):
         shutil.copyfile(PLAN.with_name(name), fixture / name)
     for name in NOTICES:
         shutil.copyfile(licenses / name, fixture / ("godot_" + name))
+    surfaces = stage_surfaces(dest)
     credit = ("Скіфія · Prototype A · Ingwarski\nhttps://github.com/Ingwarski/skifia-survival\n"
               "Original terrain, procedural forms, textures and audio. CC BY 4.0\n"
               "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n")
-    (fixture / "credits.txt").write_text(credit + (ROOT / "LICENSE").read_text(encoding="utf-8"),
+    (fixture / "credits.txt").write_text(credit + surfaces + (ROOT / "LICENSE").read_text(encoding="utf-8"),
                                          encoding="utf-8")
     if probes:
         shutil.copyfile(ROOT / "tests/engine/landscape_probe.gd", dest / "landscape_probe.gd")

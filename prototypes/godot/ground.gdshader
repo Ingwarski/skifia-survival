@@ -3,6 +3,9 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D grain_map : repeat_enable, filter_linear_mipmap;
 uniform sampler2D slope_map : repeat_disable, filter_linear;
+uniform sampler2D meadow_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D stone_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D sand_tex : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 ground_m;
 
 void vertex() {
@@ -58,13 +61,25 @@ void fragment() {
 	float clump = grain(q * 0.87 + vec2(1.3 * mottle, 2.7 * region - mottle));
 	float weathering = grain(vec2(q.x + h * 0.64, q.y - h * 0.48) * 0.42 + vec2(mottle, clump) * 0.55);
 	float outcrop = grain(vec2(skew.y + h * 0.7, h - skew.x * 0.82) * 1.07 + 0.84 * weathering);
-	// Blend three world-space projections continuously across tile boundaries.
+	// Warp in metres before projecting so adjacent tiles share the same
+	// photograph, even at the seam between a cliff and its horizontal cap.
+	vec2 warp = vec2(mottle, region) * 1.6 + vec2(region, mottle) * vec2(2.1, -1.4);
+	vec3 crag = vec3(p.x + warp.x, -h + region * 2.7 + weathering * 0.42, p.y + warp.y) / 4.2;
 	vec3 weights = world_n * world_n;
 	weights *= weights;
 	weights /= dot(weights, vec3(1.0));
-	vec3 crag = vec3(p.x, h, p.y) * 4.6 + vec3(clump, mottle, weathering) * 1.4;
-	float chips = dot(weights, vec3(grain(crag.zy + vec2(31.0, 17.0)),
-		grain(crag.xz), grain(crag.xy + vec2(79.0, 47.0))));
+	vec3 cliff = texture(stone_tex, crag.zy).rgb * weights.x
+		+ texture(stone_tex, crag.xz).rgb * weights.y
+		+ texture(stone_tex, crag.xy).rgb * weights.z;
+	vec3 meadow = texture(meadow_tex, (q + warp * 0.68) / 2.0).rgb;
+	vec3 beach = texture(sand_tex, (skew + warp) / 7.5).rgb;
+	// Normalise by the linear RGB means of the three diffuse maps. This keeps
+	// the seasonal colours while retaining the local colour of leaves and grit.
+	cliff *= vec3(4.31, 6.87, 11.95);
+	meadow *= vec3(3.15, 4.27, 9.51);
+	beach *= vec3(4.41, 5.77, 9.12);
+	float detail = 1.0 - smoothstep(18.0, 84.0, -VERTEX.z);
+	float chips = 0.55 * outcrop + 0.45 * clump;
 	float grit = grain(q * 16.0 + vec2(chips, clump) * 0.7);
 
 	// Break up the painted edges without changing the underlying class IDs.
@@ -85,7 +100,7 @@ void fragment() {
 	vec3 land = mix(vec3(0.074, 0.128, 0.037), vec3(0.217, 0.210, 0.068), growth);
 	land = mix(land, mix(vec3(0.059, 0.086, 0.030), vec3(0.135, 0.089, 0.043), growth), mask.g);
 	land = mix(land, mix(vec3(0.193, 0.149, 0.046), vec3(0.397, 0.276, 0.126), growth), dry);
-	land *= 1.0 + clump * 0.39 + chips * 0.48 + grit * 0.41;
+	land *= mix(vec3(1.0), meadow, detail) * (1.0 + clump * 0.26 + grit * 0.17);
 
 	// Broken seams of shale and weathered iron oxide.
 	float fault = smoothstep(0.03, 0.44, outcrop - 0.43 * weathering + 0.16 * chips);
@@ -95,7 +110,9 @@ void fragment() {
 	float seam = weathering + 0.54 * outcrop - 0.27 * mottle + 0.18 * chips;
 	float fissure = 1.0 - smoothstep(0.012, 0.078, abs(seam));
 	fissure *= smoothstep(0.12, 0.42, steepness) * (1.0 - smoothstep(25.0, 96.0, -VERTEX.z));
-	stone *= 0.94 - 0.22 * fault + 0.36 * weathering + 0.33 * chips + 0.19 * grit - 0.18 * fissure;
+	// Keep a faint rock pattern on the distant ridge after the grass fades.
+	stone *= mix(vec3(1.0), cliff, 0.22 + 0.78 * detail) * (0.98 - 0.15 * fault + 0.24 * weathering
+		+ 0.18 * chips + 0.12 * grit - 0.16 * fissure);
 	land = mix(land, stone, rock);
 	float wind = smoothstep(-0.21, 0.24, clump - 0.54 * weathering + 0.27 * chips);
 	vec3 frost = mix(vec3(0.32, 0.395, 0.49), vec3(0.54, 0.585, 0.62), wind);
@@ -104,7 +121,8 @@ void fragment() {
 
 	float ripple = wave(dot(q, vec2(18.0, 8.0)) + 7.4 * clump + 1.1 * chips, -VERTEX.z * 3.1);
 	float shingle = smoothstep(0.15, 0.45, grit - 0.24 * chips);
-	vec3 tide = vec3(0.418, 0.312, 0.191) * (1.0 + ripple * 0.041 + chips * 0.18 + grit * 0.17);
+	vec3 tide = vec3(0.405, 0.316, 0.207) * mix(vec3(1.0), beach, detail);
+	tide *= 1.0 + ripple * 0.037 + chips * 0.14 + grit * 0.12;
 	tide = mix(tide, stone, shingle * (0.41 + 0.45 * clump));
 	tide = mix(tide, vec3(0.081, 0.106, 0.084), UV.y);
 	land = mix(land, tide, sand);
@@ -123,6 +141,11 @@ void fragment() {
 	relief -= fissure * 0.024;
 	relief = mix(relief, 0.029 * wind + 0.006 * chips + fine * 0.002 * grit, snow);
 	relief = mix(relief, 0.0016 * ripple + fine * (0.0012 * shingle + 0.0016 * grit), sand);
+	// Restrict the luminance-derived relief to readable close-up detail.
+	// The snow layer buries the cracks and litter beneath it.
+	vec3 surface_detail = mix(mix(meadow, cliff, rock), beach, sand);
+	float micro = clamp(dot(surface_detail, vec3(0.213, 0.715, 0.072)) - 1.0, -0.8, 0.8);
+	relief += fine * micro * mix(mix(0.002, 0.008, rock) * (1.0 - snow), 0.004, sand);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	// Fade subpixel normal detail on grazing views while retaining broad colour.

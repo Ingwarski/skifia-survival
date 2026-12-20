@@ -1,0 +1,56 @@
+{
+  "edition": "2026-12-20",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "format": "Unmodified 1K diffuse JPEG, 1024 x 1024, sRGB, repeated with mipmaps, no collision.",
+  "textures": {
+    "stone": {
+      "title": "Rock Face 03",
+      "creators": [
+        "Dario Barresi",
+        "Rico Cilliers"
+      ],
+      "source": "https://polyhaven.com/a/rock_face_03",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
+      "width_m": 2.7,
+      "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d",
+      "bytes": 927082
+    },
+    "bark": {
+      "title": "Pine Bark",
+      "creators": [
+        "Dimitrios Savva"
+      ],
+      "source": "https://polyhaven.com/a/pine_bark",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_diff_1k.jpg",
+      "width_m": 2.0,
+      "sha256": "89ddfbff0388d30caff902ba600cdf75eb1e651ca71ece6594b5a9b27abb47ab",
+      "bytes": 837641
+    },
+    "meadow": {
+      "title": "Leafy Grass",
+      "creators": [
+        "Charlotte Baglioni"
+      ],
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+      "width_m": 2.0,
+      "sha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a",
+      "bytes": 1195394
+    },
+    "sand": {
+      "title": "Coast Sand 01",
+      "creators": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/coast_sand_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
+      "width_m": 15.0,
+      "sha256": "58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54",
+      "bytes": 960614
+    }
+  },
+  "source_bytes": 3920731,
+  "rgba8_bytes_including_mips": 22369616,
+  "redistribution": "CC0 1.0, no attribution required. Both apps supply author names and links. The application materials combine these unmodified maps with original procedural colour and shading."
+}
