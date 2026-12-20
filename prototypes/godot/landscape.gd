@@ -159,12 +159,14 @@ func _tile_mesh(x0: int, z0: int, indices: PackedInt32Array, shading: PackedFloa
 
 static func _grain_map() -> ImageTexture:
 	# Shared, deterministic 256² R8 grain. Mips suppress distant shimmer.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1701
+	var state := 1701  # Same unsigned 32-bit steps and row order as IslandLandscape.Grain.
 	var bytes := PackedByteArray()
 	bytes.resize(256 * 256)
 	for i in range(bytes.size()):
-		bytes[i] = rng.randi() & 255
+		state ^= (state << 13) & 0xffffffff
+		state ^= state >> 17
+		state ^= (state << 5) & 0xffffffff
+		bytes[i] = state >> 24
 	var image := Image.create_from_data(256, 256, false, Image.FORMAT_R8, bytes)
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

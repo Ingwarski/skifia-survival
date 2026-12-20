@@ -250,9 +250,12 @@ namespace Skifia.Prototypes
 
                 float x = 13f + ray.x * 1.7f / (h + .075f);
                 float y = 31f - ray.z * 2.45f / (h + .075f);
-                float veil = Noise(x * .64f, y * 4.7f) * .7f + Noise(x * 1.6f, y * 14f) * .3f;
+                float across = .82f * x + .27f * y;
+                float along = -.27f * x + .82f * y
+                    + .74f * Noise(x * .84f, y * .84f) + .18f * Noise(x * 2.14f, y * 2.14f);
+                float veil = Noise(across * 1.38f, along * 2.85f) * .7f + Noise(across * 3.7f, along * 6.1f) * .3f;
                 float highCloud = Smooth(.46f, .86f, veil) * Smooth(.06f, .44f, h);
-                air = Color.Lerp(air, new Color(.67f, .717f, .747f), highCloud * .32f);
+                air = Color.Lerp(air, new Color(.67f, .717f, .747f), highCloud * .18f);
                 x += .52f * Noise(x * .73f, y * .73f);
                 float cloud = Clouds(x, y);
                 if (cloud <= .49f) return air;

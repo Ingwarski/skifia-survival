@@ -137,7 +137,7 @@ Shader "Skifia/Ground"
                 beach *= half3(4.41, 5.77, 9.12);
                 float detail = 1.0 - smoothstep(18.0, 84.0, depth);
                 float chips = 0.55 * outcrop + 0.45 * clump;
-                float grit = Grain(q * 16.0 + float2(chips, clump) * 0.7);
+                float grit = Grain(q * 16.0 + warp * 0.85 + float2(chips, clump) * 0.7);
 
                 // Shade the biome boundaries at multiple scales. The source IDs stay discrete.
                 float variation = 0.42 * mottle + 0.36 * clump + 0.22 * chips;
@@ -170,7 +170,7 @@ Shader "Skifia/Ground"
                 land = lerp(land, stone, rock);
                 float wind = smoothstep(-0.21, 0.24, clump - 0.54 * weathering + 0.27 * chips);
                 half3 frost = lerp(float3(0.32, 0.395, 0.49), float3(0.54, 0.585, 0.62), wind);
-                frost *= 1.0 + chips * 0.16 + grit * 0.13;
+                frost *= 1.0 + chips * 0.16 + grit * 0.075;
                 land = lerp(land, frost, snow);
 
                 float ripple = cos(dot(q, float2(18.0,8.0)) + 7.4 * clump + 1.1 * chips)
@@ -186,7 +186,7 @@ Shader "Skifia/Ground"
                 float fine = 1.0 - smoothstep(2.0, 9.0, depth);
                 float relief = lerp(0.018 * chips + fine * 0.005 * grit,
                     0.021 * chips + 0.036 * weathering - 0.009 * fault, rock) - fissure * 0.024;
-                relief = lerp(relief, 0.029 * wind + 0.006 * chips + fine * 0.002 * grit, snow);
+                relief = lerp(relief, 0.029 * wind + 0.006 * chips + fine * 0.0012 * grit, snow);
                 relief = lerp(relief, 0.0016 * ripple + fine * (0.0012 * shingle + 0.0016 * grit), sand);
                 // Restrict the luminance-derived relief to readable close-up detail.
                 // The snow layer buries the cracks and litter beneath it.

@@ -39,9 +39,12 @@ vec3 dawn(vec3 ray) {
 	air += vec3(1.0, 0.645, 0.332) * (0.081 * pow(facing, 12.0) + 0.30 * pow(facing, 68.0));
 	vec2 p = ray.xz * vec2(1.7, 2.45) / (elevation + 0.075) + vec2(13.0, 31.0);
 	// Thin high streaks above a wind-sheared lower deck. Only runs when baking the sky.
-	float veil = vapor(p * vec2(0.64, 4.7)) * 0.7 + vapor(p * vec2(1.6, 14.0)) * 0.3;
+	// Curl the upper layer before stretching it, so it does not read as parallel bands.
+	vec2 wisps = vec2(0.82 * p.x + 0.27 * p.y, -0.27 * p.x + 0.82 * p.y);
+	wisps.y += 0.74 * vapor(p * 0.84) + 0.18 * vapor(p * 2.14);
+	float veil = vapor(wisps * vec2(1.38, 2.85)) * 0.7 + vapor(wisps * vec2(3.7, 6.1)) * 0.3;
 	float high_cloud = smoothstep(0.46, 0.86, veil) * smoothstep(0.06, 0.44, elevation);
-	air = mix(air, vec3(0.67, 0.717, 0.747), high_cloud * 0.32);
+	air = mix(air, vec3(0.67, 0.717, 0.747), high_cloud * 0.18);
 	p.x += 0.52 * vapor(p * 0.73);
 	float cloud = cloud_field(p);
 	float edge = clamp((cloud - cloud_field(p + 0.092 * sun_direction.xz)) * 6.0, 0.0, 1.0);
