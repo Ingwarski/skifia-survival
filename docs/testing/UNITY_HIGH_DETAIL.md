@@ -40,3 +40,11 @@ Compare against `d23be62` at seed 1701. The [sky register](../../prototypes/sky/
 
 - At 116 seconds, `sky-ridge` and `sky-noon` look out from 665.8 m east and 912.9 m south at 253° with an estimated 23.1° upward pitch. Check the cloud edges and rays around one defined disc at dawn and in daylight. On a 2880 × 1800 display the disc should be near (851, 1124). Turn through the zenith and look away from the sun to check for seams.
 - `sky-water` and `sky-dusk` use 779 m east, 1296 m south, bearing 243° and pitch +7° at the same time. Compare dawn and dusk. The glint should follow the waves beneath the sun without a second disc or an abrupt line across the sea. In the loaded route, verify that the storm suppresses the disc and that surfacing restores the sky. Check frame times and heat separately.
+
+### Daylight and the sea horizon
+
+Repeat the four views above against `b1272bb` on the same display. Keep the 1920 × 1200 scene, 2× MSAA, neutral tone mapping, bloom and clock fixed. The sky and its reflection reuse the same texture and light direction. The correction changes no geometry, collision, saved state or simulation timing.
+
+- In `sky-noon`, look for a single bright disc and detail in the sunlit cloud edges. Compare the share of pixels with all three channels at least 250 in the top 1450 rows of the 2880 × 1800 captures. Check that the dawn rays remain visible.
+- From the ridge and the beach, check the transition to distant water for a sudden colour step. In both shore views, check the low sky around bearing 205.5° for a dark vertical streak. The light on the waves should still fall beneath the sun.
+- The [shader probe](../../tests/engine/SunlightProbe.cpp) checks the shared equations before post-processing. Review the actual Metal captures separately for bloom, reflections and the horizon.

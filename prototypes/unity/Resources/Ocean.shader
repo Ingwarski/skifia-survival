@@ -215,7 +215,7 @@ Shader "Skifia/Ocean"
                 float transmission = exp(-distanceM * unity_FogParams.y * 0.69314718);
                 float3 colour = lerp(unity_FogColor.rgb, water, transmission);
                 float3 distant = DistantSea(-view, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb);
-                float farWeight = smoothstep(680.0, 1450.0, distanceM) * (1.0 - _Submerged);
+                float farWeight = DistantSeaWeight(distanceM, view.y, _Submerged);
                 return half4(lerp(colour, distant, farWeight), alpha);
             }
             ENDHLSL

@@ -56,7 +56,8 @@ Shader "Skifia/Dawn"
                 // The camera can see past the far clip plane from a high ridge.
                 // Carry distant sea haze to the horizon without mirroring clouds below it.
                 float3 sea = DistantSea(ray, sun, _WeatherPhase.xyz, unity_FogColor.rgb);
-                float3 sky = lerp(sea, air + disc, smoothstep(-0.0024, 0.001, ray.y));
+                // Both sides end at HorizonHaze with zero vertical slope.
+                float3 sky = ray.y < 0.0 ? sea : air + disc;
                 return half4(lerp(sky, unity_FogColor.rgb, _Submerged), 1.0);
             }
             ENDHLSL

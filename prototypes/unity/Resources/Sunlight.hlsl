@@ -8,13 +8,30 @@ float2 SkyCoordinates(float3 ray, float3 sun, float2 drift)
     float h = saturate(ray.y);
     float movement = smoothstep(0.02, 0.57, h) *
         (1.0 - smoothstep(0.86, 0.995, dot(ray, sun)));
-    return 0.5 + ray.xz * (0.498046875 * rsqrt(1.0 + h)) + movement * drift;
+    // The bottom of this panorama has a dark streak at bearing 205.5°.
+    // Ease that sector onto clean sky above the streak. The solar opening
+    // stays fixed. Reflections use the same coordinates.
+    float rim = smoothstep(0.964, 0.992, dot(ray.xz, float2(-0.43051, -0.90259)));
+    float radius = 1.0 - 0.048 * rim * (1.0 - smoothstep(0.0, 0.195, h));
+    return 0.5 + ray.xz * (0.498046875 * radius * rsqrt(1.0 + h)) + movement * drift;
 }
 
 float3 SunColour(float3 phase)
 {
     float3 light = lerp(float3(1.0, 0.64, 0.29), float3(1.0, 0.94, 0.82), phase.x);
     return lerp(light, float3(1.0, 0.41, 0.12), phase.y);
+}
+
+// The skybox and the ocean must converge to the same directional haze at
+// grazing incidence, even when the ridge puts the real sea beyond the far clip.
+float3 HorizonHaze(float3 ray, float3 sun, float3 phase, float3 fog)
+{
+    float forward = saturate(dot(ray.xz, sun.xz));
+    float facing = forward * forward;
+    facing *= facing;
+    float3 warm = lerp(float3(1.21, 0.62, 0.35), float3(1.16, 0.47, 0.23), phase.y);
+    float3 glow = lerp(warm, float3(0.92, 0.97, 1.04), phase.x);
+    return lerp(fog, glow, facing * (1.0 - phase.z));
 }
 
 // Both passes use the same exposure, cloud banks and warm light under the sun.
@@ -50,8 +67,15 @@ float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float
     // Cloud detail survives a squall, while the direct light disappears.
     float3 overcast = fog * (0.24 + 1.19 * y / (0.3 + y) + 0.16 * nearHorizon);
     cloud = lerp(cloud, overcast, storm);
-    float3 haze = lerp(fog, float3(1.18, 0.60, 0.32), warmth * facing * (1.0 - storm));
-    return lerp(haze, cloud, smoothstep(-0.027, 0.09 + 0.14 * storm, height));
+
+    // Roll off the daylight highlights before URP exposure and bloom. Scale
+    // the three channels together so the bright cloud edges keep their hue.
+    float peak = max(cloud.r, max(cloud.g, cloud.b));
+    float excess = max(0.0, peak - 0.80);
+    float rolloff = excess * excess / ((0.80 + excess) * (1.64 + excess));
+    cloud *= 1.0 - daylight * rolloff;
+
+    return lerp(HorizonHaze(ray, sun, phase, fog), cloud, smoothstep(0.0, 0.117 + 0.12 * storm, height));
 }
 
 // Also cover the strip between the far clip plane and the geometric horizon
@@ -64,7 +88,17 @@ float3 DistantSea(float3 ray, float3 sun, float3 phase, float3 fog)
     float sheen = 0.028 / (0.028 + crossSun * crossSun);
     float3 sea = fog * lerp(float3(0.70, 0.82, 0.94), float3(0.32, 0.56, 0.72), depth);
     sea += SunColour(phase) * facing * (0.08 + 0.36 * sheen);
-    return lerp(sea, fog, phase.z);
+    float3 haze = HorizonHaze(ray, sun, phase, fog);
+    return lerp(haze, lerp(sea, fog, phase.z), smoothstep(0.0, 0.068, -ray.y));
+}
+
+// At beach height the last 770 metres project onto about one pixel. Fade
+// by angle too, but leave the near waves and the underwater view alone.
+float DistantSeaWeight(float distanceM, float viewHeight, float submerged)
+{
+    float grazing = 1.0 - smoothstep(0.004, 0.034, viewHeight);
+    float air = smoothstep(22.0, 84.0, distanceM) * grazing;
+    return lerp(air, 1.0f, smoothstep(680.0, 1450.0, distanceM)) * (1.0 - submerged);
 }
 
 float3 SunDisc(float3 ray, float3 sun, float3 phase, float pixelWidth)
@@ -80,7 +114,11 @@ float3 SunDisc(float3 ray, float3 sun, float3 phase, float pixelWidth)
     float halo = 0.0056 / (0.0056 + separation * separation);
     float3 tint = SunColour(phase);
     float3 core = lerp(tint, float3(1.0, 0.98, 0.91), 0.64);
-    return (core * disk * (10.0 + 12.0 * sqrt(interior)) +
-        tint * (2.35 * corona + 0.56 * halo)) * (1.0 - phase.z);
+    // Daylight already lights the opening in the panorama. Keep a bright
+    // centre without blooming the surrounding clouds into a second sun.
+    float intensity = (10.0 + 12.0 * sqrt(interior)) * (1.0 - 0.59 * phase.x);
+    float glow = lerp(2.35, 0.39, phase.x) * corona + lerp(0.56, 0.19, phase.x) * halo;
+    glow *= smoothstep(0.0, 0.13, ray.y);
+    return (core * disk * intensity + tint * glow) * (1.0 - phase.z);
 }
 #endif
