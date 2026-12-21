@@ -46,6 +46,13 @@ class UnityTrialTests(unittest.TestCase):
                 self.assertEqual((data.parent / "Scans" / name).read_bytes(),
                                  (SOURCE.parent / "scans" / name).read_bytes())
             credits = (project / "Assets/StreamingAssets/Credits.txt").read_text(encoding="utf-8")
+            sky = json.loads((SOURCE.parent / "sky/manifest.json").read_bytes())
+            for item in (sky["title"], sky["source"], sky["license_url"], *sky["creators"]):
+                self.assertIn(item, credits)
+            self.assertEqual((data.parent / "Sunlight.hlsl").read_bytes(),
+                             (SOURCE / "Resources/Sunlight.hlsl").read_bytes())
+            self.assertEqual((data.parent / "SkyLight.png").read_bytes(),
+                             (SOURCE.parent / "sky/SkyLight.png").read_bytes())
             alpine = json.loads((SOURCE.parent / "alpine/manifest.json").read_bytes())
             for material in alpine["materials"].values():
                 for name in material["files"]:

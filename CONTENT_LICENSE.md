@@ -14,3 +14,5 @@ The [shared surface register](prototypes/surfaces/manifest.json) lists the origi
 The [scan register](prototypes/scans/manifest.json) records the Unity near-field adaptation of [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers. Its scanned geometry and albedo are [CC0 1.0](https://polyhaven.com/license). The procedural collision shape remains separate.
 
 The [alpine material register](prototypes/alpine/manifest.json) covers the Unity mountain surface. [Marble Cliff 06](https://polyhaven.com/a/marble_cliff_06) by Amal Kumar and [Snow 02](https://polyhaven.com/a/snow_02) by Rob Tuytel are [CC0 1.0](https://polyhaven.com/license). The project uses the original diffuse, OpenGL normal and packed material maps.
+
+The [sky register](prototypes/sky/manifest.json) records [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky), photographed by Greg Zaal with sky edits by Jarod Guest. The original panorama and the lighting texture derived from its upper hemisphere are [CC0 1.0](https://polyhaven.com/license).

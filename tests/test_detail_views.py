@@ -40,6 +40,44 @@ class DetailViewTests(unittest.TestCase):
         self.assertLess(self.sample("foam-early", 5, -35)[0], -0.3)
         self.assertGreater(self.sample("foam-early", 5, 35)[0], 0)
 
+    def test_sky_pairs_frame_sun_and_water_reflection(self):
+        camera = json.loads((FOLDER / "initial_world.json").read_bytes())["player"]["camera"]
+        focal = 900 / math.tan(math.radians(camera["vertical_fov_deg"]) / 2)
+        coast = (SOURCE / "IslandCoast.cs").read_text(encoding="utf-8")
+        direction = re.search(r"\bSun\s*=\s*new Vector3\(([^)]+)\)", coast)
+        sx, sy, sz = map(float, direction[1].replace("f", "").split(","))
+
+        def project(pose, height):
+            # Inverse of Euler(-pitch, yaw, 0). Use the 2880 × 1800 reference frame.
+            yaw, pitch = map(math.radians, pose[2:4])
+            right = sx * math.cos(yaw) - sz * math.sin(yaw)
+            forward = sx * math.sin(yaw) + sz * math.cos(yaw)
+            up = height * math.cos(pitch) - forward * math.sin(pitch)
+            depth = height * math.sin(pitch) + forward * math.cos(pitch)
+            self.assertGreater(depth, 0)
+            return 1440 + focal * right / depth, 900 - focal * up / depth
+
+        ridge, water = self.poses["sky-ridge"], self.poses["sky-water"]
+        self.assertEqual(ridge[:3], (665.8, 912.9, 253))
+        self.assertEqual(ridge[4:], (0, 0, 116))
+        self.assertEqual(water[4:], (0, 0, 116))
+        self.assertEqual(self.poses["sky-noon"], ridge[:4] + (1, 0, 116))
+        self.assertEqual(self.poses["sky-dusk"], water[:4] + (0, 1, 116))
+        # HUD heading is rounded to a whole degree.
+        self.assertLess(math.dist(project(ridge, sy), (854, 1124)), 5)
+
+        ground = self.sample("sky-water")[0]
+        self.assertGreater(ground, 0)
+        # Where a mirror-flat sea would reflect the sun, the seabed must be submerged.
+        distance = (ground + 1.62) * math.hypot(sx, sz) / sy
+        bearing = math.degrees(math.atan2(sx, sz)) % 360
+        self.assertLess(self.sample("sky-water", distance, bearing - water[2])[0], -0.3)
+        horizon = project(water, 0)[1]
+        sun_x, sun_y = project(water, sy)
+        glint_x, glint_y = project(water, -sy)
+        self.assertTrue(180 < sun_y < horizon < glint_y < 1620)
+        self.assertTrue(all(288 < x < 2592 for x in (sun_x, glint_x)))
+
     def test_close_pine_branches(self):
         x, z, yaw, pitch, *_ = self.poses["pine-crown"]
         self.assertGreater(pitch, 10)

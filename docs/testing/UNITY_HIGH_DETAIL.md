@@ -13,7 +13,7 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | Standalone option | Key | Minutes | FPS cap | Purpose |
 | --- | --- | ---: | ---: | --- |
 | `--skifia-views` | — | — | 30 | Six stills, no timed route |
-| `--skifia-detail-views` | — | — | 30 | Eight close inspection frames, no timed route |
+| `--skifia-detail-views` | — | — | 30 | Twelve inspection frames, no timed route |
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
 | `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps |
 | `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
@@ -24,7 +24,7 @@ Build and test on standard hosted GitHub runners. Keep both previous apps and th
 
 ## Shore, pines and alpine terrain
 
-Compare high detail with `80daf11`. Keep the six original cameras for the older trials. Run `--skifia-detail-views` separately with a 65° vertical field of view and an eye height of 1.62 m. Keep all eight JPEGs private.
+Compare high detail with `80daf11`. Keep the six original cameras for the older trials. Run `--skifia-detail-views` separately with a 65° vertical field of view and an eye height of 1.62 m. Keep all twelve JPEGs private.
 
 - Compare the same shallows at 5 and 6.75 seconds at dawn. Check for broken foam over wet sand, polygon patterns, regular stripes or a fixed white border.
 - Check the pine from below and in profile. Look for one pointed leader and gaps between staggered, tapering branches. Walk sideways and back through the 32–42 m transition in free play. Watch for a rounded crown or a sudden change in width.
@@ -33,3 +33,10 @@ Compare high detail with `80daf11`. Keep the six original cameras for the older 
 [Staging](../../tools/stage_unity.py) uses C++17 to [bake the relief](../../tools/alpine.cpp). Within the 64 tiles, 746 mountain blocks use 0.73 m spacing in place of 2.93 m. The same static mesh carries the visible rock and snowbanks and their collision. [Six 1K maps](../../prototypes/alpine/manifest.json) provide colour, normals, ambient occlusion and roughness. Distance and pause leave the surface fixed. Restarting restores it without a save.
 
 The ten original survey anchors and replay path stay fixed. Slopes and prop heights can change away from the route. Verify contacts, replay, frame times, memory and heat again on the M1. This Unity variant differs from the original Godot workload.
+
+## Sky and sunlight
+
+Compare against `d23be62` at seed 1701. The [sky register](../../prototypes/sky/manifest.json) identifies the CC0 panorama. [Reprojection](../../tools/bake_sky.cpp) is an optional art import. All builds use the packed map in the repository. Its upper hemisphere, the sun and the reflection share the original light direction. Wind follows simulation time. The horizon and the opening around the sun stay fixed. Pause freezes drift, and restarting the trial restores it without a save.
+
+- At 116 seconds, `sky-ridge` and `sky-noon` look out from 665.8 m east and 912.9 m south at 253° with an estimated 23.1° upward pitch. Check the cloud edges and rays around one defined disc at dawn and in daylight. On a 2880 × 1800 display the disc should be near (851, 1124). Turn through the zenith and look away from the sun to check for seams.
+- `sky-water` and `sky-dusk` use 779 m east, 1296 m south, bearing 243° and pitch +7° at the same time. Compare dawn and dusk. The glint should follow the waves beneath the sun without a second disc or an abrupt line across the sea. In the loaded route, verify that the storm suppresses the disc and that surfacing restores the sky. Check frame times and heat separately.

@@ -33,10 +33,12 @@ namespace Skifia.Prototypes
             RenderSettings.ambientGroundColor = new Color(0.305f, 0.276f, 0.24f);
 
             var fields = new CoastalFields();
-            var dawn = fields.Dawn();
+            var dawn = Resources.Load<Texture2D>("SkyLight");
+            if (!dawn || dawn.width != 4096 || dawn.height != 4096 || dawn.mipmapCount != 13)
+                throw new System.InvalidOperationException("Incomplete sky lighting texture");
+            Debug.Log($"SKIFIA_SKY side={dawn.width} mips={dawn.mipmapCount} format={dawn.format}");
             var ripples = fields.Ripples();
             sky = MakeMaterial("Sky", dawn);
-            sky.SetTexture("_WaveNoise", ripples);
             RenderSettings.skybox = sky;
             ocean = MakeMaterial("Ocean", dawn);
             ocean.SetTexture("_WaveNoise", ripples);
@@ -73,7 +75,7 @@ namespace Skifia.Prototypes
             return result;
         }
 
-        private static Material MakeMaterial(string name, Cubemap dawn)
+        private static Material MakeMaterial(string name, Texture2D dawn)
         {
             var shader = Resources.Load<Shader>(name);
             if (!shader) throw new System.InvalidOperationException($"Missing {name} shader.");
@@ -117,9 +119,7 @@ namespace Skifia.Prototypes
             light.intensity = 2.25f + .47f * day - .75f * dusk - .93f * storm;
             RenderSettings.ambientSkyColor = new Color(.505f, .635f, .79f)
                 * (1f + .08f * day - .105f * dusk - .13f * storm);
-            sky.SetFloat("_Day", day);
-            sky.SetFloat("_Dusk", dusk);
-            sky.SetFloat("_Storm", storm);
+            sky.SetVector("_WeatherPhase", phase);
             ocean.SetVector("_WeatherPhase", phase);
             if (!submerged) SetFog();
         }
@@ -129,7 +129,11 @@ namespace Skifia.Prototypes
             Vector3 p = eye.position;
             sea.position = new Vector3(p.x, 0f, p.z);
             ocean.SetFloat(Seconds, seconds);
-            sky.SetFloat(Seconds, seconds);
+            // Wind follows simulation time. Keep the sun and the horizon stationary.
+            var drift = new Vector4(.021f * Mathf.Sin(.012f * seconds),
+                .008f * Mathf.Sin(.019f * seconds), 0, 0);
+            sky.SetVector("_CloudDrift", drift);
+            ocean.SetVector("_CloudDrift", drift);
             if (submerged && p.y > 0.04f) SetSubmerged(false);
             else if (!submerged && p.y < -0.04f) SetSubmerged(true);
         }
@@ -174,7 +178,7 @@ namespace Skifia.Prototypes
             return mesh;
         }
 
-        // Two small textures generated once, with no recordings, downloads or per-frame cloud noise.
+        // Build the small, tileable water field once.
         private sealed class CoastalFields
         {
             private const int Side = 256;
@@ -182,7 +186,7 @@ namespace Skifia.Prototypes
 
             public CoastalFields()
             {
-                // The sky and sea use the same deterministic 16-bit lattice.
+                // Deterministic 16-bit lattice for ripples and surf.
                 for (int i = 0; i < lattice.Length; ++i)
                 {
                     int n = (i * 25173 + 1701) & 65535;
@@ -253,91 +257,8 @@ namespace Skifia.Prototypes
                 return result;
             }
 
-            private static Vector3 FaceRay(CubemapFace face, float u, float v)
-            {
-                switch (face)
-                {
-                    case CubemapFace.PositiveX: return new Vector3(1, -v, -u);
-                    case CubemapFace.NegativeX: return new Vector3(-1, -v, u);
-                    case CubemapFace.PositiveY: return new Vector3(u, 1, v);
-                    case CubemapFace.NegativeY: return new Vector3(u, -1, -v);
-                    case CubemapFace.PositiveZ: return new Vector3(u, -v, 1);
-                    default: return new Vector3(-u, -v, -1);
-                }
-            }
-
-            private float Clouds(float x, float y)
-            {
-                float mass = 0f, weight = 0.51f;
-                for (int i = 0; i < 5; ++i)
-                {
-                    mass += weight * Noise(x, y);
-                    float nextX = 1.61f * x - 1.23f * y + 12.7f;
-                    y = 1.23f * x + 1.61f * y + 9.6f;
-                    x = nextX;
-                    weight *= 0.5f;
-                }
-                return mass;
-            }
-
             private static float Smooth(float a, float b, float v) =>
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, v));
-
-            private Color Radiance(Vector3 ray)
-            {
-                var floor = new Color(0.09f, 0.105f, 0.10f, 0f);
-                if (ray.y < -0.2f) return floor;
-                float h = Mathf.Max(ray.y, 0f), facing = Mathf.Max(Vector3.Dot(ray, Sun), 0f);
-                Color horizon = Color.Lerp(new Color(.516f, .638f, .754f, 0f),
-                    new Color(1.09f, .626f, .34f, 0f), Mathf.Pow(facing, 4f));
-                Color air = Color.Lerp(new Color(.019f, .117f, .329f, 0f), horizon, Mathf.Exp(-4.75f * h));
-                air += new Color(1f, .645f, .332f, 0f) *
-                    (.094f * Mathf.Pow(facing, 12f) + .36f * Mathf.Pow(facing, 68f));
-                if (h <= .02f) return Color.Lerp(floor, air, Smooth(-.2f, 0f, ray.y));
-
-                // Domain warping rounds the cloud banks and breaks up regular rows.
-                // Bake their shadows into radiance once. Alpha keeps the silhouette
-                // separate for finer wind-driven detail in the visible sky.
-                float x = 13f + ray.x * 1.42f / (h + .062f);
-                float y = 31f - ray.z * 1.86f / (h + .062f);
-                x += .72f * Noise(x * .78f, y * .78f) + .13f * Noise(x * 2.2f, y * 2.2f);
-                y += .51f * Noise(y + 17.4f, x * .9f);
-                float cloud = Clouds(x, y);
-                if (cloud <= .46f) return air;
-                float upSun = Clouds(x + .146f * Sun.x, y - .146f * Sun.z);
-                float edge = Mathf.Clamp01(.13f + (cloud - upSun) * 4.9f);
-                float cover = Smooth(.46f, .63f, cloud) * Smooth(.02f, .14f, h);
-                cover *= 1f - Smooth(.983f, .9998f, facing);
-                Color shade = Color.Lerp(new Color(.707f, .729f, .784f),
-                    new Color(.149f, .189f, .27f), Smooth(.50f, .79f, cloud));
-                shade += new Color(1f, .71f, .44f) * (.48f * edge + .167f * Mathf.Pow(facing, 8f));
-                var result = Color.Lerp(air, shade, .94f * cover);
-                result.a = cover;
-                return result;
-            }
-
-            public Cubemap Dawn()
-            {
-                var cube = new Cubemap(Side, TextureFormat.RGBAHalf, true)
-                {
-                    name = "Dawn", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp
-                };
-                var pixels = new Color[Side * Side];
-                for (int i = 0; i < 6; ++i)
-                {
-                    var face = (CubemapFace)i;
-                    for (int y = 0; y < Side; ++y)
-                    for (int x = 0; x < Side; ++x)
-                    {
-                        float u = (2f * x + 1f) / Side - 1f;
-                        float v = (2f * y + 1f) / Side - 1f;
-                        pixels[y * Side + x] = Radiance(FaceRay(face, u, v).normalized);
-                    }
-                    cube.SetPixels(pixels, face);
-                }
-                cube.Apply(true, true);
-                return cube;
-            }
         }
     }
 }

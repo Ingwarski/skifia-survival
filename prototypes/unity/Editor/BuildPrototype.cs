@@ -119,6 +119,32 @@ namespace Skifia.Prototypes
             }
         }
 
+        // SkyLight contains encoded radiance, not display RGB. Import once and
+        // share a single GPU texture between both materials, without a CPU copy.
+        static void ImportSky()
+        {
+            const string path = "Assets/Resources/SkyLight.png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (!importer) throw new InvalidDataException("Missing sky texture");
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;
+            importer.mipmapEnabled = true;
+            importer.isReadable = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.maxTextureSize = 4096;
+            var mac = importer.GetPlatformTextureSettings("Standalone");
+            mac.overridden = true;
+            mac.maxTextureSize = 4096;
+            mac.format = TextureImporterFormat.BC7;
+            importer.SetPlatformTextureSettings(mac);
+            importer.SaveAndReimport();
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (!texture || texture.width != 4096 || texture.height != 4096 ||
+                texture.mipmapCount != 13 || texture.isReadable)
+                throw new InvalidDataException("Unexpected sky texture dimensions or mips");
+        }
+
         public static void BuildMac()
         {
             if (Application.unityVersion != "6000.3.30f1" || !Application.isBatchMode ||
@@ -135,6 +161,7 @@ namespace Skifia.Prototypes
             PlayerSettings.SetGraphicsAPIs(Target, new[] { GraphicsDeviceType.Metal });
             EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
             ImportAlpineMaps();
+            ImportSky();
             ConfigureRendering();
             CheckShaders();
 

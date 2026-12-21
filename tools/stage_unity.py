@@ -11,6 +11,7 @@ if __package__:
     from .stage_surfaces import stage_surfaces
     from .stage_boulder import stage_boulder
     from .stage_alpine import stage_alpine
+    from .stage_sky import stage_sky
     from .unity_alpine import bake, constraints
 else:
     from check_island import PLAN, load_plan, read_bindings
@@ -19,6 +20,7 @@ else:
     from stage_surfaces import stage_surfaces
     from stage_boulder import stage_boulder
     from stage_alpine import stage_alpine
+    from stage_sky import stage_sky
     from unity_alpine import bake, constraints
 
 
@@ -45,7 +47,9 @@ def stage(destination):
     assets = destination / "Assets"
     for name in CONFIG:
         copy(SOURCE / name, destination / name)
-    for pattern in ("*.cs", "Editor/*.cs", "Resources/*.shader"):
+    if not (SOURCE / "Resources/Sunlight.hlsl").is_file():
+        raise ValueError("Missing shared sky and ocean shader include")
+    for pattern in ("*.cs", "Editor/*.cs", "Resources/*.shader", "Resources/*.hlsl"):
         for source in sorted(SOURCE.glob(pattern)):
             copy(source, assets / source.relative_to(SOURCE))
     fixture = assets / "Resources/Island"
@@ -73,13 +77,14 @@ def stage(destination):
     surfaces = stage_surfaces(assets / "Resources/Surfaces")
     scans = stage_boulder(assets / "Resources/Scans")
     alpine = stage_alpine(assets / "Resources/Alpine")
+    sky = stage_sky(assets / "Resources")
     notices = destination / "Assets/StreamingAssets"
     copy(ROOT / "LICENSE", notices / "LICENSE.txt")
     (notices / "Credits.txt").write_text(
         "Скіфія · Prototype A · Ingwarski\nhttps://github.com/Ingwarski/skifia-survival\n"
         "Terrain, procedural forms, textures and sound adapted for Unity. CC BY 4.0\n"
         "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n"
-        + surfaces + "\n" + scans + "\n" + alpine,
+        + surfaces + "\n" + scans + "\n" + alpine + "\n" + sky,
         encoding="utf-8")
 
 

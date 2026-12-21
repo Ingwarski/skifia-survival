@@ -1,0 +1,23 @@
+{
+  "title": "Kloppenheim 06 (Pure Sky)",
+  "creators": [
+    "Greg Zaal",
+    "Jarod Guest"
+  ],
+  "source": "https://polyhaven.com/a/kloppenheim_06_puresky",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "redistribution": "Poly Haven CC0 sky panorama, adapted and redistributed as a baked lighting texture. Greg Zaal photographed the original and Jarod Guest prepared the sky.",
+  "original": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloppenheim_06_puresky_8k.hdr",
+    "bytes": 66959416,
+    "sha256": "6a224eb99e2dd61c26179f6f18fdfb7724a7c2d0d9ddd86c0f483630f93f6938"
+  },
+  "importer": "../../tools/bake_sky.cpp",
+  "projection": "Upper hemisphere, Lambert azimuthal equal-area disk with 2040 px radius. North at top. Solar opening remapped to bearing 230 degrees and elevation 13.003 degrees. RGB is linear radiance divided by four, raised to the fourth root.",
+  "file": "SkyLight.png",
+  "bytes": 6633530,
+  "sha256": "6c1420d18a432ef9352faa7f8cb8284bcaa9d9ee54147363875edea2415e1640",
+  "width": 4096,
+  "height": 4096
+}

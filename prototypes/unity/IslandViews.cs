@@ -50,6 +50,12 @@ namespace Skifia.Prototypes
             new Pose("ridge-basin", 662.2f, 909.3f, 58, -14.5f, 1, 0, 5f),
             new Pose("pine-profile", 570, 1130, 335, 9, 1, 0, 5f),
             new Pose("snow-seam", 647, 860, 28, -20, 1, 0, 5f),
+            // Match the ridge HUD at 01:56. Pitch inferred from the sun's screen
+            // position. Hold camera and wind time fixed in each lighting pair.
+            new Pose("sky-ridge", 665.8f, 912.9f, 253, 23.1f, 0, 0, 116f),
+            new Pose("sky-water", 779, 1296, 243, 7, 0, 0, 116f),
+            new Pose("sky-noon", 665.8f, 912.9f, 253, 23.1f, 1, 0, 116f),
+            new Pose("sky-dusk", 779, 1296, 243, 7, 0, 1, 116f),
         };
         readonly IslandWorld world;
         readonly IslandCoast coast;

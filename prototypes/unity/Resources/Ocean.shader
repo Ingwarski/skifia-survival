@@ -2,7 +2,8 @@ Shader "Skifia/Ocean"
 {
     Properties
     {
-        _Dawn ("Cloud deck", Cube) = "" {}
+        _Dawn ("Sky radiance", 2D) = "gray" {}
+        _CloudDrift ("Cloud drift", Vector) = (0,0,0,0)
         _WaveNoise ("Ripples", 2D) = "gray" {}
         _Bathymetry ("Seabed elevation bytes", 2D) = "black" {}
         _Grid ("Cells per metre, last vertex and height offset", Vector) = (1, 1, 0, 0)
@@ -25,13 +26,15 @@ Shader "Skifia/Ocean"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            TEXTURECUBE(_Dawn);
+            #include "Sunlight.hlsl"
+            TEXTURE2D(_Dawn);
             SAMPLER(sampler_Dawn);
             TEXTURE2D(_Bathymetry);
             TEXTURE2D(_WaveNoise);
             SAMPLER(sampler_WaveNoise);
             CBUFFER_START(UnityPerMaterial)
                 float4 _SunDirection;
+                float4 _CloudDrift;
                 float4 _WeatherPhase;
                 float4 _Grid;
                 float _Submerged;
@@ -190,12 +193,12 @@ Shader "Skifia/Ocean"
                     float3 reflected = reflect(-view, normal);
                     reflected.y = abs(reflected.y);
                     float blur = smoothstep(14.0, 210.0, distanceM);
-                    float3 light = SAMPLE_TEXTURECUBE_LOD(_Dawn, sampler_Dawn, reflected, 0.5 + 2.0 * blur + storm).rgb;
-                    light = lerp(light, light * float3(0.74, 0.93, 1.12), _WeatherPhase.x);
-                    light = lerp(light, unity_FogColor.rgb, 0.84 * storm);
+                    float2 skyUV = SkyCoordinates(reflected, _SunDirection.xyz, _CloudDrift.xy);
+                    float3 field = SAMPLE_TEXTURE2D_LOD(_Dawn, sampler_Dawn, skyUV, 2.3 + 2.8 * blur + storm).rgb;
+                    float3 light = SkyRadiance(field, reflected, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb);
                     float alignment = saturate(dot(reflected, _SunDirection.xyz));
                     float glint = pow(alignment, lerp(720.0, 115.0, blur));
-                    float3 tint = lerp(float3(1.0, 0.71, 0.43), float3(1.0, 0.94, 0.87), _WeatherPhase.x);
+                    float3 tint = SunColour(_WeatherPhase.xyz);
                     light += tint * (glint * (4.7 - 3.91 * blur) + 0.14 * pow(alignment, 46.0)) * (1.0 - storm);
                     float whitecaps = smoothstep(0.67, 0.835, drift.z + 0.32 * (wind.z - 0.5))
                         * (0.079 + 0.57 * storm) * (0.41 + 0.59 * wind.w);
@@ -210,7 +213,10 @@ Shader "Skifia/Ocean"
                 }
                 water *= 1.0 - 0.16 * _WeatherPhase.y - 0.22 * storm;
                 float transmission = exp(-distanceM * unity_FogParams.y * 0.69314718);
-                return half4(lerp(unity_FogColor.rgb, water, transmission), alpha);
+                float3 colour = lerp(unity_FogColor.rgb, water, transmission);
+                float3 distant = DistantSea(-view, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb);
+                float farWeight = smoothstep(680.0, 1450.0, distanceM) * (1.0 - _Submerged);
+                return half4(lerp(colour, distant, farWeight), alpha);
             }
             ENDHLSL
         }
