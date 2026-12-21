@@ -23,21 +23,26 @@ namespace Skifia.Prototypes
             light.transform.rotation = Quaternion.LookRotation(-Sun);
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.875f, 0.735f);
-            light.intensity = 1.90f;
+            light.intensity = 2.25f;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.93f;
             RenderSettings.sun = light;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.615f, 0.738f);
-            RenderSettings.ambientEquatorColor = new Color(0.57f, 0.56f, 0.54f);
-            RenderSettings.ambientGroundColor = new Color(0.31f, 0.29f, 0.26f);
+            RenderSettings.ambientSkyColor = new Color(0.505f, 0.635f, 0.79f);
+            RenderSettings.ambientEquatorColor = new Color(0.525f, 0.55f, 0.585f);
+            RenderSettings.ambientGroundColor = new Color(0.305f, 0.276f, 0.24f);
 
             var fields = new CoastalFields();
             var dawn = fields.Dawn();
+            var ripples = fields.Ripples();
             sky = MakeMaterial("Sky", dawn);
+            sky.SetTexture("_WaveNoise", ripples);
             RenderSettings.skybox = sky;
             ocean = MakeMaterial("Ocean", dawn);
-            ocean.SetTexture("_WaveNoise", fields.Ripples());
+            ocean.SetTexture("_WaveNoise", ripples);
+            ocean.SetTexture("_Bathymetry", Bathymetry());
+            ocean.SetVector("_Grid", new Vector4(1f / SharedTerrain.StepM,
+                SharedTerrain.Side - 1, SharedTerrain.Origin.y, 0f));
             sea = new GameObject("Sea").transform;
             sea.SetParent(root, false);
             sea.gameObject.AddComponent<MeshFilter>().sharedMesh = Surface();
@@ -51,6 +56,21 @@ namespace Skifia.Prototypes
             SetSubmerged(false);
             UpdateView(0f);
             if (!Application.isBatchMode) sound = new IslandSound(root);
+        }
+
+        // R and G hold the low and high bytes of one elevation. Ocean reconstructs
+        // the actual mesh triangle even when the renderer has no readable depth copy.
+        private static Texture2D Bathymetry()
+        {
+            var heights = Resources.Load<TextAsset>("Island/heights");
+            const int side = SharedTerrain.Side;
+            var result = new Texture2D(side, side, TextureFormat.RG16, false, true)
+            {
+                name = "Shore heights", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+            result.SetPixelData(heights.bytes, 0);
+            result.Apply(false, true);
+            return result;
         }
 
         private static Material MakeMaterial(string name, Cubemap dawn)
@@ -79,10 +99,10 @@ namespace Skifia.Prototypes
                 RenderSettings.fogDensity = .095f;
                 return;
             }
-            Color air = Color.Lerp(new Color(.705f, .774f, .827f), new Color(.625f, .751f, .843f), weather.x);
-            air = Color.Lerp(air, new Color(.745f, .615f, .565f), weather.y);
+            Color air = Color.Lerp(new Color(.78f, .817f, .862f), new Color(.665f, .784f, .884f), weather.x);
+            air = Color.Lerp(air, new Color(.80f, .677f, .604f), weather.y);
             RenderSettings.fogColor = Color.Lerp(air, new Color(.31f, .38f, .46f), weather.z);
-            RenderSettings.fogDensity = .00069f - .00018f * weather.x + .007f * weather.z;
+            RenderSettings.fogDensity = .00102f - .00031f * weather.x + .0067f * weather.z;
         }
 
         public void Weather(float day, float dusk, float storm)
@@ -94,8 +114,10 @@ namespace Skifia.Prototypes
             Color tint = Color.Lerp(new Color(1f, .875f, .735f), new Color(1f, .972f, .925f), day);
             light.color = Color.Lerp(Color.Lerp(tint, new Color(1f, .745f, .555f), dusk),
                 new Color(.66f, .74f, .84f), storm);
-            light.intensity = 1.90f + .56f * day - .64f * dusk - .80f * storm;
-            RenderSettings.ambientSkyColor = new Color(.50f, .615f, .738f) * (1f + .09f * day - .12f * dusk);
+            light.intensity = 2.25f + .47f * day - .75f * dusk - .93f * storm;
+            RenderSettings.ambientSkyColor = new Color(.505f, .635f, .79f)
+                * (1f + .08f * day - .105f * dusk - .13f * storm);
+            sky.SetFloat("_Day", day);
             sky.SetFloat("_Dusk", dusk);
             sky.SetFloat("_Storm", storm);
             ocean.SetVector("_WeatherPhase", phase);
@@ -107,6 +129,7 @@ namespace Skifia.Prototypes
             Vector3 p = eye.position;
             sea.position = new Vector3(p.x, 0f, p.z);
             ocean.SetFloat(Seconds, seconds);
+            sky.SetFloat(Seconds, seconds);
             if (submerged && p.y > 0.04f) SetSubmerged(false);
             else if (!submerged && p.y < -0.04f) SetSubmerged(true);
         }
@@ -123,7 +146,7 @@ namespace Skifia.Prototypes
             float Offset(int i)
             {
                 float u = 2f * i / steps - 1f;
-                return 1800f * u * (0.006f + 0.994f * u * u);
+                return 1800f * u * (0.0045f + 0.9955f * u * u * u * u);
             }
 
             int k = 0;
@@ -141,7 +164,7 @@ namespace Skifia.Prototypes
                 indices[k++] = i + side + 1;
             }
             var mesh = new Mesh { name = "Sea", vertices = vertices, triangles = indices };
-            mesh.bounds = new Bounds(Vector3.zero, new Vector3(3600f, 0.4f, 3600f));
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(3600f, 0.5f, 3600f));
             mesh.UploadMeshData(true);
             return mesh;
         }
@@ -154,7 +177,7 @@ namespace Skifia.Prototypes
 
             public CoastalFields()
             {
-                // Identical 16-bit lattice in the sky and sea of both players.
+                // The sky and sea use the same deterministic 16-bit lattice.
                 for (int i = 0; i < lattice.Length; ++i)
                 {
                     int n = (i * 25173 + 1701) & 65535;
@@ -178,6 +201,25 @@ namespace Skifia.Prototypes
                 return Mathf.LerpUnclamped(top, bottom, y);
             }
 
+            // Foam cells tile over the texture boundary. The difference between the
+            // two nearest squared distances gives a bright, broken rim per bubble.
+            private float Froth(float x, float y)
+            {
+                int col = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y);
+                float first = 10f, second = 10f;
+                for (int v = row - 1; v <= row + 1; v++)
+                for (int u = col - 1; u <= col + 1; u++)
+                {
+                    int i = (u & 31) + (v & 31) * Side;
+                    float dx = u + .1f + .8f * lattice[i] - x;
+                    float dy = v + .1f + .8f * lattice[i + 41] - y;
+                    float d = dx * dx + dy * dy;
+                    if (d < first) { second = first; first = d; }
+                    else if (d < second) second = d;
+                }
+                return 1f - Smooth(.014f, .27f, second - first);
+            }
+
             public Texture2D Ripples()
             {
                 var samples = new float[Side * Side];
@@ -187,14 +229,17 @@ namespace Skifia.Prototypes
                     for (int size = 8; size <= 64; size *= 2)
                         samples[i] += (4.25f / size) * Noise(size * u, size * v, size - 1);
                 }
-                // Store both wrapped gradients and the scalar foam noise in one lookup.
+                // Two wrapped gradients, wave height and foam in a single filtered tap.
                 var pixels = new Color32[samples.Length];
                 for (int i = 0; i < pixels.Length; ++i)
                 {
                     int right = i % Side == Side - 1 ? i + 1 - Side : i + 1;
-                    float dx = samples[right] - samples[i];
-                    float dz = samples[(i + Side) % samples.Length] - samples[i];
-                    pixels[i] = new Color(128f / 255f + 4f * dx, 128f / 255f + 4f * dz, samples[i], lattice[i]);
+                    int left = i % Side == 0 ? i + Side - 1 : i - 1;
+                    float dx = .5f * (samples[right] - samples[left]);
+                    float dz = .5f * (samples[(i + Side) % samples.Length]
+                        - samples[(i - Side + samples.Length) % samples.Length]);
+                    float foam = Froth((i % Side) * .125f + 4f * dx, (i / Side) * .125f + 4f * dz);
+                    pixels[i] = new Color(128f / 255f + 4f * dx, 128f / 255f + 4f * dz, samples[i], foam);
                 }
                 var result = new Texture2D(Side, Side, TextureFormat.RGBA32, true, true)
                 {
@@ -238,34 +283,35 @@ namespace Skifia.Prototypes
 
             private Color Radiance(Vector3 ray)
             {
-                var floor = new Color(0.09f, 0.105f, 0.10f);
+                var floor = new Color(0.09f, 0.105f, 0.10f, 0f);
                 if (ray.y < -0.2f) return floor;
                 float h = Mathf.Max(ray.y, 0f), facing = Mathf.Max(Vector3.Dot(ray, Sun), 0f);
-                Color horizon = Color.Lerp(new Color(.38f, .495f, .616f),
-                    new Color(.94f, .524f, .282f), Mathf.Pow(facing, 4f));
-                Color air = Color.Lerp(new Color(.03f, .121f, .274f), horizon, Mathf.Exp(-4.4f * h));
-                air += new Color(1f, .645f, .332f) *
-                    (.081f * Mathf.Pow(facing, 12f) + .30f * Mathf.Pow(facing, 68f));
+                Color horizon = Color.Lerp(new Color(.516f, .638f, .754f, 0f),
+                    new Color(1.09f, .626f, .34f, 0f), Mathf.Pow(facing, 4f));
+                Color air = Color.Lerp(new Color(.019f, .117f, .329f, 0f), horizon, Mathf.Exp(-4.75f * h));
+                air += new Color(1f, .645f, .332f, 0f) *
+                    (.094f * Mathf.Pow(facing, 12f) + .36f * Mathf.Pow(facing, 68f));
                 if (h <= .02f) return Color.Lerp(floor, air, Smooth(-.2f, 0f, ray.y));
 
-                float x = 13f + ray.x * 1.7f / (h + .075f);
-                float y = 31f - ray.z * 2.45f / (h + .075f);
-                float across = .82f * x + .27f * y;
-                float along = -.27f * x + .82f * y
-                    + .74f * Noise(x * .84f, y * .84f) + .18f * Noise(x * 2.14f, y * 2.14f);
-                float veil = Noise(across * 1.38f, along * 2.85f) * .7f + Noise(across * 3.7f, along * 6.1f) * .3f;
-                float highCloud = Smooth(.46f, .86f, veil) * Smooth(.06f, .44f, h);
-                air = Color.Lerp(air, new Color(.67f, .717f, .747f), highCloud * .18f);
-                x += .52f * Noise(x * .73f, y * .73f);
+                // Domain warping rounds the cloud banks and breaks up regular rows.
+                // Bake their shadows into radiance once. Alpha keeps the silhouette
+                // separate for finer wind-driven detail in the visible sky.
+                float x = 13f + ray.x * 1.42f / (h + .062f);
+                float y = 31f - ray.z * 1.86f / (h + .062f);
+                x += .72f * Noise(x * .78f, y * .78f) + .13f * Noise(x * 2.2f, y * 2.2f);
+                y += .51f * Noise(y + 17.4f, x * .9f);
                 float cloud = Clouds(x, y);
-                if (cloud <= .49f) return air;
-                float edge = Mathf.Clamp01((cloud - Clouds(x + .092f * Sun.x, y - .092f * Sun.z)) * 6f);
-                float cover = Smooth(.49f, .65f, cloud) * Smooth(.02f, .16f, h);
-                cover *= 1f - Smooth(.979f, .999f, facing);
-                Color shade = Color.Lerp(new Color(.50f, .529f, .575f),
-                    new Color(.15f, .185f, .243f), Smooth(.515f, .815f, cloud));
-                shade += new Color(1f, .653f, .37f) * (.34f * edge + .164f * Mathf.Pow(facing, 8f));
-                return Color.Lerp(air, shade, .94f * cover);
+                if (cloud <= .46f) return air;
+                float upSun = Clouds(x + .146f * Sun.x, y - .146f * Sun.z);
+                float edge = Mathf.Clamp01(.13f + (cloud - upSun) * 4.9f);
+                float cover = Smooth(.46f, .63f, cloud) * Smooth(.02f, .14f, h);
+                cover *= 1f - Smooth(.983f, .9998f, facing);
+                Color shade = Color.Lerp(new Color(.707f, .729f, .784f),
+                    new Color(.149f, .189f, .27f), Smooth(.50f, .79f, cloud));
+                shade += new Color(1f, .71f, .44f) * (.48f * edge + .167f * Mathf.Pow(facing, 8f));
+                var result = Color.Lerp(air, shade, .94f * cover);
+                result.a = cover;
+                return result;
             }
 
             public Cubemap Dawn()

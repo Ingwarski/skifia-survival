@@ -6,7 +6,7 @@ namespace Skifia.Prototypes
     // Draw in output pixels. URP can scale the island without softening the type.
     public sealed class IslandDisplay
     {
-        public bool Detailed, ToggleCrouch, ToggleSprint, Diagnostics, Hidden;
+        public bool Detailed = true, ToggleCrouch, ToggleSprint, Diagnostics, Hidden;
         public bool Ukrainian = true;
         public float Sensitivity = 1f;
         public Action Resume, Quit;

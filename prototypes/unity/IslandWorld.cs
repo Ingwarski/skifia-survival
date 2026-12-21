@@ -47,7 +47,7 @@ namespace Skifia.Prototypes
                 throw new ArgumentException("Unexpected island configuration");
             var field = SharedTerrain.Decode(Asset("heights").bytes, Asset("biomes").bytes);
             Replay = SharedReplay.Decode(Asset("replay").text);
-            Land = new IslandLandscape(root, field);
+            Land = new IslandLandscape(root, field, layout.pine, layout.boulder);
             Grove = new IslandGrove(root, Land, layout.pine, layout.boulder);
             float[] p = world.player.position_m;
             View view = world.player.camera;

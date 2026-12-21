@@ -2,6 +2,8 @@
 
 [Українською](LOADED_ISLAND_UK.md) · [Protocol and stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) · [Reference inputs](TRIAL_REPLAY.md) · [Visual comparison](VISUAL_TRIAL.md)
 
+> The current Unity build uses the [higher detail profile](UNITY_HIGH_DETAIL.md). Use those settings for the stills and keys 7–9. The earlier matching settings describe build `6cca998`.
+
 These are disposable, instrumented trials. They leave the normal 15-minute landscape build and its T route available. A completed script alone does not approve an engine.
 
 ## Starting a run

@@ -4,6 +4,41 @@ namespace Skifia.Prototypes
     // every physics step. Keep camera takeover independent of route motion.
     public sealed class TrialControls
     {
+        // Standalone benchmark arguments are mutually exclusive. Headless
+        // package checks and the Editor must never start an attended replay.
+        public enum Mode { Free, Views, Smoke, Hour, Thermal, Invalid }
+
+        public static Mode Launch(string[] args, bool player)
+        {
+            Mode selected = Mode.Free;
+            if (!player) return selected;
+            foreach (string arg in args)
+            {
+                if (!arg.StartsWith("--skifia-", System.StringComparison.Ordinal)) continue;
+                if (selected != Mode.Free) return Mode.Invalid;
+                selected = arg switch
+                {
+                    "--skifia-views" => Mode.Views,
+                    "--skifia-smoke" => Mode.Smoke,
+                    "--skifia-hour" => Mode.Hour,
+                    "--skifia-thermal" => Mode.Thermal,
+                    _ => Mode.Invalid
+                };
+            }
+            return selected;
+        }
+
+        public static int Laps(Mode mode) => mode switch
+        {
+            Mode.Smoke => 1, Mode.Hour => 6, Mode.Thermal => 9, _ => 0
+        };
+
+        public static int FrameCap(int laps) => laps switch
+        {
+            1 => 30, 6 => 60, 9 => 30,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(laps))
+        };
+
         public const int End = 15 * 60 * 60, GuideEnd = 300 * 60;
         public static bool ValidRate(int rate) => rate == 30 || rate == 40 || rate == 45 || rate == 60;
         public bool CanMeasure => !Paused && AtStart && Tick < End - GuideEnd;

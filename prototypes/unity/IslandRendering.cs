@@ -23,6 +23,15 @@ namespace Skifia.Prototypes
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             trial.View.allowMSAA = true;
+            trial.View.allowHDR = true;
+            trial.View.allowDynamicResolution = false;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+            var profile = GetComponent<Volume>().sharedProfile;
+            if (!profile || !profile.TryGet(out Tonemapping tone) || !profile.TryGet(out Bloom bloom) ||
+                !profile.TryGet(out ColorAdjustments colour) || tone.mode.value != TonemappingMode.Neutral ||
+                !bloom.IsActive() || !colour.IsActive())
+                throw new InvalidOperationException("Missing island light profile");
+            Debug.Log($"SKIFIA_LIGHT shadows={pipeline.shadowDistance} cascades={pipeline.shadowCascadeCount} atlas={pipeline.mainLightShadowmapResolution} hdr={pipeline.supportsHDR} tone={tone.mode.value} bloom={bloom.intensity.value}");
             ApplyScale();
         }
 

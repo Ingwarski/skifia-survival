@@ -8,9 +8,10 @@ namespace Skifia.Prototypes
     // once, including the model geometry, so positive yaw remains clockwise.
     public sealed class IslandGrove
     {
-        const float Side = 64f, Detail = 130f, Range = 840f, Margin = 16f;
+        const float Side = 64f, Near = 76f, Detail = 130f, Range = 840f, Margin = 16f;
         static readonly Color Bark = new Color(.135f, .076f, .041f, .25f);
-        static readonly Color Needles = new Color(.054f, .108f, .051f);
+        static readonly Color Branch = new Color(.103f, .063f, .031f, .40f);
+        static readonly Color Needles = new Color(.068f, .131f, .061f);
         static readonly Color Stone = new Color(.195f, .178f, .161f, 0f);
 
         sealed class Cell
@@ -23,7 +24,7 @@ namespace Skifia.Prototypes
 
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
         readonly List<Cell> active = new List<Cell>();
-        readonly Mesh detailed, distant, rock, hull;
+        readonly Mesh detailed, middle, distant, rock, distantRock, hull;
         readonly IslandCover cover;
         readonly Material material;
         Vector2 focus = new Vector2(-5000, -5000);
@@ -36,16 +37,20 @@ namespace Skifia.Prototypes
         {
             PineCount = pine.Length;
             BoulderCount = boulder.Length;
-            detailed = Pine(true);
-            distant = Pine(false);
-            rock = Boulder(false);
+            detailed = Pine(3);
+            middle = Pine(2);
+            distant = Pine(1);
+            rock = ScannedRock.Load(Stone);
+            distantRock = Boulder(false);
             hull = Boulder(true);
             Place(root, land, pine, true);
             Place(root, land, boulder, false);
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             material = new Material(Resources.Load<Shader>("Grove")) { enableInstancing = true };
+            ScannedRock.Bind(material);
             material.SetTexture("_StoneTex", IslandSurface.Load("stone"));
             material.SetTexture("_BarkTex", IslandSurface.Load("bark"));
+            material.SetTexture("_SprigTex", Sprig());
             cover = new IslandCover(land);
         }
 
@@ -100,7 +105,8 @@ namespace Skifia.Prototypes
                         cell.Tier = 0;
                         continue;
                     }
-                    cell.Tier = d < Detail + (cell.Tier == 2 ? Margin : 0f) ? 2 : 1;
+                    if (d < Near + (cell.Tier == 3 ? Margin : 0f)) cell.Tier = 3;
+                    else cell.Tier = d < Detail + (cell.Tier >= 2 ? Margin : 0f) ? 2 : 1;
                     active.Add(cell);
                 }
             }
@@ -109,12 +115,12 @@ namespace Skifia.Prototypes
             var draw = new RenderParams(material) { receiveShadows = true };
             foreach (Cell cell in active)
             {
-                bool close = cell.Tier == 2;
+                bool close = cell.Tier >= 2;
                 draw.shadowCastingMode = close ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
                 if (cell.Trees.Count > 0)
-                    Graphics.RenderMeshInstanced(draw, close ? detailed : distant, 0, cell.Trees);
+                    Graphics.RenderMeshInstanced(draw, cell.Tier == 3 ? detailed : close ? middle : distant, 0, cell.Trees);
                 if (cell.Stones.Count > 0)
-                    Graphics.RenderMeshInstanced(draw, rock, 0, cell.Stones);
+                    Graphics.RenderMeshInstanced(draw, close ? rock : distantRock, 0, cell.Stones);
             }
             cover.UpdateFocus(position, seconds);
         }
@@ -134,76 +140,190 @@ namespace Skifia.Prototypes
             }
         }
 
-        static void Spray(PlantMesh mesh, Vector3 stem, Vector3 tip, Vector3 span, Color paint)
+        // Bake a single linear RGBA sprig once. The fine needles filter into the
+        // wider shoots in the mip chain. The RGB multipliers are premultiplied.
+        static Texture2D Sprig()
         {
-            Vector3 lift = Vector3.up * span.magnitude;
-            int a = mesh.Point(stem, Shade(paint, .51f));
-            int b = mesh.Point(Vector3.Lerp(stem, tip, .46f) - lift * .34f, paint, new Vector2(.46f, 0));
-            int c = mesh.Point(tip, Shade(paint, 1.32f), Vector2.right);
-            int left = mesh.Point(Vector3.Lerp(stem, tip, .37f) + span - lift * .59f, paint, new Vector2(.37f, 1));
-            int right = mesh.Point(Vector3.Lerp(stem, tip, .59f) - span * .86f - lift * .87f, paint, new Vector2(.59f, -1));
-            mesh.Face(a, b, left);
-            mesh.Face(a, right, b);
-            mesh.Face(c, left, b);
-            mesh.Face(c, b, right);
+            const int size = 512;
+            var pixels = new Color32[size * size];
+            var rng = new IslandStream(38381);
+
+            void Stroke(Vector2 p, Vector2 end, int width, Color32 color)
+            {
+                Vector2 delta = end - p;
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y))));
+                Vector2 step = delta / steps;
+                for (int s = 0; s <= steps; s++, p += step)
+                {
+                    int x = Mathf.RoundToInt(p.x) - width / 2;
+                    int y = Mathf.RoundToInt(p.y) - width / 2;
+                    if (x < 1 || y < 1 || x + width >= size || y + width >= size) continue;
+                    for (int j = 0; j < width; j++)
+                        for (int i = 0; i < width; i++)
+                            pixels[(y + j) * size + x + i] = color;
+                }
+            }
+
+            var twig = new Color32(153, 70, 48, 255);
+            Stroke(new Vector2(1, 256), new Vector2(488, 256), 6, twig);
+            for (int k = 0; k < 17; k++)
+            {
+                float t = k / 16f;
+                float hand = k % 2 == 0 ? -1 : 1;
+                float spread = Mathf.Pow(1f - t, .54f) * rng.Range(.72f, 1f);
+                Vector2 stem = new Vector2(8 + 373 * t + rng.Range(-6, 6), 256);
+                Vector2 end = stem + new Vector2(rng.Range(68, 86) + 42 * spread,
+                    hand * spread * (208 + 46 * Mathf.Sin(4.3f * t)));
+                Stroke(stem, end, 4, twig);
+                Vector2 axis = (end - stem).normalized;
+                Vector2 side = new Vector2(axis.y, -axis.x);
+                // Alternating shoots of last year's growth. Lime-coloured buds
+                // catch light at the ends, shadowed blue-green needles inside.
+                for (int i = 0; i < 13; i++)
+                {
+                    float u = .05f + .075f * i + rng.Range(-.026f, .026f);
+                    Vector2 joint = Vector2.Lerp(stem, end, u);
+                    float across = i % 2 == 0 ? 1f : -1f;
+                    Vector2 shoot = axis * (rng.Range(16, 36) * (.64f + spread * .52f))
+                        + side * (across * rng.Range(10, 28) * (1f - .64f * u));
+                    Stroke(joint, joint + shoot, 3, twig);
+                    Vector2 dir = shoot.normalized;
+                    Vector2 wing = new Vector2(-dir.y, dir.x);
+                    float light = rng.Range(.56f, .89f) + .17f * u;
+                    for (int n = 0; n < 20; n++)
+                    {
+                        float fraction = n / 19f;
+                        Vector2 basePoint = joint + shoot * fraction;
+                        float w = (n % 2 == 0 ? 1 : -1) * (1f - .53f * fraction);
+                        Vector2 needle = basePoint + dir * rng.Range(7, 15) + wing * (w * rng.Range(7, 19));
+                        float tint = light * rng.Range(.75f, 1.04f);
+                        var color = new Color32((byte)((125 + 84 * fraction) * tint),
+                            (byte)((149 + 58 * fraction) * tint), (byte)((164 - 34 * fraction) * tint), 255);
+                        Stroke(basePoint, needle, n % 3 == 0 ? 1 : 2, color);
+                    }
+                }
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+            {
+                name = "Pine shoots", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp
+            };
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            return tex;
         }
 
-        static Mesh Pine(bool close)
+        // A tapered three-sided branch under the needles. Only used up close.
+        static void Limb(PlantMesh mesh, Vector3 start, Vector3 end, float radius)
+        {
+            Vector3 axis = (end - start).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
+            Vector3 up = Vector3.Cross(axis, side);
+            int first = mesh.Count;
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = (i % 3) * (2f * Mathf.PI / 3f);
+                Vector3 offset = side * Mathf.Cos(angle) + up * Mathf.Sin(angle);
+                mesh.Point(i < 3 ? start + offset * radius : end + offset * (.23f * radius), Branch);
+            }
+            Join(mesh, first, first + 3, 3);
+        }
+
+        // Curved strips dip under their own weight and curl toward the light.
+        // Every second layer reverses the asymmetric needle pattern.
+        static void Spray(PlantMesh mesh, Vector3 start, Vector3 bend, Vector3 tip,
+                          Vector3 span, Color paint, bool curved)
+        {
+            int steps = curved ? 2 : 1;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                Vector3 p = i == 0 ? start : i == steps ? tip : bend;
+                Vector3 width = span * (i == 0 ? .57f : i == steps ? .61f : 1f);
+                Color tint = Shade(paint, .57f + t * .68f);
+                int a = mesh.Point(p - width, tint, new Vector2(t, 0));
+                mesh.Point(p + width, tint, new Vector2(t, 1));
+                if (i == 0) continue;
+                mesh.Face(a - 2, a - 1, a);
+                mesh.Face(a, a - 1, a + 1);
+            }
+        }
+
+        static Mesh Pine(int tier)
         {
             var mesh = new PlantMesh();
-            int sides = close ? 10 : 5;
+            int sides = tier == 3 ? 12 : tier == 2 ? 7 : 5;
             int last = -1;
-            var sections = new[] { new Vector2(-.7f, .42f), new Vector2(.55f, .24f),
-                new Vector2(5.5f, .18f), new Vector2(13.1f, .028f) };
+            var sections = new[] { new Vector2(-.7f, .46f), new Vector2(.04f, .34f),
+                new Vector2(.57f, .245f), new Vector2(2.7f, .21f), new Vector2(6.75f, .16f),
+                new Vector2(10.9f, .079f), new Vector2(13.1f, .018f) };
             foreach (Vector2 section in sections)
             {
                 int ring = mesh.Count;
                 for (int i = 0; i < sides; i++)
                 {
-                    float radius = section.y * (1f + .06f * Mathf.Sin(i * 17f));
+                    float fluting = section.x < .5f ? .22f : .052f;
+                    float radius = section.y * (1f + fluting * Mathf.Sin(i * 17f));
                     mesh.Point(PlantMesh.Ray(2f * Mathf.PI * i / sides) * radius + Vector3.up * section.x, Bark);
                 }
                 if (last >= 0) Join(mesh, last, ring, sides);
                 last = ring;
             }
 
-            // Keep primary boughs in the same positions when the LOD changes.
+            if (tier == 3)
+                for (int i = 0; i < 6; i++)
+                {
+                    Vector3 root = Vector3.up * (1.44f + i * .224f);
+                    Limb(mesh, root, root + PlantMesh.Ray(2.4f * i) * (.56f + .24f * Mathf.Sin(i * 5f))
+                         - Vector3.up * .14f, .052f);
+                }
+
+            // All tiers share the same primary shoots. Keep the whorl RNG
+            // independent of the extra side growth on the nearest trees.
             var rng = new IslandStream(1701);
             var shoots = new IslandStream(1702);
-            for (int i = 0; i <= 64; i++)
+            for (int i = 0; i < 84; i++)
             {
-                float u = i / 64f;
-                float angle = 2.39996f * i + rng.Range(-.39f, .39f);
+                float u = i / 83f;
+                float angle = 2.39996f * i + rng.Range(-.44f, .44f);
                 Vector3 ray = PlantMesh.Ray(angle);
                 Vector3 side = Vector3.Cross(Vector3.up, ray);
-                float whorl = Mathf.Sin(i * 1.12f + .46f * Mathf.Sin(i * .27f));
-                float height = 2.86f + 9.62f * u + .115f * whorl + rng.Range(-.13f, .13f);
+                float height = 2.71f + 9.95f * u + .16f * Mathf.Sin(i * 1.08f) + rng.Range(-.14f, .14f);
                 Vector3 stem = Vector3.up * height;
-                // Short old limbs below, a broad middle crown and a fine leader.
-                float crown = Mathf.SmoothStep(0f, 1f, u / .28f);
-                float reach = (.21f + (1.86f + .92f * crown) * Mathf.Pow(1f - u, .82f)) * rng.Range(.63f, 1.18f);
-                reach *= .93f + .11f * Mathf.Sin(3f * angle + .67f * height);
-                Vector3 tip = stem + ray * reach + Vector3.up * (-.58f + 1.52f * u + rng.Range(-.42f, .33f));
-                float width = reach * rng.Range(.28f, .44f);
-                Color paint = Shade(Needles, rng.Range(.77f, 1.13f) + .31f * u);
-                Vector3 span = side * width * (close ? .41f : 1.05f);
-                Spray(mesh, stem, tip, span, paint);
-                if (!close) continue;
-                Vector3 rib = Vector3.Lerp(stem, tip, .46f) - Vector3.up * (.34f * span.magnitude);
-                for (int k = 0; k < 6; k++)
+                float skirt = Mathf.SmoothStep(0f, 1f, u / .21f);
+                float reach = (.19f + (1.86f + 1.51f * skirt) * Mathf.Pow(1f - u, .81f)) * rng.Range(.72f, 1.16f);
+                float rise = -.69f + 1.48f * u + rng.Range(-.31f, .29f);
+                Vector3 tip = stem + ray * reach + Vector3.up * rise;
+                float width = reach * rng.Range(.34f, .53f) + .09f;
+                Vector3 bend = Vector3.Lerp(stem, tip, .54f) - Vector3.up * (.23f * width)
+                    + side * rng.Range(-.14f, .14f) * width;
+                Color paint = Shade(Needles, rng.Range(.77f, 1.13f) + .28f * u);
+                float sign = i % 2 == 0 ? 1f : -1f;
+                Vector3 along = (tip - stem).normalized;
+                Vector3 up = Vector3.Cross(along, side);
+                Vector3 fan = (side * sign + up * rng.Range(-.53f, .53f)) * width;
+                if (tier == 1)
                 {
-                    float t = .12f + .13f * k + shoots.Range(-.05f, .05f);
-                    Vector3 start = t < .46f ? Vector3.Lerp(stem, rib, t / .46f)
-                        : Vector3.Lerp(rib, tip, (t - .46f) / .54f);
-                    Vector3 fan = k % 2 == 0 ? side : -side;
-                    Vector3 end = start + fan * width * (1.52f - t) * shoots.Range(.79f, 1.25f)
-                        + (tip - stem) * Mathf.Min(1.02f - t, shoots.Range(.17f, .42f))
-                        + Vector3.up * width * (shoots.Range(-1.04f, -.07f) + .96f * t);
-                    Vector3 across = Vector3.Cross(Vector3.up, end - start).normalized;
-                    Spray(mesh, start, end, across * width * (.41f - t * .19f), Shade(paint, .95f + .45f * t));
+                    Spray(mesh, stem, bend, tip, fan + up * (.46f * width), paint, false);
+                    continue;
+                }
+                Vector3 start = Vector3.Lerp(stem, bend, .23f);
+                Spray(mesh, start, bend, tip, fan, paint, true);
+                Vector3 down = (side * (.24f * sign) - up * .53f) * width;
+                Spray(mesh, stem, bend, Vector3.Lerp(bend, tip, .94f), down, Shade(paint, .87f), true);
+                if (tier != 3) continue;
+                Limb(mesh, stem, bend, .013f + .02f * reach);
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector3 root = Vector3.Lerp(start, bend, shoots.Range(.48f, .96f));
+                    Vector3 end = root + (tip - bend) * shoots.Range(.51f, .87f)
+                        + side * ((k == 0 ? -1f : 1f) * width * shoots.Range(.65f, 1.08f))
+                        + Vector3.up * width * shoots.Range(-.72f, .04f);
+                    Vector3 across = Vector3.Cross(Vector3.up, end - root).normalized;
+                    Spray(mesh, root, root, end, (across + up * .32f) * width * .38f,
+                          Shade(paint, shoots.Range(.80f, 1.18f)), false);
                 }
             }
-            return mesh.Bake(close ? "Pine, near" : "Pine, distant", 1.3f);
+            return mesh.Bake("Pine, tier " + tier, 1.6f);
         }
 
         static Mesh Boulder(bool collision)

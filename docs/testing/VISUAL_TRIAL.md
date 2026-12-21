@@ -2,6 +2,8 @@
 
 [Українською](VISUAL_TRIAL_UK.md) · [Thermal stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03) · [Route](LOADED_ISLAND.md)
 
+> The current Unity build uses the [higher detail profile](UNITY_HIGH_DETAIL.md). Use those settings for the stills and keys 7–9. The earlier matching settings describe build `6cca998`.
+
 Use the two standalone Apple Silicon builds of the same revision on AC. Keep the map, seed 1701, contacts, camera and movement unchanged. The purpose is to judge whether small photographic maps and procedural foliage, water and light hold up during actual play. Owner approval remains separate.
 
 ## Six stills per engine

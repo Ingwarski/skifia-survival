@@ -1,0 +1,40 @@
+{
+  "title": "Boulder 01",
+  "author": "Rico Cilliers",
+  "source": "https://polyhaven.com/a/boulder_01",
+  "collection": "https://blog.polyhaven.com/verdant-trail/",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "redistribution": "Public domain dedication. May be modified and redistributed, including embedded in a game.",
+  "source_files": [
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
+      "sha256": "51487934db898b4c24072780a451e34eca5c02e3ada24a62bbc600bbc4019e92"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin",
+      "sha256": "7f5b06503d62bd95bfe9c6b8a354a5cc8ff04a4d271a8cf87a3e3125db4232d7"
+    }
+  ],
+  "processing": "Use reduce.cjs and meshoptimizer 0.25.0 to simplify the 66,122 original glTF triangles with UV seam preservation. Reorient, fit the local axes to the trial contact shape, invert V and recalculate smooth normals. The original sRGB diffuse map is unchanged.",
+  "materials": "Shared 1024 x 1024 photographic albedo with mipmaps, sampled in the grove shader.",
+  "dimensions_m": {"min": [-1.494, -1.118, -1.159], "max": [1.496, 1.479, 1.161]},
+  "collision": "Unchanged convex hull from IslandGrove. The scan is visual only and does not displace actors.",
+  "lod": "Shared mesh for nearby boulder cells. Distant cells keep the original procedural mesh.",
+  "files": {
+    "Boulder.bytes": {
+      "format": "SKR1, uint16 vertex and triangle counts, float32 XYZ normal UV records, uint16 indices, little endian.",
+      "vertices": 3645,
+      "triangles": 4784,
+      "bytes": 145352,
+      "sha256": "73fcf1b6d6072ef9aadf8119691df231e58ff69078de37ec14339e7ca46ec10c"
+    },
+    "BoulderAlbedo.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_diff_1k.jpg",
+      "bytes": 987467,
+      "sha256": "c38f0e918f6dc16b8d386ba3cdd89805c78320c119a1ceec85856f82b09a65b8"
+    }
+  },
+  "estimates": {"mesh_bytes_with_float_colors_and_16bit_indices": 203664, "uncompressed_rgba8_full_mip_bytes": 5592404},
+  "measured_runtime_bytes": null
+}

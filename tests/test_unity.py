@@ -41,6 +41,13 @@ class UnityTrialTests(unittest.TestCase):
                 self.assertTrue((project / f"Assets/{script}.cs").is_file())
             shaders = {p.stem for p in data.parent.glob("*.shader")}
             self.assertEqual(shaders, {"Grove", "Ground", "Sky", "Cover", "Ocean"})
+            scan = json.loads((SOURCE.parent / "scans/manifest.json").read_bytes())
+            for name in scan["files"]:
+                self.assertEqual((data.parent / "Scans" / name).read_bytes(),
+                                 (SOURCE.parent / "scans" / name).read_bytes())
+            credits = (project / "Assets/StreamingAssets/Credits.txt").read_text(encoding="utf-8")
+            for item in ("title", "source", "author", "license_url"):
+                self.assertIn(scan[item], credits)
             self.assertFalse(any(p.suffix in (".ulf", ".alf", ".pem", ".key") for p in project.rglob("*")))
             self.assertFalse((project / "Library").exists())
             for name in stage_unity.CONFIG:
@@ -85,6 +92,12 @@ class UnityTrialTests(unittest.TestCase):
             self.assertTrue(all((SOURCE / path).is_file() for path in asset["files"]))
         self.assertEqual(assets["ground_materials"]["estimates"]["triangles"], 512 * 512 * 2)
         self.assertEqual(sum(assets[k]["estimates"]["pcm_bytes"] for k in ("ambience", "footsteps")), 509952)
+        scan = json.loads((SOURCE / source["scan_register"]).read_bytes())["files"]
+        rock = assets["boulder"]["estimates"]
+        self.assertEqual(rock["triangles_per_near_instance"], scan["Boulder.bytes"]["triangles"])
+        self.assertEqual(rock["scan_input_bytes"], sum(f["bytes"] for f in scan.values()))
+        self.assertEqual(assets["ocean"]["estimates"]["bathymetry_bytes"],
+                         (FIXTURE / 'heights.r16').stat().st_size)
 
     def test_mac_identity_and_host_boundary(self):
         with TemporaryDirectory() as work, patch.dict("os.environ", {}, clear=True):

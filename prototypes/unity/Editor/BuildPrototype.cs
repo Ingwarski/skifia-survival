@@ -23,12 +23,24 @@ namespace Skifia.Prototypes
             renderer.renderingMode = RenderingMode.Forward;
             AssetDatabase.CreateAsset(renderer, "Assets/IslandForward.asset");
             var pipeline = UniversalRenderPipelineAsset.Create(renderer);
+            pipeline.supportsHDR = true;
+            // In URP 17.3 the public getter has an internal setter.
+            using (var shadowSettings = new SerializedObject(pipeline))
+            {
+                shadowSettings.FindProperty("m_SoftShadowsSupported").boolValue = true;
+                shadowSettings.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (!pipeline.supportsSoftShadows)
+                throw new InvalidOperationException("Soft shadow variants must be included");
             pipeline.msaaSampleCount = 2;
-            pipeline.supportsCameraDepthTexture = true;
+            // Wave depth comes from the terrain itself. Avoid a redundant
+            // camera depth copy on the high resolution lighting path.
+            pipeline.supportsCameraDepthTexture = false;
             pipeline.supportsCameraOpaqueTexture = false;
             pipeline.upscalingFilter = UpscalingFilterSelection.Linear;
-            pipeline.shadowDistance = 80f;
-            pipeline.shadowCascadeCount = 2;
+            pipeline.shadowDistance = 105f;
+            pipeline.shadowCascadeCount = 3;
+            pipeline.cascade3Split = new Vector2(.16f, .43f);
             pipeline.mainLightShadowmapResolution = 2048;
             AssetDatabase.CreateAsset(pipeline, "Assets/IslandURP.asset");
             GraphicsSettings.defaultRenderPipeline = pipeline;
@@ -44,6 +56,31 @@ namespace Skifia.Prototypes
             if (!lit) throw new InvalidOperationException("Missing URP Lit");
             AssetDatabase.CreateAsset(new Material(lit), "Assets/Resources/FieldLit.mat");
             EditorUtility.SetDirty(pipeline);
+            AssetDatabase.SaveAssets();
+        }
+
+        static void AddColourProfile(GameObject root)
+        {
+            // Keep overrides in a real scene asset so the build inspects
+            // exactly the same set of post-processing effects as the player.
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, "Assets/IslandLight.asset");
+            var tone = profile.Add<Tonemapping>();
+            tone.mode.Override(TonemappingMode.Neutral);
+            var colour = profile.Add<ColorAdjustments>();
+            colour.postExposure.Override(.24f);
+            colour.contrast.Override(6f);
+            colour.saturation.Override(4f);
+            var bloom = profile.Add<Bloom>();
+            bloom.threshold.Override(1.15f);
+            bloom.intensity.Override(.12f);
+            bloom.scatter.Override(.54f);
+            foreach (var component in profile.components)
+                AssetDatabase.AddObjectToAsset(component, profile);
+            EditorUtility.SetDirty(profile);
+            var volume = root.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
             AssetDatabase.SaveAssets();
         }
 
@@ -101,6 +138,7 @@ namespace Skifia.Prototypes
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             var bootstrap = new GameObject("Скіфія");
+            AddColourProfile(bootstrap);
             bootstrap.AddComponent<IslandTrial>();
             bootstrap.AddComponent<IslandRendering>();
             if (!EditorSceneManager.SaveScene(scene, Scene))

@@ -165,8 +165,26 @@ internal static class MovementProbe
         Check(!input.Guided && !input.AtStart, "Crouching interrupts the route");
     }
 
+    private static void BenchmarkModes()
+    {
+        foreach (var item in new[] { ("smoke", 1, 30), ("hour", 6, 60), ("thermal", 9, 30) })
+        {
+            string option = "--skifia-" + item.Item1;
+            var args = new[] { "player", "-logFile", "run.log", option };
+            int laps = TrialControls.Laps(TrialControls.Launch(args, true));
+            Check(laps == item.Item2 && TrialControls.FrameCap(laps) == item.Item3, option);
+            Check(TrialControls.Launch(args, false) == TrialControls.Mode.Free, "No headless route");
+            Check(TrialControls.Launch(new[]{option, "--skifia-views"}, true) == TrialControls.Mode.Invalid, "No captures in replay");
+            Check(TrialControls.Launch(new[]{option, "--skifia-hour"}, true) == TrialControls.Mode.Invalid, "One timed mode");
+        }
+        Check(TrialControls.Launch(new[]{"--skifia-views"}, true) == TrialControls.Mode.Views, "Still captures");
+        Check(TrialControls.Launch(new[]{"--skifia-other"}, true) == TrialControls.Mode.Invalid, "Unknown option");
+        Check(TrialControls.Launch(Array.Empty<string>(), true) == TrialControls.Mode.Free, "Ordinary launch");
+    }
+
     public static void Main()
     {
+        BenchmarkModes();
         Pace();
         StanceAndJump();
         Swim();

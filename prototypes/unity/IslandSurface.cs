@@ -12,7 +12,7 @@ namespace Skifia.Prototypes
                 throw new System.InvalidOperationException("Missing or incomplete island surface " + name);
             map.wrapMode = TextureWrapMode.Repeat;
             map.filterMode = FilterMode.Trilinear;
-            map.anisoLevel = 1;
+            map.anisoLevel = 4;
             return map;
         }
     }

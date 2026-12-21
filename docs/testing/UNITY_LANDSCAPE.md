@@ -2,6 +2,8 @@
 
 [Українською](UNITY_LANDSCAPE_UK.md) · [Godot comparison](GODOT_LANDSCAPE.md) · [Engine protocol](ENGINE_EVALUATION_PROTOCOL.md#eval-05) · [Inhabited island](LOADED_ISLAND.md)
 
+> The current Unity build uses the [higher detail profile](UNITY_HIGH_DETAIL.md). Use those settings for the stills and keys 7–9. The earlier matching settings describe build `6cca998`.
+
 **Unity 6000.3.30f1 · URP 17.3.0 · Seed 1701 · Private playtest**
 
 This is the second implementation of the south beach, shallows, forest and snowy pass. The owner confirmed movement in Godot. Both prototypes are ready for a matched playtest on the target Mac. The engine decision remains open.
@@ -12,7 +14,7 @@ The [first successful GitHub build](https://github.com/Ingwarski/skifia-survival
 
 The rock texture now follows steep faces. Check snow detail at the crest, branch outlines against the sky, variation between stones and repeating rows in the meadow. The new materials reuse the terrain, grain map and collision shapes.
 
-On a fresh beach with default detail, press **3, 4, 5 or 6** for a single **30, 40, 45 or 60 FPS** run respectively. Each requests VSync off and keeps the 1600 × 1000 ceiling. The requested cap is a test input. Measure presented frames independently with Metal. The normal T route remains available for free play.
+On a fresh beach with **Sharper image** off, press **3, 4, 5 or 6** for a single **30, 40, 45 or 60 FPS** run respectively. Each requests VSync off and keeps the 1600 × 1000 ceiling. The requested cap is a test input. Measure presented frames independently with Metal. The normal T route remains available for free play.
 
 The timed route controls the camera and movement for 300 seconds at 60 physics ticks per second. Esc or loss of focus ends the attempt as interrupted. Completion quits the disposable game. Each attempt writes a small CSV to the prototype’s application data directory. Run `python3 tools/check_route_log.py PATH RATE` on the file to check all 301 samples against the shared movement, view and clock limits. Missing samples, mismatched settings or a paused run invalidate the result. No player saves are read or written.
 
@@ -51,7 +53,7 @@ For a private app use the owner's **public** review certificate in the certifica
 
 Start a fresh session in each app. Repeat the beach walk, sprint, crouch, stand, dive and turn toward the trees. Try both control modes and check the view after switching away and resuming. Relaunch for the guided route. Watch the snow line, tree silhouettes, surf and seams while turning. Rounded trunk ends, grain, lighting, noise and controller contacts can differ between engines. Compare them on the Mac.
 
-The unscored trial requests Metal, URP Forward, 2× MSAA, FXAA, a 1600 × 1000 scene ceiling and output-resolution controls. **Sharper image** raises the ceiling to 1920 × 1200. The app requests 30 FPS in play and 10 while paused with a 60 Hz simulation. Losing focus pauses the session. The trial ends after 15 minutes of simulation. It starts fresh, with no world saves.
+The unscored trial requests Metal, URP Forward, 2× MSAA, FXAA, a 1600 × 1000 scene ceiling and output-resolution controls. **Sharper image** is on by default and raises the ceiling to 1920 × 1200. The app requests 30 FPS in play and 10 while paused with a 60 Hz simulation. Losing focus pauses the session. The trial ends after 15 minutes of simulation. It starts fresh, with no world saves.
 
 Before a native run require 5 continuous minutes at nominal thermal state, green memory pressure and room for peak additional writes. Keep the working Godot app. Run only one candidate at a time and cool down between them. Follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03). The 10 GB ceiling applies to installed content. The frame cap cannot measure heat.
 

@@ -9,11 +9,13 @@ if __package__:
     from .check_replay import Trial
     from .field_data import prepare
     from .stage_surfaces import stage_surfaces
+    from .stage_boulder import stage_boulder
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
     from field_data import prepare
     from stage_surfaces import stage_surfaces
+    from stage_boulder import stage_boulder
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,12 +65,13 @@ def stage(destination):
              "samples": [trial.reference(i * 60) for i in range(301)]}
     (editor / "route.json").write_text(json.dumps(route), encoding="utf-8")
     surfaces = stage_surfaces(assets / "Resources/Surfaces")
+    scans = stage_boulder(assets / "Resources/Scans")
     notices = destination / "Assets/StreamingAssets"
     copy(ROOT / "LICENSE", notices / "LICENSE.txt")
     (notices / "Credits.txt").write_text(
         "Скіфія · Prototype A · Ingwarski\nhttps://github.com/Ingwarski/skifia-survival\n"
         "Terrain, procedural forms, textures and sound adapted for Unity. CC BY 4.0\n"
-        "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n" + surfaces,
+        "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n" + surfaces + "\n" + scans,
         encoding="utf-8")
 
 

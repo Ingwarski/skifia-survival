@@ -233,6 +233,7 @@ if __name__ == "__main__":
     check_guide("UNITY_LANDSCAPE")
     check_guide("LOADED_ISLAND")
     check_guide("VISUAL_TRIAL")
+    check_guide("UNITY_HIGH_DETAIL")
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

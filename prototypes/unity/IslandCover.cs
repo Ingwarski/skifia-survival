@@ -4,11 +4,12 @@ using UnityEngine.Rendering;
 
 namespace Skifia.Prototypes
 {
-    // The moving square is strictly decorative. A 12 m edge enters at least
-    // 24 m away, outside the shader's fade. Reuse its lists on the next edge.
+    // Decorative cover. The nearest root on a new edge is 24 m away.
+    // Distance tests use the closest point in each cell, never its centre.
     internal sealed class IslandCover
     {
         const int Side = 12, Samples = 432;
+        const float NearRange = 12f, FarRange = 23f;
         enum Kind { Grass, Fern, Bloom, Pebbles, Wrack, Count }
 
         sealed class Batch
@@ -30,6 +31,7 @@ namespace Skifia.Prototypes
         readonly IslandLandscape land;
         readonly Material material;
         readonly Mesh[] meshes = new Mesh[(int)Kind.Count];
+        readonly Mesh sward;
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
         readonly Stack<Cell> free = new Stack<Cell>();
         readonly List<Vector2Int> expired = new List<Vector2Int>();
@@ -40,7 +42,9 @@ namespace Skifia.Prototypes
         {
             this.land = land;
             material = new Material(Resources.Load<Shader>("Cover")) { enableInstancing = true };
+            material.SetVector("_CoverRanges", new Vector4(NearRange, FarRange, 0, 0));
             for (int i = 0; i < meshes.Length; i++) meshes[i] = Model((Kind)i);
+            sward = Model(Kind.Grass, true);
         }
 
         public void UpdateFocus(Vector3 position, float seconds)
@@ -74,14 +78,21 @@ namespace Skifia.Prototypes
 
             material.SetFloat("_BreezeSeconds", seconds);
             var draw = new RenderParams(material) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
-            foreach (Cell cell in cells.Values)
+            foreach (var pair in cells)
+            {
+                float dx = Mathf.Max(0, Mathf.Abs(position.x - (pair.Key.x + .5f) * Side) - Side * .5f);
+                float dz = Mathf.Max(0, Mathf.Abs(position.z + (pair.Key.y + .5f) * Side) - Side * .5f);
+                float d2 = dx * dx + dz * dz;
+                if (d2 >= FarRange * FarRange) continue;
                 for (int i = 0; i < meshes.Length; i++)
                 {
-                    Batch batch = cell.Batches[i];
+                    Batch batch = pair.Value.Batches[i];
                     if (batch.Poses.Count == 0) continue;
+                    Mesh model = i == (int)Kind.Grass && d2 < NearRange * NearRange ? sward : meshes[i];
                     draw.matProps = batch.Block;
-                    Graphics.RenderMeshInstanced(draw, meshes[i], 0, batch.Poses);
+                    Graphics.RenderMeshInstanced(draw, model, 0, batch.Poses);
                 }
+            }
         }
 
         void Populate(Vector2Int id)
@@ -100,21 +111,28 @@ namespace Skifia.Prototypes
             var rng = new IslandStream(1701 + id.x * 1543 + id.y * 7919);
             for (int i = 0; i < Samples; i++)
             {
-                float x = (id.x + rng.Unit()) * Side;
-                float south = (id.y + rng.Unit()) * Side;
+                // Three independently jittered candidates per square metre limit
+                // accidental bald spots. Large gaps follow the growth field below.
+                float x = id.x * Side + i % Side + rng.Unit();
+                float south = id.y * Side + i / Side % Side + rng.Unit();
                 int biome = land.ClassAt(x, -south);
                 if (biome != 1 && biome != 2 && biome != 3 && biome != 6) continue;
                 float h = land.HeightAt(x, -south);
                 if (h < -.12f) continue;
-                float patch = .5f + .22f * Mathf.Sin(x * .88f + Mathf.Sin(south * .68f))
-                    + .19f * Mathf.Sin(1.51f * south - x * .32f) + .09f * Mathf.Cos(x * 3.7f + south * 3.1f);
+                float pocket = Mathf.Sin(.51f * x - .33f * south + 1.27f * Mathf.Sin(.61f * south + .17f * x));
+                float patch = .5f + .22f * pocket + .18f * Mathf.Sin(1.51f * south - x * .32f + pocket)
+                    + .10f * Mathf.Cos(x * 3.7f + south * 3.1f);
                 float roll = rng.Unit();
-                float scale = rng.Range(.58f, 1.36f) * (.53f + patch);
+                float scale = rng.Range(.76f, 1.24f) * (.66f + .67f * patch);
                 Kind kind = Kind.Grass;
-                var tint = new Color(.185f, .245f, .058f);
+                var tint = new Color(.171f, .258f, .061f);
                 if (biome == 1)
                 {
-                    if (h > 1.5f && patch > .62f && roll < .49f) tint = new Color(.63f, .455f, .184f);
+                    if (h > 1.5f && patch > .62f && roll < .49f)
+                    {
+                        scale *= .76f;
+                        tint = new Color(.504f, .395f, .163f);
+                    }
                     else if (h > .12f && h < .67f && roll < .23f * patch)
                     {
                         kind = Kind.Wrack;
@@ -129,27 +147,43 @@ namespace Skifia.Prototypes
                 }
                 else
                 {
-                    if (roll > patch * 1.36f) continue;
-                    if (biome == 6) tint = new Color(.34f, .243f, .088f);
+                    float fertility = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.07f, .53f, patch));
+                    if (roll > .12f + .88f * fertility) continue;
+                    if (biome == 6)
+                    {
+                        tint = new Color(.33f, .246f, .095f);
+                        scale *= .82f;
+                    }
                     else if (biome == 3)
                     {
-                        tint = new Color(.128f, .19f, .045f);
-                        if (roll < .107f * patch) kind = Kind.Fern;
+                        tint = new Color(.12f, .18f, .045f);
+                        if (roll < .19f * patch) kind = Kind.Fern;
+                        else scale *= .83f;
                     }
-                    else if (roll < .038f * patch) kind = Kind.Bloom;
+                    else if (roll < .052f * patch) kind = Kind.Bloom;
+                    else if (pocket > .62f && roll < .072f) kind = Kind.Fern;
+                    if (kind == Kind.Fern) tint = new Color(.105f, .236f, .057f);
                 }
                 Batch batch = cell.Batches[(int)kind];
                 if (kind == Kind.Grass || kind == Kind.Bloom)
                 {
-                    // Reuse the scatter roll for dry tips near the patch edges.
-                    float straw = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.34f, .92f, .68f * (1f - patch) + roll * .54f));
-                    tint.r *= Mathf.Lerp(.77f, 1.43f, straw);
-                    tint.g *= Mathf.Lerp(.96f, .86f, straw);
-                    tint.b *= Mathf.Lerp(1.08f, .72f, straw);
+                    // Dry edges and greener hollow centres follow the same patch.
+                    float straw = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.34f, .88f, 1f - patch + .18f * roll));
+                    tint.r *= Mathf.Lerp(.78f, 1.57f, straw);
+                    tint.g *= Mathf.Lerp(.97f, .88f, straw);
+                    tint.b *= Mathf.Lerp(1.05f, .81f, straw);
                 }
-                Quaternion spin = Quaternion.AngleAxis(-360f * rng.Unit(), Vector3.up);
+                // Tip the whole root spread onto its local ground plane. HeightAt
+                // samples the same triangles as the collider, including tile seams.
+                const float step = .35f;
+                Vector3 normal = new Vector3(land.HeightAt(x - step, -south) - land.HeightAt(x + step, -south),
+                    step * 2f, land.HeightAt(x, -south - step) - land.HeightAt(x, -south + step));
+                if (normal.sqrMagnitude > .75f) continue;
+                Quaternion spin = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.AngleAxis(-360f * rng.Unit(), Vector3.up);
                 batch.Poses.Add(Matrix4x4.TRS(new Vector3(x, h, -south), spin, Vector3.one * scale));
-                batch.Colors.Add(tint * rng.Range(.62f, 1.22f));
+                tint *= rng.Range(.72f, 1.18f);
+                tint.a = rng.Unit();
+                batch.Colors.Add(tint);
             }
             foreach (Batch batch in cell.Batches)
                 if (batch.Colors.Count != 0) batch.Block.SetVectorArray("_CoverTint", batch.Colors);
@@ -164,95 +198,174 @@ namespace Skifia.Prototypes
             mesh.Face(a, b, c);
         }
 
-        static void Grass(PlantMesh mesh)
+        static void Grass(PlantMesh mesh, bool near)
         {
-            for (int i = 0; i < 15; i++)
+            // Both meshes start with identical tall blades. The near mesh also
+            // carries short, spreading leaves whose UV.x selects the earlier fade.
+            var rng = new IslandStream(1701);
+            for (int i = 0; i < (near ? 48 : 24); i++)
             {
-                float angle = i * 2.39996f;
-                Vector3 ray = PlantMesh.Ray(angle);
-                Vector3 side = Vector3.Cross(Vector3.up, ray) * (.009f + .0035f * Mathf.Cos(i * 1.9f));
-                float fan = .5f + .5f * Mathf.Sin(i * 4.32f);
-                // Three loose fans per instance, reflected in local Z as in the tree mesh.
-                Vector3 anchor = i >= 10 ? new Vector3(-.18f, 0, -.12f) :
-                    i >= 5 ? new Vector3(.21f, 0, .052f) : Vector3.zero;
-                Vector3 root = anchor + ray * (.021f + .105f * fan) - Vector3.up * .061f;
-                float length = .38f - .17f * fan + .072f * Mathf.Sin(i * 3.5f);
-                Vector3 bend = ray * (.07f + .16f * fan) + new Vector3(.042f, 0, -.017f);
-                Vector3 mid = root + Vector3.up * (length * (.59f + .42f * fan)) + bend * .29f;
-                mid += side * (Mathf.Sin(angle * 1.45f) * 1.28f);
-                Vector3 tip = root + Vector3.up * length + bend;
-                int a = mesh.Point(root - side, new Color(.24f, .24f, .209f, .34f));
-                mesh.Point(root + side, new Color(.31f, .31f, .27f, .66f));
-                mesh.Point(mid - side * .72f, new Color(.64f, .64f, .557f, .34f));
-                mesh.Point(mid + side * .72f, new Color(.88f, .88f, .766f, .66f));
-                mesh.Point(tip, new Color(1f, 1f, .87f, .5f));
+                bool under = i >= 24;
+                int clump = i % 6;
+                Vector3 anchor = PlantMesh.Ray(clump * 2.4f) * (.074f * clump);
+                Vector3 ray = PlantMesh.Ray(2.39996f * i + rng.Range(-.4f, .4f));
+                float splay = rng.Unit();
+                float reach = (under ? .20f : .38f) * rng.Range(.78f, 1.23f);
+                Vector3 root = anchor + ray * (.016f + .082f * splay) - Vector3.up * .048f;
+                Vector3 side = Vector3.Cross(Vector3.up, ray) * rng.Range(.005f, .012f);
+                Vector3 bend = ray * (reach * (.13f + .48f * splay)) + new Vector3(.033f, 0, -.012f);
+                Vector3 mid = root + Vector3.up * (reach * .65f) + bend * .26f;
+                Vector3 tip = root + Vector3.up * (reach * (1f - .52f * splay * splay)) + bend;
+                Vector3 twist = side * .68f + ray * rng.Range(-.005f, .005f);
+                float v = rng.Range(.69f, 1.15f);
+                float gold = rng.Unit() > .86f ? 1.52f : 1f;
+                Vector2 layer = under ? Vector2.right : Vector2.zero;
+                int a = mesh.Point(root - side, new Color(.135f, .18f, .16f, .34f), layer);
+                mesh.Point(root + side, new Color(.19f, .24f, .22f, .66f), layer);
+                mesh.Point(mid - twist, new Color(.58f * v, .71f * v, .62f * v, .34f), layer);
+                mesh.Point(mid + twist, new Color(.87f * v, .92f * v, .78f * v, .66f), layer);
+                mesh.Point(tip, new Color(1.19f * v * gold, 1.09f * v, .78f * v, .5f), layer);
                 mesh.Face(a, a + 1, a + 2);
                 mesh.Face(a + 2, a + 1, a + 3);
                 mesh.Face(a + 2, a + 3, a + 4);
             }
         }
 
-        static Mesh Model(Kind kind)
+        static void Fern(PlantMesh mesh)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 ray = PlantMesh.Ray(i * 2.4f);
+                Vector3 side = Vector3.Cross(Vector3.up, ray);
+                float reach = .34f + .146f * Mathf.Cos(3.5f * i);
+                Vector3 root = ray * .045f - Vector3.up * .048f;
+                int last = -1;
+                for (int j = 0; j <= 6; j++)
+                {
+                    float t = j / 6f;
+                    Vector3 p = root + ray * (reach * t * (.55f + .45f * t))
+                        + Vector3.up * (t * (.88f - (.51f + .42f * reach) * t));
+                    Vector3 edge = side * (.0075f - .005f * t);
+                    var stem = new Color(.29f + t, .37f + .65f * t, .21f + .63f * t, .5f);
+                    int a = mesh.Point(p - edge, stem);
+                    mesh.Point(p + edge, stem);
+                    if (last >= 0)
+                    {
+                        mesh.Face(last, last + 1, a);
+                        mesh.Face(a, last + 1, a + 1);
+                    }
+                    last = a;
+                    if (j == 0 || j == 6) continue;
+                    // Pairs of leaflets follow the curved spine, drooping at the rim.
+                    float size = Mathf.Sin(t * Mathf.PI) * (.17f - .07f * t);
+                    Vector3 vein = ray * .025f + Vector3.up * (.043f - .072f * t);
+                    Vector3 lift = ray * (.042f + size * .22f) + Vector3.up * (.07f - .119f * t);
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        Vector3 tip = p + lift + side * (size * k) + vein * (.34f * k);
+                        Vector3 mid = (p + tip) * .5f + Vector3.up * .02f;
+                        int b = mesh.Point(p, new Color(.26f, .39f, .26f, .5f));
+                        mesh.Point(mid - vein, new Color(.47f, .71f, .56f, .34f));
+                        mesh.Point(mid + vein, new Color(.78f, .89f, .77f, .66f));
+                        mesh.Point(tip, new Color(1.19f, 1.07f, .81f, .5f));
+                        mesh.Face(b, b + 1, b + 2);
+                        mesh.Face(b + 2, b + 1, b + 3);
+                    }
+                }
+            }
+        }
+
+        static void Flowers(PlantMesh mesh)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                Vector3 ray = PlantMesh.Ray(j * 2.4f);
+                Vector3 side = Vector3.Cross(Vector3.up, ray);
+                Vector3 root = ray * (.036f * j) - Vector3.up * .037f;
+                Vector3 head = root + ray * (.094f + .025f * j) + Vector3.up * (.49f + .072f * Mathf.Sin(j * 4.2f));
+                Blade(mesh, root, side * .006f, head, 1f, .5f);
+                Blade(mesh, root, ray * .006f, head, 1f, .5f);
+                var centre = new Color(.99f, .45f, .032f, .84f);
+                var petal = new Color(.93f, .89f, .78f, 1f);
+                Vector3 up = (Vector3.up + ray * .52f).normalized;
+                Vector3 axis = Vector3.Cross(side, up);
+                float r = .034f - .004f * j;
+                int disc = mesh.Point(head + up * .005f, centre);
+                for (int i = 0; i < 8; i++)
+                {
+                    float angle = i * Mathf.PI / 4;
+                    Vector3 dir = axis * Mathf.Cos(angle) + side * Mathf.Sin(angle);
+                    Vector3 rim = head + dir * r + up * (.009f + .004f * Mathf.Sin(i * 2.1f));
+                    Vector3 edge = Vector3.Cross(up, dir) * (r * .24f);
+                    int a = mesh.Point(head + dir * (r * .36f), petal);
+                    mesh.Point(rim - edge, petal);
+                    mesh.Point(rim + edge, petal);
+                    mesh.Face(a, a + 1, a + 2);
+                    // Small conical disc bridges the bases of the eight petals.
+                    float next = angle + Mathf.PI / 4;
+                    mesh.Point(head + dir * (r * .36f), centre);
+                    mesh.Point(head + (axis * Mathf.Cos(next) + side * Mathf.Sin(next)) * (r * .36f), centre);
+                    mesh.Face(disc, a + 3, a + 4);
+                }
+            }
+        }
+
+        static Mesh Model(Kind kind, bool near = false)
         {
             var mesh = new PlantMesh();
             if (kind == Kind.Pebbles)
             {
                 for (int k = 0; k < 3; k++)
                 {
-                    var p = new Vector3(.079f * k, -.034f, -.063f * (k % 2));
+                    var p = new Vector3(.099f * k, -.014f, -.113f * (k % 2));
                     float r = .079f - k * .02f;
+                    int crown = mesh.Point(p + new Vector3(.13f, .75f, -.07f) * r, new Color(1f, .94f, .9f, 0));
                     for (int i = 0; i < 6; i++)
                     {
-                        var s = new Vector3(r, 0, r * .84f);
-                        Vector3 a = Vector3.Scale(s, PlantMesh.Ray(i * Mathf.PI / 3));
-                        Vector3 b = Vector3.Scale(s, PlantMesh.Ray((i + 1) * Mathf.PI / 3));
-                        Blade(mesh, p + (a + b) * .5f, (a - b) * .5f, p + Vector3.up * r, .92f, 0);
+                        Vector3 ray = PlantMesh.Ray(i * Mathf.PI / 3);
+                        ray.z *= .75f;
+                        ray *= r * (1f + .12f * Mathf.Cos(k + i * 2.4f));
+                        mesh.Point(p + ray, new Color(.26f, .24f, .22f, 0));
+                        mesh.Point(p + ray * .79f + Vector3.up * (.47f * r), new Color(.83f, .82f, .78f, 0));
+                    }
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int a = crown + 1 + i * 2, b = crown + 1 + (i + 1) % 6 * 2;
+                        mesh.Face(a, b, a + 1);
+                        mesh.Face(b, b + 1, a + 1);
+                        mesh.Face(a + 1, b + 1, crown);
                     }
                 }
             }
             else if (kind == Kind.Wrack)
             {
-                for (int i = 0; i < 7; i++)
+                for (int i = 0; i < 3; i++)
                 {
-                    var twig = new Vector3(.13f + i * .023f, 0, -Mathf.Sin(i * 2.4f) * .093f);
-                    Blade(mesh, -twig * .42f, new Vector3(0, .015f, -.018f), twig, .85f, 0);
+                    int last = -1;
+                    for (int j = 0; j < 4; j++)
+                    {
+                        float wave = Mathf.Sin(i * 1.76f + j * 2.3f);
+                        var p = new Vector3(.083f * j - .037f * i, .008f + .005f * wave, i * .042f + wave * .028f);
+                        var side = new Vector3(.002f, .007f * wave, .016f - .003f * j);
+                        int a = mesh.Point(p - side, new Color(.74f, .78f, .66f, 0));
+                        mesh.Point(p + side, new Color(.96f, .97f, .87f, 0));
+                        if (last >= 0)
+                        {
+                            mesh.Face(last, last + 1, a);
+                            mesh.Face(a, last + 1, a + 1);
+                        }
+                        last = a;
+                    }
                 }
             }
             else if (kind == Kind.Fern)
-            {
-                for (int i = 0; i < 7; i++)
-                {
-                    Vector3 ray = PlantMesh.Ray(i * 2.4f);
-                    Vector3 side = Vector3.Cross(Vector3.up, ray);
-                    Vector3 root = ray * (.065f * Mathf.Sin(4.32f * i)) - Vector3.up * .052f;
-                    Vector3 bend = ray * .42f + Vector3.up * (.225f + .089f * Mathf.Cos(i * 3.5f));
-                    Blade(mesh, root, side * .012f, root + bend, .98f, .5f);
-                    for (int j = 0; j < 4; j++)
-                    {
-                        Vector3 p = root + bend * (j * .17f + .22f);
-                        Vector3 wing = side * (.15f - .023f * j);
-                        Vector3 lift = Vector3.up * (.07f - .028f * j);
-                        Blade(mesh, p, bend * .075f, p + wing + bend * .26f + lift, .87f, .5f);
-                        Blade(mesh, p, bend * .075f, p - wing + bend * .18f + lift, .87f, .5f);
-                    }
-                }
-            }
+                Fern(mesh);
             else
             {
-                Grass(mesh);
-                if (kind == Kind.Bloom)
-                    for (int j = 0; j < 3; j++)
-                    {
-                        var head = new Vector3(.09f * (j - 1), .325f + .088f * Mathf.Sin(j * 4.2f), -j * .031f);
-                        Blade(mesh, Vector3.down * .03f, new Vector3(.006f, 0, -.003f), head, .84f, .5f);
-                        for (int i = 0; i < 6; i++)
-                        {
-                            Vector3 petal = (PlantMesh.Ray(i * Mathf.PI / 3) + Vector3.up * .51f) * .031f;
-                            Blade(mesh, head + petal, Vector3.Cross(Vector3.up, petal) * .42f, head, .95f, 1f);
-                        }
-                    }
+                Grass(mesh, near);
+                if (kind == Kind.Bloom) Flowers(mesh);
             }
-            return mesh.Bake(kind.ToString(), .25f);
+            return mesh.Bake(near ? "Short and tall grass" : kind.ToString(), .31f);
         }
     }
 }

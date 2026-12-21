@@ -10,3 +10,5 @@
 Credit original CC BY material to Ingwarski, Скіфія, with a link to [the project](https://github.com/Ingwarski/skifia-survival) and the license. Indicate changes. Record each imported asset's origin, version, permissions and required notices before committing or distributing it.
 
 The [shared surface register](prototypes/surfaces/manifest.json) lists the original 1K diffuse maps used by both visual trials. These maps are [CC0 1.0](https://polyhaven.com/license). The project credits Charlotte Baglioni for [Leafy Grass](https://polyhaven.com/a/leafy_grass), Dario Barresi and Rico Cilliers for [Rock Face 03](https://polyhaven.com/a/rock_face_03), Rob Tuytel for [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) and Dimitrios Savva for [Pine Bark](https://polyhaven.com/a/pine_bark).
+
+The [scan register](prototypes/scans/manifest.json) records the Unity near-field adaptation of [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers. Its scanned geometry and albedo are [CC0 1.0](https://polyhaven.com/license). The procedural collision shape remains separate.

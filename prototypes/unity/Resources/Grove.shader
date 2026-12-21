@@ -4,7 +4,9 @@ Shader "Skifia/Grove"
     {
         [HideInInspector] _BreezeSeconds ("Island time", Float) = 0
         [NoScaleOffset] _StoneTex ("Stone", 2D) = "white" {}
+        [NoScaleOffset] _BoulderAlbedo ("Scanned boulder", 2D) = "white" {}
         [NoScaleOffset] _BarkTex ("Pine bark", 2D) = "white" {}
+        [NoScaleOffset] _SprigTex ("Sprig", 2D) = "white" {}
     }
     SubShader
     {
@@ -19,8 +21,12 @@ Shader "Skifia/Grove"
         CBUFFER_END
         TEXTURE2D(_StoneTex);
         SAMPLER(sampler_StoneTex);
+        TEXTURE2D(_BoulderAlbedo);
+        SAMPLER(sampler_BoulderAlbedo);
         TEXTURE2D(_BarkTex);
         SAMPLER(sampler_BarkTex);
+        TEXTURE2D(_SprigTex);
+        SAMPLER(sampler_SprigTex);
 
         struct Attributes
         {
@@ -51,9 +57,9 @@ Shader "Skifia/Grove"
             float2 seed = frac(origin * float2(0.1591, 0.4187));
             float3 pos = v.positionOS;
             o.uv = v.uv;
-            // Only the drawable shell changes shape. Pack projection weights
-            // in the same interpolator used for needle cutouts on the trees.
-            if (v.color.a < 0.12)
+            // Distant stones use triplanar weights. Keep the scanned mesh
+            // positions and texture coordinates intact on the near tier.
+            if (v.color.a < 0.02)
             {
                 pos.x -= (0.035 + 0.085 * seed.y) * smoothstep(0.64, 1.17, o.model.x + 0.47 * o.model.z);
                 pos.y -= 0.095 * seed.x * smoothstep(0.4, 1.32, o.model.y - 0.46 * o.model.z);
@@ -62,17 +68,22 @@ Shader "Skifia/Grove"
                 o.uv = axis.xy / max(axis.x + axis.y + axis.z, 0.0001);
                 o.model.xz += 6.0 * seed;
             }
-            else if (v.color.a < 0.5) o.uv = seed;
-            if (v.color.a > 0.5)
+            if (v.color.a >= 0.12)
             {
+                if (v.color.a < 0.5) o.uv = seed;
+                // Apply the same branch warp to the supporting wood and the
+                // needles. The lower trunk meets its stationary capsule.
                 float crown = frac(dot(origin, float2(0.2541,0.6181)));
                 float radius = length(pos.xz);
-                pos.xz *= lerp(0.81, 1.16, crown) + dot(o.model.xz, seed - 0.5) * 0.064;
-                pos.y += (0.5 - crown) * radius * 0.40 + dot(o.model.xz, seed - 0.5) * 0.29;
+                float weight = smoothstep(0.22, 1.15, radius);
+                float leader = smoothstep(2.4, 13.2, pos.y);
+                pos.xz *= 1.0 + weight * (lerp(-0.12, 0.17, crown) + dot(o.model.xz, seed - 0.5) * 0.062);
+                pos.y += weight * ((0.5 - crown) * radius * 0.38 + dot(o.model.xz, seed - 0.5) * 0.25);
+                pos.xz += (seed - 0.5) * leader * leader * 0.93;
                 float3 world = TransformObjectToWorld(pos);
                 float phase = dot(world.xz, float2(0.34,-0.21)) + _BreezeSeconds * 1.4;
                 float gust = sin(phase) + 0.29 * sin(phase * 2.56 + world.y * 1.6);
-                o.world = world + float3(1,0.18,-0.35) * (smoothstep(0.14,2.45,radius) * 0.068 * gust);
+                o.world = world + float3(1,0.18,-0.35) * ((weight * 0.086 + leader * 0.052) * gust);
             }
             else o.world = TransformObjectToWorld(pos);
             o.clipPos = TransformWorldToHClip(o.world);
@@ -99,12 +110,22 @@ Shader "Skifia/Grove"
                         lerp(Speck(cell + float2(0,1)), Speck(cell + 1), f.x), f.y);
         }
 
-        // Share wind and the needle silhouette across the color, depth and shadow passes.
+        // One filtered lookup and the same cutoff for the three passes.
+        // The mip-averaged coverage is about one third across the full sprig.
+        half3 Foliage(Varyings i)
+        {
+            half4 fan = SAMPLE_TEXTURE2D(_SprigTex, sampler_SprigTex, i.uv);
+            clip(fan.a - 0.31h);
+            return fan.rgb * (1.66h / max(fan.a, 0.16h));
+        }
+
         half3 Pigment(Varyings i)
         {
             float3 paint = i.color.rgb;
+            if (i.color.a > 0.5) return paint * Foliage(i);
+            if (i.color.a >= 0.02 && i.color.a < 0.12)
+                return SAMPLE_TEXTURE2D(_BoulderAlbedo, sampler_BoulderAlbedo, i.uv).rgb * 1.1h;
             float detail = 1 - smoothstep(12, 57, distance(_WorldSpaceCameraPos, i.world));
-            float footprint = fwidth(i.uv.x) + 0.23 * fwidth(i.uv.y);
             if (detail <= 0) return paint;
             float2 p = i.model.xz + float2(0.51,-0.87) * i.model.y;
             if (i.color.a < 0.12)
@@ -128,7 +149,7 @@ Shader "Skifia/Grove"
                 float lichen = smoothstep(0.13, 0.31, mineral + 0.38 * flecks - 0.10 * exposure);
                 paint = lerp(paint, float3(0.101, 0.115, 0.043), lichen * detail * 0.81);
             }
-            else if (i.color.a < 0.5)
+            else if (i.color.a < 0.32)
             {
                 // Mirror Godot's V axis, including the per-instance offset.
                 float2 bark = float2(atan2(i.model.x, i.model.z) / 6.2831853, 0.5 * i.model.y)
@@ -141,30 +162,12 @@ Shader "Skifia/Grove"
                 float dry = smoothstep(0.02, 1.14, i.model.y);
                 paint = lerp(paint, plates * lerp(float3(0.42, 0.57, 0.36), float3(0.9,0.9,0.9), dry), detail * 0.94);
             }
-            else
-            {
-                float shoulder = i.uv.y > 0 ? 0.37 : 0.59;
-                float envelope = min(i.uv.x / shoulder, (1 - i.uv.x) / (1 - shoulder));
-                float edge = abs(i.uv.y) / max(envelope, 0.001);
-                float buds = Grain(p * 11) - 0.5;
-                float stem = i.uv.x - abs(i.uv.y) * (0.16 + i.uv.x * 0.19);
-                float clusters = 1 - abs(2 * frac(stem * (6.2 + 1.8 * i.uv.x) + shoulder + buds * 0.58) - 1);
-                float needles = 0.5 - abs(2 * frac(stem * 39 + buds * 1.28 + 0.72 * clusters) - 1);
-                float fine = 1 - smoothstep(0.012,0.045,footprint);
-                float outline = max(0.075, 0.18 + 0.96 * clusters + 0.27 * buds + 0.81 * fine * needles);
-                clip(lerp(1.001, outline, detail) - edge);
-                float twig = 1 - smoothstep(0,0.085,edge);
-                paint *= 1 + detail * (0.56 * fine * needles + 0.76 * buds + 0.26 * edge);
-                paint *= lerp(float3(0.79, 0.83, 0.93), float3(1.18, 1.12, 0.81), i.uv.x);
-                paint = lerp(paint, float3(0.071,0.048,0.025), twig * detail * fine);
-                paint += float3(0.029, 0.043, 0.003) * detail * smoothstep(0.68, 0.96, i.uv.x);
-            }
             return paint;
         }
 
         half4 DepthFragment(Varyings i) : SV_Target
         {
-            Pigment(i);
+            if (i.color.a > 0.5) Foliage(i);
             return 0;
         }
         ENDHLSL
@@ -184,12 +187,20 @@ Shader "Skifia/Grove"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             half4 GroveFragment(Varyings i, FRONT_FACE_TYPE front : FRONT_FACE_SEMANTIC) : SV_Target
             {
+                half3 paint = Pigment(i);
                 half3 n = normalize(i.normal) * IS_FRONT_VFACE(front, 1, -1);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half facing = dot(n, sun.direction);
-                half diffuse = saturate(facing) + (i.color.a > 0.5 ? 0.17 * saturate(-facing) : 0);
+                half diffuse = saturate(facing);
+                if (i.color.a > 0.5)
+                {
+                    // A spray wraps around its stem. Approximate that soft
+                    // response instead of lighting the supporting strip flat.
+                    diffuse = 0.19h + 0.54h * saturate(facing) + 0.32h * saturate(-facing);
+                    n = n * 0.54h + half3(0, 0.46h, 0);
+                }
                 half3 light = EvaluateAmbientProbeSRGB(n) + sun.color * diffuse * sun.shadowAttenuation;
-                return half4(MixFog(Pigment(i) * light, i.fog), 1);
+                return half4(MixFog(paint * light, i.fog), 1);
             }
             ENDHLSL
         }

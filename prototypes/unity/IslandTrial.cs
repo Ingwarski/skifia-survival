@@ -8,7 +8,7 @@ namespace Skifia.Prototypes
         readonly IslandDisplay hud = new IslandDisplay();
         RouteLog trial;
         FieldRun outing;
-        bool hourPending;
+        int pendingLaps;
         IslandViews review;
         int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
@@ -32,22 +32,21 @@ namespace Skifia.Prototypes
             hud.Quit = () => Application.Quit();
             hud.Resume = () => Pause(false);
             bool player = !Application.isBatchMode && !Application.isEditor;
-            var args = System.Environment.GetCommandLineArgs();
-            bool hour = player && System.Array.IndexOf(args, "--skifia-hour") >= 0;
-            if (player && System.Array.IndexOf(args, "--skifia-views") >= 0)
+            var mode = TrialControls.Launch(System.Environment.GetCommandLineArgs(), player);
+            if (mode == TrialControls.Mode.Invalid)
             {
-                if (hour)
-                {
-                    Application.Quit(1);
-                    return;
-                }
+                Application.Quit(1);
+                return;
+            }
+            if (mode == TrialControls.Mode.Views)
+            {
                 review = new IslandViews(world, coast);
                 Cursor.visible = false;
                 StartCoroutine(review.Record());
                 return;
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
-            hourPending = hour;
+            pendingLaps = TrialControls.Laps(mode);
         }
 
         void Capture()
@@ -83,9 +82,10 @@ namespace Skifia.Prototypes
 
         void StartOuting(int laps)
         {
-            if (!controls.CanMeasure || hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
+            if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = laps == 6 ? 60 : 30;
+            Application.targetFrameRate = TrialControls.FrameCap(laps);
+            Debug.Log($"SKIFIA_HIGH laps={laps} fps={Application.targetFrameRate} vsync={QualitySettings.vSyncCount} driver={SystemInfo.graphicsDeviceType}");
             hud.Diagnostics = true;
             try { outing = new FieldRun(transform, world, coast, laps, true); }
             catch (System.Exception error)
@@ -97,9 +97,9 @@ namespace Skifia.Prototypes
 
         void Pause(bool value)
         {
-            if (value && hourPending)
+            if (value && pendingLaps > 0)
             {
-                hourPending = false;
+                pendingLaps = 0;
                 Application.Quit(1);
                 return;
             }
@@ -136,7 +136,7 @@ namespace Skifia.Prototypes
                 if (!focused) Application.Quit(1);
                 return;
             }
-            if (focused && hourPending && controls.Paused) Pause(false);
+            if (focused && pendingLaps > 0 && controls.Paused) Pause(false);
             if (!focused && coast != null && !Application.isBatchMode) Pause(true);
         }
 
@@ -158,7 +158,7 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             if (Down(KeyCode.Escape)) Pause(!controls.Paused);
-            if (!hourPending && !controls.Paused && trial == null && outing == null)
+            if (pendingLaps == 0 && !controls.Paused && trial == null && outing == null)
             {
                 int rate = Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
                            Down(KeyCode.Alpha5) ? 45 : Down(KeyCode.Alpha6) ? 60 : 0;
@@ -201,10 +201,11 @@ namespace Skifia.Prototypes
         void FixedUpdate()
         {
             if (review != null || controls.Paused) return;
-            if (hourPending && controls.Tick >= 120)
+            if (pendingLaps > 0 && controls.Tick >= 120)
             {
-                hourPending = false;
-                if (Application.isFocused && outing == null && trial == null) StartOuting(6);
+                int laps = pendingLaps;
+                pendingLaps = 0;
+                if (Application.isFocused && outing == null && trial == null) StartOuting(laps);
                 if (outing == null)
                 {
                     Application.Quit(1);
