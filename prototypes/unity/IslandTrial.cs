@@ -1,4 +1,5 @@
 using UnityEngine;
+using Lighting = Skifia.Prototypes.IslandCoast.Lighting;
 
 namespace Skifia.Prototypes
 {
@@ -13,6 +14,8 @@ namespace Skifia.Prototypes
         int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
         IslandCoast coast;
+        Lighting preview;
+        int previewLabelUntil;
         Vector3 spawn;
         bool discardDelta;
         public Camera View => world.Walker.Camera;
@@ -63,6 +66,7 @@ namespace Skifia.Prototypes
                 return;
             var logbook = new RouteLog();
             if (!logbook.Begin(rate)) return;
+            ResetLighting();
             trial = logbook;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = rate;
@@ -83,6 +87,7 @@ namespace Skifia.Prototypes
         void StartOuting(int laps)
         {
             if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
+            ResetLighting();
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = TrialControls.FrameCap(laps);
             Debug.Log($"SKIFIA_HIGH laps={laps} fps={Application.targetFrameRate} vsync={QualitySettings.vSyncCount} driver={SystemInfo.graphicsDeviceType}");
@@ -176,18 +181,33 @@ namespace Skifia.Prototypes
             coast.UpdateView(seconds);
         }
 
+        void ResetLighting()
+        {
+            preview = Lighting.Dawn;
+            previewLabelUntil = 0;
+            coast.Preview(preview);
+        }
+
         void ReadInput()
         {
             var walker = world.Walker;
             bool manual = Down(KeyCode.W) || Down(KeyCode.S) || Down(KeyCode.A) ||
                           Down(KeyCode.D) || Down(KeyCode.Space);
-            controls.Press(Down(KeyCode.T), (walker.Position - spawn).sqrMagnitude < .15f * .15f, manual,
+            bool guide = Down(KeyCode.T);
+            controls.Press(guide, (walker.Position - spawn).sqrMagnitude < .15f * .15f, manual,
                 Down(KeyCode.LeftControl) || Down(KeyCode.RightControl) || Down(KeyCode.C),
                 Down(KeyCode.LeftShift) || Down(KeyCode.RightShift), walker.Swimming);
+            if (guide && controls.Guided) ResetLighting();
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 if (Input.GetMouseButtonDown(0)) Capture();
                 return;
+            }
+            if (!controls.Guided && Down(KeyCode.L))
+            {
+                preview = preview == Lighting.Moonset ? Lighting.Dawn : preview + 1;
+                coast.Preview(preview);
+                previewLabelUntil = controls.Tick + 3 * SharedReplay.TickHz;
             }
             var motion = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"));
             if (!discardDelta && motion.sqrMagnitude > 0f && !float.IsInfinity(motion.sqrMagnitude))
@@ -246,7 +266,8 @@ namespace Skifia.Prototypes
         {
             if (review == null)
                 hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells, controls.Guided,
-                    controls.AtStart && outing == null, controls.Paused, controls.Ended);
+                    controls.AtStart && outing == null, controls.Paused, controls.Ended,
+                    controls.Tick < previewLabelUntil ? preview : (Lighting?)null);
         }
     }
 }

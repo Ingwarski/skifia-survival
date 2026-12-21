@@ -13,9 +13,10 @@ namespace Skifia.Prototypes
         {
             public readonly string name;
             public readonly float east, south, yaw, pitch, day, dusk, seconds;
+            public readonly int moon;
 
             public Pose(string name, float east, float south, float yaw, float pitch,
-                float day, float dusk, float seconds = 5f)
+                float day, float dusk, float seconds = 5f, int moon = 0)
             {
                 this.name = name;
                 this.east = east;
@@ -25,6 +26,7 @@ namespace Skifia.Prototypes
                 this.day = day;
                 this.dusk = dusk;
                 this.seconds = seconds;
+                this.moon = moon;
             }
         }
 
@@ -56,6 +58,8 @@ namespace Skifia.Prototypes
             new Pose("sky-water", 779, 1296, 243, 7, 0, 0, 116f),
             new Pose("sky-noon", 665.8f, 912.9f, 253, 23.1f, 1, 0, 116f),
             new Pose("sky-dusk", 779, 1296, 243, 7, 0, 1, 116f),
+            new Pose("moon-rise", 779, 1296, 130, 4, 0, 0, 116f, 1),
+            new Pose("moon-set", 779, 1296, 230, 4, 0, 0, 116f, -1),
         };
         readonly IslandWorld world;
         readonly IslandCoast coast;
@@ -122,7 +126,7 @@ namespace Skifia.Prototypes
                     float y = world.Land.HeightAt(pose.east, -pose.south) + 1.62f;
                     eye.SetPositionAndRotation(new Vector3(pose.east, y, -pose.south),
                         Quaternion.Euler(-pose.pitch, pose.yaw, 0f));
-                    coast.Weather(pose.day, pose.dusk, 0f);
+                    coast.Weather(pose.day, pose.dusk, 0f, pose.moon);
                     for (int i = 0; i < 12; ++i) yield return end;
                     if (!Save(Path.Combine(directory, pose.name + ".jpg"), frame)) yield break;
                 }

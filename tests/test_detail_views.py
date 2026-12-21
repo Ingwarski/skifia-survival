@@ -78,6 +78,25 @@ class DetailViewTests(unittest.TestCase):
         self.assertTrue(180 < sun_y < horizon < glint_y < 1620)
         self.assertTrue(all(288 < x < 2592 for x in (sun_x, glint_x)))
 
+    def test_moonrise_and_moonset_over_open_water(self):
+        coast = (SOURCE / "IslandCoast.cs").read_text(encoding="utf-8")
+        angles = dict(re.findall(r"(MoonElevation|RiseHeading|SetHeading) = ([0-9.]+)f", coast))
+        elevation = float(angles["MoonElevation"])
+        self.assertEqual(elevation, 7)
+        shore = self.poses["sky-water"]
+        for name, heading, sign in [("moon-rise", "RiseHeading", 1), ("moon-set", "SetHeading", -1)]:
+            with self.subTest(pose=name):
+                pose = self.poses[name]
+                self.assertEqual(pose, shore[:2] + (float(angles[heading]), 4, 0, 0, shore[6], sign))
+                self.assertTrue(90 < pose[2] < 180 if sign > 0 else 180 < pose[2] < 270)
+                # On a level sea, the reflection falls along the same bearing.
+                # Check both the footprint of the glint and the view out to sea.
+                eye = self.sample(name)[0] + 1.62
+                glint = eye / math.tan(math.radians(elevation))
+                for offset in (-3, 0, 3):
+                    for distance in (0.8 * glint, glint, 1.2 * glint, 30, 60, 120):
+                        self.assertLess(self.sample(name, distance, offset)[0], -0.3)
+
     def test_close_pine_branches(self):
         x, z, yaw, pitch, *_ = self.poses["pine-crown"]
         self.assertGreater(pitch, 10)

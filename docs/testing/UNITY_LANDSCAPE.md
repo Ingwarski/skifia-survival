@@ -49,6 +49,7 @@ For a private app use the owner's **public** review certificate in the certifica
 | Space, Ctrl in water | Jump on land. Swim at 2.1 m/s. Hold Ctrl to dive or Space to rise. |
 | T at spawn | Follow the first 5 minutes at the recorded pace. Mouse movement takes over the view. T, movement, jumping or crouching returns manual control. |
 | Escape | Pause, resume, set hold or toggle independently for sprint and crouch, adjust sensitivity, change language or picture detail, quit. |
+| L | Cycle through dawn, daylight, dusk, moonrise and moonset in free play. The bearing appears below the compass. |
 | F1, F2, H | Statistics, language and interface visibility. |
 
 Start a fresh session in each app. Repeat the beach walk, sprint, crouch, stand, dive and turn toward the trees. Try both control modes and check the view after switching away and resuming. Relaunch for the guided route. Watch the snow line, tree silhouettes, surf and seams while turning. Rounded trunk ends, grain, lighting, noise and controller contacts can differ between engines. Compare them on the Mac.

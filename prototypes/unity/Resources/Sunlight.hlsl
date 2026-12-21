@@ -22,21 +22,22 @@ float3 SunColour(float3 phase)
     return lerp(light, float3(1.0, 0.41, 0.12), phase.y);
 }
 
-// The skybox and the ocean must converge to the same directional haze at
-// grazing incidence, even when the ridge puts the real sea beyond the far clip.
-float3 HorizonHaze(float3 ray, float3 sun, float3 phase, float3 fog)
+// At night, sample the higher cloud canopy, away from the photographed sun.
+// One BC7 fetch serves the sky or water in every lighting mode.
+float2 LightCoordinates(float3 ray, float3 sun, float2 drift, float moon)
 {
-    float forward = saturate(dot(ray.xz, sun.xz));
-    float facing = forward * forward;
-    facing *= facing;
-    float3 warm = lerp(float3(1.21, 0.62, 0.35), float3(1.16, 0.47, 0.23), phase.y);
-    float3 glow = lerp(warm, float3(0.92, 0.97, 1.04), phase.x);
-    return lerp(fog, glow, facing * (1.0 - phase.z));
+    float2 uv = SkyCoordinates(ray, sun, drift);
+    return 0.5 + (uv - 0.5) * (1.0 - 0.31 * abs(moon));
+}
+
+float3 MoonColour(float moon)
+{
+    return lerp(float3(1.0, 0.82, 0.62), float3(0.75, 0.87, 1.0), 0.5 + 0.5 * moon);
 }
 
 // Both passes use the same exposure, cloud banks and warm light under the sun.
 // Only the sky draws a solar disk. The sea integrates it over a rough specular lobe.
-float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float3 fog)
+float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float3 fog, float moon)
 {
     float3 squared = packedSky * packedSky;
     float3 light = 4.0 * squared * squared;
@@ -47,6 +48,12 @@ float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float
     float facing = forward * forward;
     facing *= facing;
     float y = dot(light, float3(0.2126, 0.7152, 0.0722));
+    if (moon != 0.0)
+    {
+        float3 night = lerp(float3(0.011, 0.023, 0.061), fog, nearHorizon);
+        float3 silver = MoonColour(moon) * (0.016 + 0.105 * facing);
+        return night + silver * (y / (0.42 + y));
+    }
     float lit = smoothstep(0.16, 0.92, y);
     float blue = smoothstep(0.012, 0.16, light.b - light.r);
     float warmth = nearHorizon * (0.40 + 0.60 * facing) * (1.0 - 0.90 * daylight);
@@ -75,50 +82,90 @@ float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float
     float rolloff = excess * excess / ((0.80 + excess) * (1.64 + excess));
     cloud *= 1.0 - daylight * rolloff;
 
-    return lerp(HorizonHaze(ray, sun, phase, fog), cloud, smoothstep(0.0, 0.117 + 0.12 * storm, height));
+    return cloud;
 }
 
-// Also cover the strip between the far clip plane and the geometric horizon
-// when the player is high on the ridge. The last ocean vertices use this too.
-float3 DistantSea(float3 ray, float3 sun, float3 phase, float3 fog)
+// Reflect the actual low sky at grazing incidence. The skybox beyond the
+// far plane and the end of the ocean mesh use the same continuous response.
+// The water darkens below the horizon without drawing a separate fog band.
+float3 DistantSea(float3 ray, float3 sun, float3 phase, float3 fog, float3 sky, float moon)
 {
-    float depth = saturate(-ray.y * 9.0);
+    float depth = saturate(-ray.y);
     float crossSun = ray.x * sun.z - ray.z * sun.x;
-    float facing = saturate(1.03 * dot(ray.xz, sun.xz));
-    float sheen = 0.028 / (0.028 + crossSun * crossSun);
-    float3 sea = fog * lerp(float3(0.70, 0.82, 0.94), float3(0.32, 0.56, 0.72), depth);
-    sea += SunColour(phase) * facing * (0.08 + 0.36 * sheen);
-    float3 haze = HorizonHaze(ray, sun, phase, fog);
-    return lerp(haze, lerp(sea, fog, phase.z), smoothstep(0.0, 0.068, -ray.y));
+    float facing = saturate(dot(ray.xz, sun.xz));
+    float sheen = 0.002 / (0.002 + crossSun * crossSun);
+    float3 tint = moon != 0.0 ? MoonColour(moon) * 0.22 : SunColour(phase);
+    float3 water = sky * float3(0.53, 0.62, 0.70);
+    water += fog * float3(0.035, 0.064, 0.11);
+    water += tint * (facing * sheen * 0.31);
+    water = lerp(water, fog, phase.z);
+    return lerp(sky, water, smoothstep(0.0, 0.008, depth));
 }
 
-// At beach height the last 770 metres project onto about one pixel. Fade
-// by angle too, but leave the near waves and the underwater view alone.
 float DistantSeaWeight(float distanceM, float viewHeight, float submerged)
 {
-    float grazing = 1.0 - smoothstep(0.004, 0.034, viewHeight);
-    float air = smoothstep(22.0, 84.0, distanceM) * grazing;
-    return lerp(air, 1.0f, smoothstep(680.0, 1450.0, distanceM)) * (1.0 - submerged);
+    float grazing = 1.0 - smoothstep(0.002, 0.017, viewHeight);
+    float farSea = smoothstep(65.0, 200.0, distanceM) * grazing;
+    return lerp(farSea, 1.0f, smoothstep(680.0, 1450.0, distanceM)) * (1.0 - submerged);
 }
 
-float3 SunDisc(float3 ray, float3 sun, float3 phase, float pixelWidth)
+// Artistic lens magnification. The prototype holds the same sun direction
+// across its lighting presets, so daylight also controls the apparent size.
+float DiscRadius(float3 sun, float3 phase, float moon)
 {
-    // Use the chord length in full precision. A dot product stored in half
-    // precision cannot resolve a 0.53 degree disc near the centre of the sun.
-    float radius = 0.00465;
-    float separation = length(ray - sun);
-    float edge = clamp(0.52 * pixelWidth, 0.00018, 0.0016);
+    float low = 1.0 - smoothstep(0.10, 0.51, sun.y);
+    float lens = low * (1.0 - phase.x);
+    return 0.0065 + lens * (0.016 + 0.002 * phase.y + 0.001 * abs(moon));
+}
+
+// Irregular maria and impact rims on the visible lunar hemisphere. Only
+// evaluate the fine detail inside the disc. Coordinates stay world-locked.
+float MoonSurface(float2 p, float limb)
+{
+    float grain = sin(32.0 * p.x + 13.0 * p.y + 3.0 * sin(12.0 * p.y)) *
+        sin(41.0 * p.y - 17.0 * p.x + 2.0 * sin(16.0 * p.x));
+    float worn = 0.04 * grain + 0.065 * sin(11.0 * p.x - 7.0 * p.y);
+    float2 west = (p - float2(-0.49, 0.23)) * float2(1.03, 0.70);
+    float2 east = p - float2(0.32, 0.20);
+    float2 north = p - float2(-0.03, 0.47);
+    float basins = min(dot(west, west) - 0.11, dot(east, east) - 0.082);
+    basins = min(basins, dot(north, north) - 0.045);
+    float maria = 1.0 - smoothstep(-0.04, 0.04, basins + worn);
+    float2 crater = p - float2(-0.22, -0.61);
+    float rim = 1.0 - smoothstep(0.0, 0.008, abs(dot(crater, crater) - 0.009));
+    return (0.52 + 0.58 * limb) * (1.25 - 0.7 * maria + 0.14 * grain + 0.39 * rim);
+}
+
+float3 CelestialDisc(float3 ray, float3 sun, float3 phase, float moon, float pixelWidth)
+{
+    // Use the chord length in full precision, with subtle vertical flattening.
+    float radius = DiscRadius(sun, phase, moon);
+    float3 delta = ray - sun;
+    delta.y *= 1.0 + 0.055 * (1.0 - phase.x);
+    float separation = length(delta);
+    float edge = clamp(0.55 * pixelWidth, 0.00018, 0.0016);
     float disk = 1.0 - smoothstep(radius - edge, radius + edge, separation);
-    float interior = saturate(1.0 - separation * separation / (radius * radius));
-    float corona = 0.00016 / (0.00016 + separation * separation);
+    float limb = sqrt(saturate(1.0 - separation * separation / (radius * radius)));
+    float outside = max(0.0, separation - radius);
+    float corona = 0.00016 / (0.00016 + outside * outside);
     float halo = 0.0056 / (0.0056 + separation * separation);
+    float above = smoothstep(0.0, 0.08, ray.y);
+    if (moon != 0.0)
+    {
+        float surface = 0.0;
+        if (disk > 0.0)
+        {
+            float2 east = float2(sun.z, -sun.x) * rsqrt(dot(sun.xz, sun.xz));
+            float2 p = float2(dot(delta.xz, east), delta.y) / radius;
+            surface = MoonSurface(p, limb);
+        }
+        return MoonColour(moon) * (disk * surface + above * (0.075 * corona + 0.036 * halo));
+    }
+
     float3 tint = SunColour(phase);
-    float3 core = lerp(tint, float3(1.0, 0.98, 0.91), 0.64);
-    // Daylight already lights the opening in the panorama. Keep a bright
-    // centre without blooming the surrounding clouds into a second sun.
-    float intensity = (10.0 + 12.0 * sqrt(interior)) * (1.0 - 0.59 * phase.x);
-    float glow = lerp(2.35, 0.39, phase.x) * corona + lerp(0.56, 0.19, phase.x) * halo;
-    glow *= smoothstep(0.0, 0.13, ray.y);
-    return (core * disk * intensity + tint * glow) * (1.0 - phase.z);
+    float3 core = lerp(tint, float3(1.0, 0.97, 0.88), 0.48 * limb);
+    float intensity = 3.4 + 3.8 * limb;
+    float glow = lerp(0.93, 0.28, phase.x) * corona + lerp(0.54, 0.18, phase.x) * halo;
+    return (core * disk * intensity + tint * glow * above) * (1.0 - phase.z);
 }
 #endif

@@ -10,7 +10,7 @@ Shader "Skifia/Ocean"
         _SunDirection ("Sun direction", Vector) = (0, 1, 0, 0)
         _Submerged ("Underwater", Float) = 0
         _Seconds ("Simulation seconds", Float) = 0
-        _WeatherPhase ("Day, dusk and storm", Vector) = (0, 0, 0, 0)
+        _WeatherPhase ("Day, dusk, storm and moon", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -172,6 +172,9 @@ Shader "Skifia/Ocean"
                 float3 normal = normalize(float3(-slope.x, 1.0, slope.y));
                 float3 view = offset / max(distanceM, 0.0001);
                 float incidence = saturate(dot(view, normal) * (1.0 - 2.0 * _Submerged));
+                float moon = _WeatherPhase.w;
+                float farWeight = DistantSeaWeight(distanceM, view.y, _Submerged);
+                float3 distant = 0.0;
                 float3 water;
                 float alpha;
                 if (_Submerged > 0.5)
@@ -192,13 +195,18 @@ Shader "Skifia/Ocean"
                     float fresnel = 0.0204 + 0.9796 * pow(1.0 - incidence, 5.0);
                     float3 reflected = reflect(-view, normal);
                     reflected.y = abs(reflected.y);
+                    float3 flatRay = float3(-view.x, abs(view.y), -view.z);
+                    reflected = normalize(lerp(reflected, flatRay, farWeight));
                     float blur = smoothstep(14.0, 210.0, distanceM);
-                    float2 skyUV = SkyCoordinates(reflected, _SunDirection.xyz, _CloudDrift.xy);
-                    float3 field = SAMPLE_TEXTURE2D_LOD(_Dawn, sampler_Dawn, skyUV, 2.3 + 2.8 * blur + storm).rgb;
-                    float3 light = SkyRadiance(field, reflected, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb);
+                    float2 skyUV = LightCoordinates(reflected, _SunDirection.xyz, _CloudDrift.xy, moon);
+                    float mip = lerp(2.3 + 2.8 * blur + storm, 0.7 + 4.0 * smoothstep(0.0, 0.016, view.y), farWeight);
+                    float3 field = SAMPLE_TEXTURE2D_LOD(_Dawn, sampler_Dawn, skyUV, mip).rgb;
+                    float3 light = SkyRadiance(field, reflected, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb, moon);
+                    distant = DistantSea(-view, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb, light, moon);
                     float alignment = saturate(dot(reflected, _SunDirection.xyz));
-                    float glint = pow(alignment, lerp(720.0, 115.0, blur));
-                    float3 tint = SunColour(_WeatherPhase.xyz);
+                    float radius = DiscRadius(_SunDirection.xyz, _WeatherPhase.xyz, moon);
+                    float glint = pow(alignment, lerp(720.0, 115.0, blur) / (1.0 + 180.0 * radius * radius));
+                    float3 tint = moon != 0.0 ? MoonColour(moon) * 0.36 : SunColour(_WeatherPhase.xyz);
                     light += tint * (glint * (4.7 - 3.91 * blur) + 0.14 * pow(alignment, 46.0)) * (1.0 - storm);
                     float whitecaps = smoothstep(0.67, 0.835, drift.z + 0.32 * (wind.z - 0.5))
                         * (0.079 + 0.57 * storm) * (0.41 + 0.59 * wind.w);
@@ -207,15 +215,14 @@ Shader "Skifia/Ocean"
                     // Normalise the surface contributions so the blend applies alpha once.
                     float scatter = 1.0 - exp(-0.71 * optical);
                     alpha = lerp(lerp(scatter, 1.0, fresnel), 1.0, foam);
-                    water = lerp(scatter * ScatterLight(optical, drift.z, storm), light, fresnel);
-                    water = lerp(water, float3(0.82, 0.862, 0.81), foam) / max(alpha, 0.001);
+                    float ambient = 1.0 - 0.89 * abs(moon);
+                    water = lerp(scatter * ambient * ScatterLight(optical, drift.z, storm), light, fresnel);
+                    water = lerp(water, float3(0.82, 0.862, 0.81) * ambient, foam) / max(alpha, 0.001);
                     alpha *= contact;
                 }
                 water *= 1.0 - 0.16 * _WeatherPhase.y - 0.22 * storm;
                 float transmission = exp(-distanceM * unity_FogParams.y * 0.69314718);
                 float3 colour = lerp(unity_FogColor.rgb, water, transmission);
-                float3 distant = DistantSea(-view, _SunDirection.xyz, _WeatherPhase.xyz, unity_FogColor.rgb);
-                float farWeight = DistantSeaWeight(distanceM, view.y, _Submerged);
                 return half4(lerp(colour, distant, farWeight), alpha);
             }
             ENDHLSL

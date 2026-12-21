@@ -6,7 +6,7 @@ Shader "Skifia/Dawn"
         _CloudDrift ("Cloud drift", Vector) = (0,0,0,0)
         _SunDirection ("Sun direction", Vector) = (0, 1, 0, 0)
         _Submerged ("Underwater", Float) = 0
-        _WeatherPhase ("Day, dusk and storm", Vector) = (0, 0, 0, 0)
+        _WeatherPhase ("Day, dusk, storm and moon", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -49,14 +49,16 @@ Shader "Skifia/Dawn"
             {
                 float3 ray = normalize(input.ray);
                 float3 sun = _SunDirection.xyz;
-                float2 uv = SkyCoordinates(ray, sun, _CloudDrift.xy);
-                float3 field = SAMPLE_TEXTURE2D(_Dawn, sampler_Dawn, uv).rgb;
-                float3 air = SkyRadiance(field, ray, sun, _WeatherPhase.xyz, unity_FogColor.rgb);
-                float3 disc = SunDisc(ray, sun, _WeatherPhase.xyz, fwidth(length(ray - sun)));
-                // The camera can see past the far clip plane from a high ridge.
-                // Carry distant sea haze to the horizon without mirroring clouds below it.
-                float3 sea = DistantSea(ray, sun, _WeatherPhase.xyz, unity_FogColor.rgb);
-                // Both sides end at HorizonHaze with zero vertical slope.
+                float moon = _WeatherPhase.w;
+                float3 above = float3(ray.x, abs(ray.y), ray.z);
+                float2 uv = LightCoordinates(above, sun, _CloudDrift.xy, moon);
+                // Beyond the ocean mesh, blur the reflection with the existing
+                // mip chain. Preserve the full cloud detail right to the skyline.
+                float roughness = 4.0 * smoothstep(0.0, 0.016, -ray.y);
+                float3 field = SAMPLE_TEXTURE2D_BIAS(_Dawn, sampler_Dawn, uv, roughness).rgb;
+                float3 air = SkyRadiance(field, above, sun, _WeatherPhase.xyz, unity_FogColor.rgb, moon);
+                float3 disc = CelestialDisc(ray, sun, _WeatherPhase.xyz, moon, fwidth(length(ray - sun)));
+                float3 sea = DistantSea(ray, sun, _WeatherPhase.xyz, unity_FogColor.rgb, air, moon);
                 float3 sky = ray.y < 0.0 ? sea : air + disc;
                 return half4(lerp(sky, unity_FogColor.rgb, _Submerged), 1.0);
             }

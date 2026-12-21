@@ -3,16 +3,18 @@ using UnityEngine.Rendering;
 
 namespace Skifia.Prototypes
 {
-    // Free play holds clear dawn. The loaded route drives weather from the physics clock.
+    // Free play starts at dawn. The loaded route drives weather from the physics clock.
     public sealed class IslandCoast
     {
+        public enum Lighting { Dawn, Day, Dusk, Moonrise, Moonset }
         private static readonly Vector3 Sun = new Vector3(-0.7464f, 0.2250f, -0.6263f).normalized;
+        private const float MoonElevation = 7f, RiseHeading = 130f, SetHeading = 230f;
         private static readonly int Seconds = Shader.PropertyToID("_Seconds");
         private readonly Transform eye, sea;
         private readonly Material sky, ocean;
         private readonly IslandSound sound;
         private bool submerged;
-        private Vector3 weather;
+        private Vector4 weather;
 
         public IslandCoast(Transform root, Camera camera)
         {
@@ -95,10 +97,17 @@ namespace Skifia.Prototypes
 
         private void SetFog()
         {
+            bool night = weather.w != 0f;
             if (submerged)
             {
-                RenderSettings.fogColor = new Color(.095f, .415f, .485f);
+                RenderSettings.fogColor = night ? new Color(.033f, .101f, .165f) : new Color(.095f, .415f, .485f);
                 RenderSettings.fogDensity = .095f;
+                return;
+            }
+            if (night)
+            {
+                RenderSettings.fogColor = new Color(.125f, .185f, .285f);
+                RenderSettings.fogDensity = .00072f;
                 return;
             }
             Color air = Color.Lerp(new Color(.78f, .817f, .862f), new Color(.665f, .784f, .884f), weather.x);
@@ -107,21 +116,48 @@ namespace Skifia.Prototypes
             RenderSettings.fogDensity = .00102f - .00031f * weather.x + .0067f * weather.z;
         }
 
-        public void Weather(float day, float dusk, float storm)
+        public void Preview(Lighting preset)
         {
-            var phase = new Vector3(day, dusk, storm);
+            Weather(preset == Lighting.Day ? 1f : 0f, preset == Lighting.Dusk ? 1f : 0f, 0f,
+                preset == Lighting.Moonrise ? 1 : preset == Lighting.Moonset ? -1 : 0);
+        }
+
+        public void Weather(float day, float dusk, float storm, int moon = 0)
+        {
+            var phase = new Vector4(day, dusk, storm, moon);
             if (weather.Equals(phase)) return;
-            weather = phase;
             Light light = RenderSettings.sun;
-            Color tint = Color.Lerp(new Color(1f, .875f, .735f), new Color(1f, .972f, .925f), day);
-            light.color = Color.Lerp(Color.Lerp(tint, new Color(1f, .745f, .555f), dusk),
-                new Color(.66f, .74f, .84f), storm);
-            light.intensity = 2.25f + .47f * day - .75f * dusk - .93f * storm;
-            RenderSettings.ambientSkyColor = new Color(.505f, .635f, .79f)
-                * (1f + .08f * day - .105f * dusk - .13f * storm);
+            if (moon != weather.w)
+            {
+                // One shadow caster, one disc and one reflection share the same bearing.
+                float heading = moon > 0 ? RiseHeading : SetHeading;
+                Vector3 direction = moon == 0 ? Sun :
+                    Quaternion.Euler(-MoonElevation, heading, 0f) * Vector3.forward;
+                light.transform.rotation = Quaternion.LookRotation(-direction);
+                sky.SetVector("_SunDirection", direction);
+                ocean.SetVector("_SunDirection", direction);
+                RenderSettings.ambientEquatorColor = moon == 0 ? new Color(.525f, .55f, .585f) : new Color(.083f, .114f, .174f);
+                RenderSettings.ambientGroundColor = moon == 0 ? new Color(.305f, .276f, .24f) : new Color(.04f, .051f, .083f);
+            }
+            weather = phase;
+            if (moon != 0)
+            {
+                light.color = new Color(.67f, .81f, 1f);
+                light.intensity = .36f;
+                RenderSettings.ambientSkyColor = new Color(.125f, .183f, .293f);
+            }
+            else
+            {
+                Color tint = Color.Lerp(new Color(1f, .875f, .735f), new Color(1f, .972f, .925f), day);
+                light.color = Color.Lerp(Color.Lerp(tint, new Color(1f, .745f, .555f), dusk),
+                    new Color(.66f, .74f, .84f), storm);
+                light.intensity = 2.25f + .47f * day - .75f * dusk - .93f * storm;
+                RenderSettings.ambientSkyColor = new Color(.505f, .635f, .79f)
+                    * (1f + .08f * day - .105f * dusk - .13f * storm);
+            }
             sky.SetVector("_WeatherPhase", phase);
             ocean.SetVector("_WeatherPhase", phase);
-            if (!submerged) SetFog();
+            SetFog();
         }
 
         public void UpdateView(float seconds)

@@ -13,7 +13,7 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | Standalone option | Key | Minutes | FPS cap | Purpose |
 | --- | --- | ---: | ---: | --- |
 | `--skifia-views` | — | — | 30 | Six stills, no timed route |
-| `--skifia-detail-views` | — | — | 30 | Twelve inspection frames, no timed route |
+| `--skifia-detail-views` | — | — | 30 | Fourteen inspection frames, no timed route |
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
 | `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps |
 | `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
@@ -24,7 +24,7 @@ Build and test on standard hosted GitHub runners. Keep both previous apps and th
 
 ## Shore, pines and alpine terrain
 
-Compare high detail with `80daf11`. Keep the six original cameras for the older trials. Run `--skifia-detail-views` separately with a 65° vertical field of view and an eye height of 1.62 m. Keep all twelve JPEGs private.
+Compare high detail with `80daf11`. Keep the six original cameras for the older trials. Run `--skifia-detail-views` separately with a 65° vertical field of view and an eye height of 1.62 m. Keep all fourteen JPEGs private.
 
 - Compare the same shallows at 5 and 6.75 seconds at dawn. Check for broken foam over wet sand, polygon patterns, regular stripes or a fixed white border.
 - Check the pine from below and in profile. Look for one pointed leader and gaps between staggered, tapering branches. Walk sideways and back through the 32–42 m transition in free play. Watch for a rounded crown or a sudden change in width.
@@ -48,3 +48,9 @@ Repeat the four views above against `b1272bb` on the same display. Keep the 1920
 - In `sky-noon`, look for a single bright disc and detail in the sunlit cloud edges. Compare the share of pixels with all three channels at least 250 in the top 1450 rows of the 2880 × 1800 captures. Check that the dawn rays remain visible.
 - From the ridge and the beach, check the transition to distant water for a sudden colour step. In both shore views, check the low sky around bearing 205.5° for a dark vertical streak. The light on the waves should still fall beneath the sun.
 - The [shader probe](../../tests/engine/SunlightProbe.cpp) checks the shared equations before post-processing. Review the actual Metal captures separately for bloom, reflections and the horizon.
+
+### Low sun and moon
+
+In free play, press **L** to cycle through dawn, daylight, dusk, moonrise and moonset. Check that the low sun at 230° appears larger than the daylight disc. Look for soft light around a distinct edge. The sea should reflect the colour of the clouds right up to the horizon. Check for a pale strip when looking away from the sun as well.
+
+Compare `moon-rise` at 130° and `moon-set` at 230° from the same beach at 116 seconds, with the camera tilted up 4°. Both show the moon at 7° elevation. Look for surface markings, a dim halo and a broken path of light on the water. These lighting presets reuse the same directional light. Pause holds the view. Restarting or starting a guided or timed run restores dawn. The benchmark weather schedule is unchanged.

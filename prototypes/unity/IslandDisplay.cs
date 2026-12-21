@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Lighting = Skifia.Prototypes.IslandCoast.Lighting;
 
 namespace Skifia.Prototypes
 {
@@ -37,7 +38,7 @@ namespace Skifia.Prototypes
         private string Text(string uk, string en) => Ukrainian ? uk : en;
 
         public void Draw(IslandWalker walker, int biome, int tick, int cells, bool guided,
-            bool atStart, bool paused, bool ended)
+            bool atStart, bool paused, bool ended, Lighting? preview)
         {
             // Only the menu participates in input handling. A centred captured mouse
             // must never run into a HUD control during free look.
@@ -60,7 +61,26 @@ namespace Skifia.Prototypes
             width = Screen.width / scale;
             height = Screen.height / scale;
             if (menuOpen) Menu(tick, guided, atStart, ended);
-            else Hud(walker, biome, tick, cells, guided, atStart);
+            else
+            {
+                Hud(walker, biome, tick, cells, guided, atStart);
+                if (preview.HasValue) LightHint(preview.Value);
+            }
+        }
+
+        private void LightHint(Lighting preview)
+        {
+            string name = preview switch
+            {
+                Lighting.Day => Text("День   /   230°", "Daylight   /   230°"),
+                Lighting.Dusk => Text("Сутінки   /   230°", "Dusk   /   230°"),
+                Lighting.Moonrise => Text("Схід Місяця   /   130°", "Moonrise   /   130°"),
+                Lighting.Moonset => Text("Захід Місяця   /   230°", "Moonset   /   230°"),
+                _ => Text("Світанок   /   230°", "Dawn   /   230°")
+            };
+            var area = Area(width / 2 - 106, 62, 212, 28);
+            Fill(area, Shade);
+            Write(area, name, 15, Amber, TextAnchor.MiddleCenter);
         }
 
         private Rect Area(float x, float y, float w, float h) => new Rect(
@@ -132,7 +152,8 @@ namespace Skifia.Prototypes
             if (hint != null)
             {
                 Badge(bottom -= 27, atStart
-                    ? Text("T  Маршрут     Esc  Меню     F2  English", "T  Guided route     Esc  Menu     F2  Українська")
+                    ? Text("T  Маршрут     L  Освітлення     Esc  Меню     F2  English",
+                        "T  Guided route     L  Lighting     Esc  Menu     F2  Українська")
                     : Text("Esc  Меню     F2  English", "Esc  Menu     F2  Українська"), 15, Amber);
                 Badge(bottom -= 27, hint, 15, Paper);
             }
@@ -191,8 +212,8 @@ namespace Skifia.Prototypes
                 if (guided || atStart)
                     Binding(x + 282, y + 200, "T", guided ? Text("Керувати рухом", "Take control") : Text("Маршрут", "Guided route"));
                 else Binding(x + 282, y + 200, "Esc", Text("Продовжити", "Resume"));
-                Write(Area(x, y + 235, 556, 26), Text("F1   Показники        F2   Мова        H   Інтерфейс",
-                    "F1   Statistics        F2   Language        H   Interface"), 15, Paper);
+                Write(Area(x, y + 235, 556, 26), Text("F1  Показники     F2  Мова     H  Інтерфейс     L  Освітлення",
+                    "F1  Statistics     F2  Language     H  Interface     L  Lighting"), 15, Paper);
                 Fill(Area(x, y + 273, 556, 1), Steel);
                 Write(Area(x, y + 284, 450, 27), Text("Чутливість миші", "Mouse sensitivity"), 17, Paper);
                 Write(Area(x + 460, y + 284, 96, 27), $"{Sensitivity:F2} ×", 17, Amber, TextAnchor.MiddleRight);
