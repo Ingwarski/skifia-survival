@@ -94,6 +94,31 @@ namespace Skifia.Prototypes
             }
         }
 
+        // The shader reads RGB tangent normals and packed AO/roughness as
+        // linear channels. Never let Unity swizzle the source to a normal map.
+        static void ImportAlpineMaps()
+        {
+            foreach (string set in new[] { "cliff", "snow" })
+            foreach (string layer in new[] { "diff", "nor_gl", "arm" })
+            {
+                string path = $"Assets/Resources/Alpine/{set}_{layer}.jpg";
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (!importer) throw new InvalidDataException("Missing alpine map " + path);
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = layer == "diff";
+                importer.mipmapEnabled = true;
+                importer.maxTextureSize = 1024;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+                importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (!importer || importer.textureType != TextureImporterType.Default ||
+                    importer.sRGBTexture != (layer == "diff") || !texture ||
+                    texture.width != 1024 || texture.height != 1024 || texture.mipmapCount < 2)
+                    throw new InvalidDataException("Unexpected alpine map import " + path);
+            }
+        }
+
         public static void BuildMac()
         {
             if (Application.unityVersion != "6000.3.30f1" || !Application.isBatchMode ||
@@ -109,6 +134,7 @@ namespace Skifia.Prototypes
             PlayerSettings.SetUseDefaultGraphicsAPIs(Target, false);
             PlayerSettings.SetGraphicsAPIs(Target, new[] { GraphicsDeviceType.Metal });
             EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+            ImportAlpineMaps();
             ConfigureRendering();
             CheckShaders();
 

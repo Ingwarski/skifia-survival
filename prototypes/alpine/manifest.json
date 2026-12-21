@@ -1,0 +1,63 @@
+{
+  "edition": "2026-12-21",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "redistribution": "Poly Haven released these textures under CC0 1.0. The original JPEG bytes are unchanged. Their local filenames and the in-game material settings are specific to this prototype.",
+  "format": "1024 × 1024 JPEG. Import diffuse as sRGB. Import the OpenGL tangent normal (+Y) and packed R occlusion, G roughness and B metallic maps as linear RGB.",
+  "lod": "Repeat with mipmaps. Each map is shared across terrain tiles.",
+  "collision": "Surface shading only. These files do not change terrain geometry or colliders.",
+  "materials": {
+    "cliff": {
+      "title": "Marble Cliff 06",
+      "creators": [
+        "Amal Kumar"
+      ],
+      "source": "https://polyhaven.com/a/marble_cliff_06",
+      "width_m": 8.14,
+      "files": {
+        "cliff_diff.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_06/marble_cliff_06_diff_1k.jpg",
+          "sha256": "ebe1360cdcb0e15a93e2c42d10c21b48db7fb8c48ed9ff632a1461f65bdda489",
+          "bytes": 979683
+        },
+        "cliff_nor_gl.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_06/marble_cliff_06_nor_gl_1k.jpg",
+          "sha256": "6efb6f16d3cdf71a69fb7af4e30b867e74abf7def0c8ef9d29c7d6ee772261d5",
+          "bytes": 980373
+        },
+        "cliff_arm.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_06/marble_cliff_06_arm_1k.jpg",
+          "sha256": "f10d490d4cc80dbf0691355884149ba10eb4f60804afda41834dd06a4999fe51",
+          "bytes": 709565
+        }
+      }
+    },
+    "snow": {
+      "title": "Snow 02",
+      "creators": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/snow_02",
+      "width_m": 2.0,
+      "files": {
+        "snow_diff.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg",
+          "sha256": "523a4e69c90b96d787dd69b897f29a2b3761a017024405c60aa630d1e8e9009a",
+          "bytes": 325497
+        },
+        "snow_nor_gl.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_nor_gl_1k.jpg",
+          "sha256": "9495ec680616b8340e2cbecbd151bff84c690cfad4209e90cc98d2d0ba81f810",
+          "bytes": 1081858
+        },
+        "snow_arm.jpg": {
+          "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_arm_1k.jpg",
+          "sha256": "1bf5380767702c1ea758f60585c1db1d655d99a2468d359b55d654e6272cc633",
+          "bytes": 88100
+        }
+      }
+    }
+  },
+  "source_bytes": 4165076,
+  "rgba8_bytes_including_mips": 33554424
+}

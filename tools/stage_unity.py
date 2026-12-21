@@ -10,14 +10,16 @@ if __package__:
     from .field_data import prepare
     from .stage_surfaces import stage_surfaces
     from .stage_boulder import stage_boulder
-    from .unity_alpine import crags, pack, snow
+    from .stage_alpine import stage_alpine
+    from .unity_alpine import bake, constraints
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
     from field_data import prepare
     from stage_surfaces import stage_surfaces
     from stage_boulder import stage_boulder
-    from unity_alpine import crags, pack, snow
+    from stage_alpine import stage_alpine
+    from unity_alpine import bake, constraints
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,9 +57,8 @@ def stage(destination):
     # JsonUtility cannot decode arrays of arrays. Preserve every row and column
     # in order as a Vector4. Conversion to negative Z happens in IslandGrove.
     layout = data["placements_and_paths"]
-    bedrock = crags((fixture / "heights.bytes").read_bytes(), layout)
-    (fixture / "crags.bytes").write_bytes(pack(bedrock))
-    (fixture / "snow.bytes").write_bytes(snow())
+    protected = constraints(layout, data["terrain_and_biomes"]["probes"])
+    (fixture / "relief.bytes").write_bytes(bake((fixture / "heights.bytes").read_bytes(), protected))
     scatter = {"seed": layout["seed"]}
     for kind in ("pine", "boulder"):
         scatter[kind] = [dict(zip("xyzw", row)) for row in layout["scatter"][kind]]
@@ -71,12 +72,14 @@ def stage(destination):
     (editor / "route.json").write_text(json.dumps(route), encoding="utf-8")
     surfaces = stage_surfaces(assets / "Resources/Surfaces")
     scans = stage_boulder(assets / "Resources/Scans")
+    alpine = stage_alpine(assets / "Resources/Alpine")
     notices = destination / "Assets/StreamingAssets"
     copy(ROOT / "LICENSE", notices / "LICENSE.txt")
     (notices / "Credits.txt").write_text(
         "Скіфія · Prototype A · Ingwarski\nhttps://github.com/Ingwarski/skifia-survival\n"
         "Terrain, procedural forms, textures and sound adapted for Unity. CC BY 4.0\n"
-        "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n" + surfaces + "\n" + scans,
+        "https://creativecommons.org/licenses/by/4.0/\nTitle and trident reserved.\n\n"
+        + surfaces + "\n" + scans + "\n" + alpine,
         encoding="utf-8")
 
 

@@ -47,6 +47,8 @@ namespace Skifia.Prototypes
             new Pose("pine-crown", 671, 1105, 103, 20, 1, 0, 5f),
             new Pose("slope-face", 730, 898, 54, -7, 1, 0, 5f),
             new Pose("ridge-edge", 657, 909, 28, -18, 1, 0, 5f),
+            new Pose("ridge-basin", 662.2f, 909.3f, 58, -14.5f, 1, 0, 5f),
+            new Pose("pine-profile", 570, 1130, 335, 9, 1, 0, 5f),
             new Pose("snow-seam", 647, 860, 28, -20, 1, 0, 5f),
         };
         readonly IslandWorld world;

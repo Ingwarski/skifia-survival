@@ -46,6 +46,16 @@ class UnityTrialTests(unittest.TestCase):
                 self.assertEqual((data.parent / "Scans" / name).read_bytes(),
                                  (SOURCE.parent / "scans" / name).read_bytes())
             credits = (project / "Assets/StreamingAssets/Credits.txt").read_text(encoding="utf-8")
+            alpine = json.loads((SOURCE.parent / "alpine/manifest.json").read_bytes())
+            for material in alpine["materials"].values():
+                for name in material["files"]:
+                    self.assertEqual((data.parent / "Alpine" / name).read_bytes(),
+                                     (SOURCE.parent / "alpine" / name).read_bytes())
+                for item in [material["title"], material["source"], *material["creators"]]:
+                    self.assertIn(item, credits)
+            self.assertEqual((data / "relief.bytes").stat().st_size, 3251074)
+            for name in ("snow.bytes", "crags.bytes"):
+                self.assertFalse((data / name).exists())
             for item in ("title", "source", "author", "license_url"):
                 self.assertIn(scan[item], credits)
             self.assertFalse(any(p.suffix in (".ulf", ".alf", ".pem", ".key") for p in project.rglob("*")))
@@ -90,7 +100,7 @@ class UnityTrialTests(unittest.TestCase):
                           "materials", "collision", "lod", "estimates"):
                 self.assertTrue(asset[field])
             self.assertTrue(all((SOURCE / path).is_file() for path in asset["files"]))
-        self.assertEqual(assets["ground_materials"]["estimates"]["triangles"], 512 * 512 * 2)
+        self.assertEqual(assets["ground_materials"]["estimates"]["base_triangles"], 512 * 512 * 2)
         self.assertEqual(sum(assets[k]["estimates"]["pcm_bytes"] for k in ("ambience", "footsteps")), 509952)
         scan = json.loads((SOURCE / source["scan_register"]).read_bytes())["files"]
         rock = assets["boulder"]["estimates"]

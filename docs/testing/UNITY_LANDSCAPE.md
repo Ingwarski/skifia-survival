@@ -12,7 +12,7 @@ The [first successful GitHub build](https://github.com/Ingwarski/skifia-survival
 
 ## Matched graphics and frame rate checks
 
-The rock texture now follows steep faces. Check snow detail at the crest, branch outlines against the sky, variation between stones and repeating rows in the meadow. The new materials reuse the terrain, grain map and collision shapes.
+The rock texture now follows steep faces. Check snow detail at the crest, branch outlines against the sky, variation between stones and repeating rows in the meadow. The [alpine variant](UNITY_HIGH_DETAIL.md) refines the mountain surface and its collision mesh together.
 
 On a fresh beach with **Sharper image** off, press **3, 4, 5 or 6** for a single **30, 40, 45 or 60 FPS** run respectively. Each requests VSync off and keeps the 1600 × 1000 ceiling. The requested cap is a test input. Measure presented frames independently with Metal. The normal T route remains available for free play.
 

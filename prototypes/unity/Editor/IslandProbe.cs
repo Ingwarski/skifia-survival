@@ -60,49 +60,121 @@ namespace Skifia.Prototypes
 
         private static void Terrain(IslandLandscape land, Vertex[] probes)
         {
-            // Check both copies of every border, including the shared corners of four tiles.
+            // Decode the exported fixture independently of the player's patch lookup.
+            // Shared borders must agree even across independently culled tile meshes.
             byte[] heights = Resources.Load<TextAsset>("Island/heights").bytes;
             byte[] biomes = Resources.Load<TextAsset>("Island/biomes").bytes;
+            byte[] alpine = Resources.Load<TextAsset>("Island/relief").bytes;
+            const int width = 2049;
+            const float pitch = SharedTerrain.StepM / 4;
+            var samples = new int[width * width];
+            int cursor = 6;
+            while (cursor < alpine.Length)
+            {
+                int x = alpine[cursor++] * 32, y = alpine[cursor++] * 32;
+                for (int j = 0; j <= 32; ++j)
+                for (int i = 0; i <= 32; ++i, cursor += 4)
+                {
+                    int key = (y + j) * width + x + i;
+                    int packed = BitConverter.ToInt32(alpine, cursor);
+                    Require(samples[key] == 0 || samples[key] == packed, "Mismatched alpine block border");
+                    samples[key] = packed;
+                }
+            }
+
+            float Metres(int i) => (BitConverter.ToUInt16(heights, i * 2) - 8192) / 256f;
+            float Base(int x, int y)
+            {
+                int col = Math.Min(x / 4, 511), row = Math.Min(y / 4, 511);
+                float u = x * .25f - col, v = y * .25f - row;
+                int a = row * 513 + col;
+                return u + v <= 1
+                    ? Metres(a) * (1 - u - v) + Metres(a + 1) * u + Metres(a + 513) * v
+                    : Metres(a + 514) * (u + v - 1) + Metres(a + 1) * (1 - v) + Metres(a + 513) * (1 - u);
+            }
+
+            // Each interior horizontal and vertical edge must have one opposite
+            // partner of exactly its length. A long edge facing four short edges
+            // leaves unmatched marks even if their endpoints look watertight.
+            var horizontal = new sbyte[width * width];
+            var vertical = new sbyte[width * width];
+            void Edge(Vector2Int a, Vector2Int b)
+            {
+                if (a.y == b.y && a.y > 0 && a.y < width - 1)
+                    horizontal[a.y * width + Math.Min(a.x, b.x)] += (sbyte)(b.x - a.x);
+                if (a.x == b.x && a.x > 0 && a.x < width - 1)
+                    vertical[Math.Min(a.y, b.y) * width + a.x] += (sbyte)(b.y - a.y);
+            }
+
             var tiles = new HashSet<Vector2Int>();
-            int cragTiles = 0;
+            int total = 0, raised = 0, snow = 0;
             foreach (var collider in UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
             {
                 if (collider.convex) continue;
                 var mesh = collider.sharedMesh;
-                if (land.IsCrag(collider))
-                {
-                    Require(mesh && mesh == collider.GetComponent<MeshFilter>()?.sharedMesh &&
-                        mesh.vertexCount > 0 && mesh.GetIndexCount(0) > 0 &&
-                        collider.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_SnowTex").width == 512,
-                        "Bedrock needs matching visible and solid faces and the snow map");
-                    cragTiles++;
-                    continue;
-                }
                 Require(mesh && mesh == collider.GetComponent<MeshFilter>()?.sharedMesh &&
-                    mesh.vertexCount == 65 * 65 && mesh.GetIndexCount(0) == 64 * 64 * 6,
+                    mesh.vertexCount >= 65 * 65 && mesh.GetIndexCount(0) >= 64 * 64 * 6,
                     "Tile geometry differs between rendering and physics");
                 var vertices = mesh.vertices;
+                var cover = mesh.uv2;
+                Require(cover.Length == vertices.Length, "Missing deposition or ambient occlusion");
+                var grid = new Vector2Int[vertices.Length];
+                var original = new bool[65 * 65];
+                total += vertices.Length;
                 Vector3 first = collider.transform.TransformPoint(vertices[0]);
-                int left = Mathf.RoundToInt(first.x / SharedTerrain.StepM);
-                int top = Mathf.RoundToInt(-first.z / SharedTerrain.StepM);
-                Require(left >= 0 && left < 512 && top >= 0 && top < 512 && left % 64 == 0 &&
-                    top % 64 == 0 && tiles.Add(new Vector2Int(left, top)), $"Unexpected tile at {first}");
-                for (int i = 0; i < vertices.Length; i++)
+                int left = Mathf.RoundToInt(first.x / pitch);
+                int top = Mathf.RoundToInt(-first.z / pitch);
+                Require(left >= 0 && left < 2048 && top >= 0 && top < 2048 && left % 256 == 0 &&
+                    top % 256 == 0 && tiles.Add(new Vector2Int(left, top)), $"Unexpected tile at {first}");
+                for (int i = 0; i < vertices.Length; ++i)
                 {
-                    int col = left + i % 65, row = top + i / 65, offset = row * 513 + col;
-                    int code = heights[2 * offset] | heights[2 * offset + 1] << 8;
-                    var expected = new Vector3(col * SharedTerrain.StepM, (code - 8192) / 256f, -row * SharedTerrain.StepM);
-                    Vector3 actual = collider.transform.TransformPoint(vertices[i]);
-                    if (!(Vector3.Distance(actual, expected) < .0001f) || land.ClassAt(actual.x, actual.z) != biomes[offset])
-                        throw new InvalidOperationException($"Terrain mismatch at {col},{row} point={actual} expected={expected}");
+                    Vector3 p = collider.transform.TransformPoint(vertices[i]);
+                    int x = Mathf.RoundToInt(p.x / pitch), y = Mathf.RoundToInt(-p.z / pitch);
+                    Require(x >= left && x <= left + 256 && y >= top && y <= top + 256, "Vertex outside tile");
+                    grid[i] = new Vector2Int(x, y);
+                    int packed = samples[y * width + x];
+                    float delta = unchecked((short)packed) / 1024f;
+                    float deposit = (packed >> 16 & 255) / 255f;
+                    float sky = packed == 0 ? 1 : (packed >> 24 & 255) / 255f;
+                    if (delta > .5f) raised++;
+                    if (deposit > .5f) snow++;
+                    var expected = new Vector3(x * pitch, Base(x, y) + delta, -y * pitch);
+                    if (!(Vector3.Distance(p, expected) < .0001f &&
+                        Mathf.Abs(land.HeightAt(p.x, p.z) - p.y) < .0001f &&
+                        Vector2.Distance(cover[i], new Vector2(deposit, sky)) < .0001f))
+                        throw new InvalidOperationException($"Terrain mismatch at {x},{y} point={p} expected={expected}");
+                    if (x % 4 == 0 && y % 4 == 0)
+                    {
+                        int source = (y / 4) * 513 + x / 4;
+                        Require(land.ClassAt(p.x, p.z) == biomes[source], "Biome changed on a base vertex");
+                        original[((y - top) / 4) * 65 + (x - left) / 4] = true;
+                    }
                 }
+                Require(Array.IndexOf(original, false) < 0, "Missing base sample");
+                int area = 0;
+                var triangles = mesh.triangles;
+                for (int t = 0; t < triangles.Length; t += 3)
+                {
+                    int i = triangles[t], j = triangles[t + 1], k = triangles[t + 2];
+                    var a = grid[i]; var b = grid[j]; var c = grid[k];
+                    int twice = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+                    Require(twice > 0, "Degenerate or inverted terrain triangle");
+                    area += twice;
+                    Edge(a, b); Edge(b, c); Edge(c, a);
+                    if (t % 291 == 0)
+                    {
+                        var centre = collider.transform.TransformPoint((vertices[i] + vertices[j] + vertices[k]) / 3f);
+                        Require(Mathf.Abs(centre.y - land.HeightAt(centre.x, centre.z)) < .005f,
+                            "Height query differs inside a terrain triangle");
+                    }
+                }
+                Require(area == 2 * 256 * 256, "Terrain does not cover its tile");
             }
-            Require(tiles.Count == 64, "Missing terrain colliders");
-            Require(cragTiles == land.CragTiles && cragTiles > 0, "Missing bedrock colliders");
-            const float east = 617.605f, north = -672.423f;
-            Require(Physics.Raycast(new Vector3(east, 220, north), Vector3.down, out var crown, 270) &&
-                    crown.collider is MeshCollider shelf && land.IsCrag(shelf) &&
-                    crown.point.y > land.HeightAt(east, north) + .4f, "Ridge projection lost solid contact");
+            Require(tiles.Count == 64 && raised > 0 && snow > 0, "Incomplete island or missing relief");
+            for (int i = 0; i < horizontal.Length; ++i)
+                Require(horizontal[i] == 0 && vertical[i] == 0, "Unstitched terrain edge");
+            Ground(land, 662.2f, -909.3f);
+            Ground(land, 684.16f, -894.34f);
             foreach (var probe in probes)
             {
                 float x = probe.column * SharedTerrain.StepM, z = -probe.row * SharedTerrain.StepM;
@@ -117,7 +189,7 @@ namespace Skifia.Prototypes
             Ground(land, 602, -1125);
             Prop(land, 888, -369, 8);
             Prop(land, 1058, -725, .5f);
-            Debug.Log("TERRAIN_CHECK tiles=64 vertices=270400 probes=10 seams pine boulder");
+            Debug.Log($"TERRAIN_CHECK tiles=64 vertices={total} probes=10 seams pine boulder alpine snow");
         }
 
         private static void Ground(IslandLandscape land, float x, float z)

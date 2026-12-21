@@ -49,6 +49,16 @@ class DetailViewTests(unittest.TestCase):
         self.assertTrue(any(abs(angle) < 8 for angle in bearings))
         self.assertTrue(any(15 < angle < 35 for angle in bearings))
 
+    def test_basin_and_pine_profile(self):
+        self.assertEqual(self.poses["ridge-basin"][:4], (662.2, 909.3, 58, -14.5))
+        self.assertAlmostEqual(self.sample("ridge-basin")[0], 104.7, delta=0.1)
+        x, z, yaw, pitch, *_ = self.poses["pine-profile"]
+        self.assertGreater(pitch, 0)
+        trees = json.loads((FOLDER / "placements_and_paths.json").read_bytes())["scatter"]["pine"]
+        bearings = [(math.degrees(math.atan2(a-x, z-b)) - yaw + 180) % 360 - 180
+                    for a, b, *_ in trees if 15 < math.hypot(a-x, b-z) < 42]
+        self.assertTrue(any(abs(angle) < 20 for angle in bearings))
+
     def test_mountain_relief(self):
         self.assertEqual(self.sample("slope-face")[1], 4)
         self.assertGreater(self.sample("slope-face", 20, -20)[0]

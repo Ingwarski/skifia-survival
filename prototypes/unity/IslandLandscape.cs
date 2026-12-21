@@ -9,7 +9,6 @@ namespace Skifia.Prototypes
         private const int Side = SharedTerrain.Side;
         private const float Pitch = SharedTerrain.StepM;
         private const int Cells = 64;
-        private const int Stride = Cells + 1;
 
         // Meadow is the base. RGBA = sand, pine litter, rock, snow. UV = scrub, deep water.
         private static readonly Color[] Layers =
@@ -24,9 +23,7 @@ namespace Skifia.Prototypes
         };
 
         private readonly SharedTerrain field;
-        readonly IslandCrags crags;
-        public int CragTiles => crags.Count;
-        public bool IsCrag(MeshCollider solid) => crags.Contains(solid);
+        readonly IslandRelief relief;
         public int TileCount { get; }
 
         public IslandLandscape(Transform root, SharedTerrain field, Vector4[] trees, Vector4[] stones)
@@ -39,15 +36,10 @@ namespace Skifia.Prototypes
             material.SetTexture("_Contacts", Contacts(trees, stones));
             material.SetTexture("_MeadowTex", IslandSurface.Load("meadow"));
             material.SetTexture("_SandTex", IslandSurface.Load("sand"));
-            material.SetTexture("_StoneTex", IslandSurface.Load("stone"));
+            IslandSurface.BindAlpine(material);
 
-            // Reuse one set of staging arrays for all 64 meshes. Filter only the lighting
-            // heights. The render and collision surfaces both use the original vertices.
-            var positions = new Vector3[Stride * Stride];
-            var normals = new Vector3[positions.Length];
-            var layers = new Color32[positions.Length];
-            var extras = new Vector2[positions.Length];
-            var indices = Indices();
+            relief = new IslandRelief(field, out var builder);
+            int vertices = 0, triangles = 0;
             var shading = ShadingHeights();
             var slopes = new byte[Side * Side * 4];
             for (int row = 0; row < Side - 1; row += Cells)
@@ -62,11 +54,10 @@ namespace Skifia.Prototypes
                     int north = Math.Max(y - 1, 0), south = Math.Min(y + 1, Side - 1);
                     float dx = (shading[y, west] - shading[y, east]) / ((east - west) * Pitch);
                     float dz = (shading[south, x] - shading[north, x]) / ((south - north) * Pitch);
-                    positions[i] = field.Vertex(x, y);
-                    normals[i] = new Vector3(dx, 1, dz).normalized;
+                    builder.BaseNormals[i] = new Vector3(dx, 1, dz).normalized;
                     int offset = (y * Side + x) * 4;
-                    slopes[offset] = (byte)Mathf.RoundToInt((normals[i].x + 1) * 127.5f);
-                    slopes[offset + 1] = (byte)Mathf.RoundToInt((normals[i].z + 1) * 127.5f);
+                    slopes[offset] = (byte)Mathf.RoundToInt((builder.BaseNormals[i].x + 1) * 127.5f);
+                    slopes[offset + 1] = (byte)Mathf.RoundToInt((builder.BaseNormals[i].z + 1) * 127.5f);
                     // Opposing samples cancel the slope of a planar hillside.
                     // Positive curvature marks hollows, negative marks exposed ridges.
                     float bowl = Bend(shading, x, y, 2);
@@ -78,15 +69,13 @@ namespace Skifia.Prototypes
                     int k = field.BiomeId(x, y);
                     int w = field.BiomeId(west, y), e = field.BiomeId(east, y);
                     int n = field.BiomeId(x, north), s = field.BiomeId(x, south);
-                    layers[i] = (Layers[k] * 4 + Layers[w] + Layers[e] + Layers[n] + Layers[s]) * .125f;
-                    extras[i] = (Extras[k] * 4 + Extras[w] + Extras[e] + Extras[n] + Extras[s]) * .125f;
+                    builder.BaseLayers[i] = (Layers[k] * 4 + Layers[w] + Layers[e] + Layers[n] + Layers[s]) * .125f;
+                    builder.BaseExtras[i] = (Extras[k] * 4 + Extras[w] + Extras[e] + Extras[n] + Extras[s]) * .125f;
                 }
 
-                var mesh = new Mesh
-                {
-                    name = $"Ground_{col}_{row}", vertices = positions, normals = normals,
-                    colors32 = layers, uv = extras, triangles = indices
-                };
+                var mesh = builder.Build(col, row);
+                vertices += mesh.vertexCount;
+                triangles += (int)mesh.GetIndexCount(0) / 3;
                 var tile = new GameObject(mesh.name);
                 tile.transform.SetParent(root, false);
                 tile.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -103,7 +92,7 @@ namespace Skifia.Prototypes
             slopeMap.SetPixelData(slopes, 0);
             slopeMap.Apply(false, true);
             material.SetTexture("_Slopes", slopeMap);
-            crags = new IslandCrags(root, material, this);
+            Debug.Log($"SKIFIA_ALPINE tiles={TileCount} blocks={relief.BlockCount} vertices={vertices} triangles={triangles}");
         }
 
         public int ClassAt(float x, float z)
@@ -113,38 +102,7 @@ namespace Skifia.Prototypes
             return field.BiomeId(col, row);
         }
 
-        public float HeightAt(float x, float z)
-        {
-            // At the outer edges interpolate to the last vertex of the final cell.
-            float u = Mathf.Clamp(x / Pitch, 0, Side - 1);
-            float v = Mathf.Clamp(-z / Pitch, 0, Side - 1);
-            int col = Math.Min((int)u, Side - 2), row = Math.Min((int)v, Side - 2);
-            u -= col;
-            v -= row;
-            float ne = field.Vertex(col + 1, row).y, sw = field.Vertex(col, row + 1).y;
-            if (u + v <= 1)
-                return field.Vertex(col, row).y * (1 - u - v) + ne * u + sw * v;
-            return field.Vertex(col + 1, row + 1).y * (u + v - 1) + ne * (1 - v) + sw * (1 - u);
-        }
-
-        private static int[] Indices()
-        {
-            // Clockwise seen from above, with Godot's NE–SW diagonal in every cell.
-            var indices = new int[Cells * Cells * 6];
-            int cursor = 0;
-            for (int y = 0; y < Cells; y++)
-            for (int x = 0; x < Cells; x++)
-            {
-                int i = y * Stride + x;
-                indices[cursor++] = i;
-                indices[cursor++] = i + 1;
-                indices[cursor++] = i + Stride;
-                indices[cursor++] = i + 1;
-                indices[cursor++] = i + Stride + 1;
-                indices[cursor++] = i + Stride;
-            }
-            return indices;
-        }
+        public float HeightAt(float x, float z) => relief.HeightAt(x, z);
 
         private float[,] ShadingHeights()
         {

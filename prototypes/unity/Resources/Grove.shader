@@ -77,9 +77,13 @@ Shader "Skifia/Grove"
                 float radius = length(pos.xz);
                 float weight = smoothstep(0.22, 1.15, radius);
                 float leader = smoothstep(2.4, 13.2, pos.y);
-                pos.xz *= 1.0 + weight * (lerp(-0.12, 0.17, crown) + dot(o.model.xz, seed - 0.5) * 0.062);
-                pos.y += weight * ((0.5 - crown) * radius * 0.38 + dot(o.model.xz, seed - 0.5) * 0.25);
-                pos.xz += (seed - 0.5) * leader * leader * 0.93;
+                // Keep the first whorls heavy and the central leader upright.
+                // Vary length and sparsity between trees without flattening
+                // the lower tiers or bending the tips into a rounded crown.
+                pos.xz *= 1.0 + weight * (lerp(-0.14, 0.12, crown) + dot(o.model.xz, seed - 0.5) * 0.041);
+                pos.y += weight * ((0.5 - crown) * radius * 0.10 + dot(o.model.xz, seed - 0.5) * 0.082);
+                pos.y += (seed.y - 0.5) * leader * 1.14;
+                pos.xz += (seed - 0.5) * leader * leader * 0.62;
                 float3 world = TransformObjectToWorld(pos);
                 float phase = dot(world.xz, float2(0.34,-0.21)) + _BreezeSeconds * 1.4;
                 float gust = sin(phase) + 0.29 * sin(phase * 2.56 + world.y * 1.6);
@@ -99,6 +103,14 @@ Shader "Skifia/Grove"
             o.fog = ComputeFogFactor(o.clipPos.z);
             float tint = 0.5 + 0.5 * sin(dot(frac(origin / 64) * 64 - 32, float2(11.1,2.7)));
             o.color = half4(v.color.rgb * lerp(half3(0.68,0.76,0.96), half3(1,1,0.77), tint), v.color.a);
+            if (v.color.a > 0.5)
+            {
+                // Retain the dark pockets between whorls beyond the shadow
+                // distance. Only the outer growing ends see the whole sky.
+                float exposure = length(o.model.xz) / max(0.32, 3.48 - 0.251 * o.model.y);
+                float edge = smoothstep(0.13, 0.87, exposure);
+                o.color.rgb *= lerp(half3(0.50,0.59,0.72), half3(1.05,1.04,0.93), edge);
+            }
             return o;
         }
 
@@ -119,16 +131,16 @@ Shader "Skifia/Grove"
         }
 
         // The same silhouette goes into the colour, depth and shadow passes.
-        // The last two mips average the open air and twigs to ~22% coverage,
-        // making a whole shoot vanish at once. Stop at the 4x4 footprint.
+        // Limit the final footprint to retain the elongated sprays. Distant
+        // branches would otherwise collapse to isolated pixels on the trunk.
         half3 Foliage(Varyings i)
         {
             float2 dx = ddx(i.uv);
             float2 dy = ddy(i.uv);
             float spread = max(dot(dx, dx), dot(dy, dy));
-            float scale = rsqrt(max(1.0, 16.0 * spread));
+            float scale = rsqrt(max(1.0, 64.0 * spread));
             half4 shoot = SAMPLE_TEXTURE2D_GRAD(_SprigTex, sampler_SprigTex, i.uv, dx * scale, dy * scale);
-            half cutoff = lerp(0.36h, 0.27h, smoothstep(0.004, 0.053, spread));
+            half cutoff = lerp(0.38h, 0.21h, smoothstep(0.0008, 0.012, spread));
             clip(shoot.a - cutoff);
             return shoot.rgb * (1.66h / max(shoot.a, 0.16h));
         }

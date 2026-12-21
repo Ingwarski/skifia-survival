@@ -13,21 +13,23 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | Standalone option | Key | Minutes | FPS cap | Purpose |
 | --- | --- | ---: | ---: | --- |
 | `--skifia-views` | — | — | 30 | Six stills, no timed route |
-| `--skifia-detail-views` | — | — | 30 | Six close inspection frames, no timed route |
+| `--skifia-detail-views` | — | — | 30 | Eight close inspection frames, no timed route |
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
 | `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps |
 | `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
 
-The seed 1701 height grid, patrols, 60 Hz movement, route, weather, inventory and production clocks are unchanged. After 120 initial physics ticks a timed launch starts at the beach. Distant art may simplify or disappear without changing simulation. Free play pauses the clock and resumes in place. Focus loss or Escape ends a measurement. Use disposable logs and no player saves. Check all checkpoints against the reference, including the 3 679 and 5 518 records in the two long runs.
+The seed 1701 source grid, patrols, 60 Hz movement, route, weather, inventory and production clocks are unchanged. After 120 initial physics ticks a timed launch starts at the beach. Distant art may simplify or disappear without changing simulation. Free play pauses the clock and resumes in place. Focus loss or Escape ends a measurement. Use disposable logs and no player saves. Check all checkpoints against the reference, including the 3 679 and 5 518 records in the two long runs.
 
 Build and test on standard hosted GitHub runners. Keep both previous apps and the new signed arm64 app isolated. Check peak scratch space separately from the 10 GB installed game cap. On AC, require 5 uninterrupted minutes of nominal thermal and normal memory pressure before each launch. Use a separate process to monitor the game, end a timed test at serious pressure and end the session at critical pressure. Allow full recovery between attempts. Never splice runs, lower detail mid-run or take screenshots during a timed replay. Compare each cap with its own earlier Unity diagnostic. The 30 FPS heat test cannot establish thermal behaviour at 60 FPS.
 
 ## Shore, pines and alpine terrain
 
-Use `e189188` as the earlier high-detail build. The original six poses still support comparison with `6cca998`. Run the extra inspection separately at the same 65° vertical field of view, 1.62 m eye height and high setting. It writes six JPEGs in a separate disposable folder. Keep the files private.
+Compare high detail with `80daf11`. Keep the six original cameras for the older trials. Run `--skifia-detail-views` separately with a 65° vertical field of view and an eye height of 1.62 m. Keep all eight JPEGs private.
 
-- At dawn, compare the same shallow water at 5 and 6.75 seconds. Foam should break into uneven patches over wet grains, with no polygon net, regular sand ripples or fixed white rim.
-- Look up between nearby trunks. Follow a tapered limb into its forks. Check that smaller needle clusters overlap at different angles and leave gaps. In free play walk sideways and back through the 32–42 m transition.
-- Check the slope, crest and snow line in daylight. Look for exposed rock interrupting the skyline, irregular cracks, shelter under ledges and granular snow in the light and shade. Check for repeated bands, hovering faces and sudden transitions when turning.
+- Compare the same shallows at 5 and 6.75 seconds at dawn. Check for broken foam over wet sand, polygon patterns, regular stripes or a fixed white border.
+- Check the pine from below and in profile. Look for one pointed leader and gaps between staggered, tapering branches. Walk sideways and back through the 32–42 m transition in free play. Watch for a rounded crown or a sudden change in width.
+- Inspect the slope, crest, snow line and basin by day. For the basin use 662.2 m east, 909.3 m south, bearing 58° and an estimated pitch of −14.5°. Look for deep cuts in the skyline, shadowed rock faces and snow settling on sheltered shelves. Reject boxy protrusions, tiled cracks, straight snow bands and floating stones. Check footing across the joins in free play.
 
-The new outcrops add solid surfaces off the replay route. Their visible triangles also provide collision. The original ground tiles, trunks and boulders retain their meshes. The hosted probe checks bedrock contact and the loaded route. In free play approach an exposed face and walk along its base to check for clipping or snagging. Static rock and snow stay fixed when distant or paused. The two foam samples use the island clock. A fresh launch reconstructs the same terrain without writing a save. These checks apply only to the Unity variant.
+[Staging](../../tools/stage_unity.py) uses C++17 to [bake the relief](../../tools/alpine.cpp). Within the 64 tiles, 746 mountain blocks use 0.73 m spacing in place of 2.93 m. The same static mesh carries the visible rock and snowbanks and their collision. [Six 1K maps](../../prototypes/alpine/manifest.json) provide colour, normals, ambient occlusion and roughness. Distance and pause leave the surface fixed. Restarting restores it without a save.
+
+The ten original survey anchors and replay path stay fixed. Slopes and prop heights can change away from the route. Verify contacts, replay, frame times, memory and heat again on the M1. This Unity variant differs from the original Godot workload.
