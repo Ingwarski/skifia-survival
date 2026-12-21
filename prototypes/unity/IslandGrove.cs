@@ -8,7 +8,8 @@ namespace Skifia.Prototypes
     // once, including the model geometry, so positive yaw remains clockwise.
     public sealed class IslandGrove
     {
-        const float Side = 64f, Near = 76f, Detail = 130f, Range = 840f, Margin = 16f;
+        // 80 m covers the cell half-diagonal (45.26 m) plus the 32 m fine radius.
+        const float Side = 64f, Near = 80f, Detail = 130f, Range = 840f, Margin = 16f;
         static readonly Color Bark = new Color(.135f, .076f, .041f, .25f);
         static readonly Color Branch = new Color(.103f, .063f, .031f, .40f);
         static readonly Color Needles = new Color(.068f, .131f, .061f);
@@ -20,6 +21,26 @@ namespace Skifia.Prototypes
             public readonly List<Matrix4x4> Trees = new List<Matrix4x4>();
             public readonly List<Matrix4x4> Stones = new List<Matrix4x4>();
             public int Tier;
+            public readonly List<Matrix4x4> Close = new List<Matrix4x4>();
+            public readonly List<Matrix4x4> Ordinary = new List<Matrix4x4>();
+            bool[] close;
+
+            // Reserve woody forks for individual nearby trees. A 64 m cell
+            // straddling the camera could otherwise promote a whole hillside.
+            public void SelectPines(Vector2 eye)
+            {
+                Close.Clear();
+                Ordinary.Clear();
+                if (Tier != 3 || Trees.Count == 0) return;
+                if (close == null) close = new bool[Trees.Count];
+                for (int i = 0; i < Trees.Count; i++)
+                {
+                    Matrix4x4 m = Trees[i];
+                    float radius = close[i] ? 42f : 32f;
+                    close[i] = (new Vector2(m.m03, m.m23) - eye).sqrMagnitude < radius * radius;
+                    (close[i] ? Close : Ordinary).Add(m);
+                }
+            }
         }
 
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
@@ -107,6 +128,7 @@ namespace Skifia.Prototypes
                     }
                     if (d < Near + (cell.Tier == 3 ? Margin : 0f)) cell.Tier = 3;
                     else cell.Tier = d < Detail + (cell.Tier >= 2 ? Margin : 0f) ? 2 : 1;
+                    cell.SelectPines(here);
                     active.Add(cell);
                 }
             }
@@ -117,8 +139,11 @@ namespace Skifia.Prototypes
             {
                 bool close = cell.Tier >= 2;
                 draw.shadowCastingMode = close ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
-                if (cell.Trees.Count > 0)
-                    Graphics.RenderMeshInstanced(draw, cell.Tier == 3 ? detailed : close ? middle : distant, 0, cell.Trees);
+                if (cell.Close.Count > 0)
+                    Graphics.RenderMeshInstanced(draw, detailed, 0, cell.Close);
+                var pines = cell.Tier == 3 ? cell.Ordinary : cell.Trees;
+                if (pines.Count > 0)
+                    Graphics.RenderMeshInstanced(draw, close ? middle : distant, 0, pines);
                 if (cell.Stones.Count > 0)
                     Graphics.RenderMeshInstanced(draw, close ? rock : distantRock, 0, cell.Stones);
             }
@@ -164,87 +189,95 @@ namespace Skifia.Prototypes
                 }
             }
 
-            var twig = new Color32(153, 70, 48, 255);
-            Stroke(new Vector2(1, 256), new Vector2(488, 256), 6, twig);
-            for (int k = 0; k < 17; k++)
+            // Open spaces between the lateral shoots are intentional. A solid
+            // frond turns into a broad opaque blade within two mip levels.
+            var twig = new Color32(140, 78, 54, 255);
+            Stroke(new Vector2(1, 256), new Vector2(458, 256), 6, twig);
+            for (int k = 0; k < 12; k++)
             {
-                float t = k / 16f;
+                float t = k / 11f;
                 float hand = k % 2 == 0 ? -1 : 1;
-                float spread = Mathf.Pow(1f - t, .54f) * rng.Range(.72f, 1f);
-                Vector2 stem = new Vector2(8 + 373 * t + rng.Range(-6, 6), 256);
-                Vector2 end = stem + new Vector2(rng.Range(68, 86) + 42 * spread,
-                    hand * spread * (208 + 46 * Mathf.Sin(4.3f * t)));
-                Stroke(stem, end, 4, twig);
+                float spread = k == 11 ? 0f : Mathf.Pow(1f - t, .57f) * rng.Range(.69f, 1f);
+                Vector2 stem = new Vector2(23 + 346 * t + rng.Range(-8, 8), 256);
+                Vector2 end = stem + new Vector2(rng.Range(65, 91) + 31 * spread,
+                    hand * spread * (191 + 39 * Mathf.Sin(4.3f * t)));
+                Stroke(stem, end, 3, twig);
                 Vector2 axis = (end - stem).normalized;
                 Vector2 side = new Vector2(axis.y, -axis.x);
-                // Alternating shoots of last year's growth. Lime-coloured buds
-                // catch light at the ends, shadowed blue-green needles inside.
-                for (int i = 0; i < 13; i++)
+                // Buds branch out at unequal distances along each year's growth.
+                for (int i = 0; i < 8; i++)
                 {
-                    float u = .05f + .075f * i + rng.Range(-.026f, .026f);
+                    float u = .12f + .12f * i + rng.Range(-.046f, .046f);
                     Vector2 joint = Vector2.Lerp(stem, end, u);
                     float across = i % 2 == 0 ? 1f : -1f;
-                    Vector2 shoot = axis * (rng.Range(16, 36) * (.64f + spread * .52f))
-                        + side * (across * rng.Range(10, 28) * (1f - .64f * u));
-                    Stroke(joint, joint + shoot, 3, twig);
+                    Vector2 shoot = axis * (rng.Range(17, 33) * (.68f + spread * .42f))
+                        + side * (across * rng.Range(12, 30) * (1f - .64f * u));
+                    Stroke(joint, joint + shoot, 2, twig);
                     Vector2 dir = shoot.normalized;
                     Vector2 wing = new Vector2(-dir.y, dir.x);
-                    float light = rng.Range(.56f, .89f) + .17f * u;
-                    for (int n = 0; n < 20; n++)
+                    float light = rng.Range(.56f, .91f) + .16f * u;
+                    for (int n = 0; n < 28; n++)
                     {
-                        float fraction = n / 19f;
+                        float fraction = n / 27f;
                         Vector2 basePoint = joint + shoot * fraction;
-                        float w = (n % 2 == 0 ? 1 : -1) * (1f - .53f * fraction);
-                        Vector2 needle = basePoint + dir * rng.Range(7, 15) + wing * (w * rng.Range(7, 19));
-                        float tint = light * rng.Range(.75f, 1.04f);
-                        var color = new Color32((byte)((125 + 84 * fraction) * tint),
-                            (byte)((149 + 58 * fraction) * tint), (byte)((164 - 34 * fraction) * tint), 255);
+                        float w = (n % 2 == 0 ? 1 : -1) * (1f - .57f * fraction);
+                        Vector2 needle = basePoint + dir * rng.Range(9, 21) + wing * (w * rng.Range(8, 21));
+                        float tint = light * rng.Range(.77f, 1.08f);
+                        var color = new Color32((byte)((118 + 78 * fraction) * tint),
+                            (byte)((148 + 60 * fraction) * tint), (byte)((166 - 36 * fraction) * tint), 255);
                         Stroke(basePoint, needle, n % 3 == 0 ? 1 : 2, color);
                     }
                 }
             }
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
             {
-                name = "Pine shoots", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp
+                name = "Pine shoots", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2
             };
             tex.SetPixels32(pixels);
             tex.Apply(true, true);
             return tex;
         }
 
-        // A tapered three-sided branch under the needles. Only used up close.
-        static void Limb(PlantMesh mesh, Vector3 start, Vector3 end, float radius)
+        // A tapered cross section follows the centreline around the elbow.
+        static int Joint(PlantMesh mesh, Vector3 p, Vector3 axis, float radius)
         {
-            Vector3 axis = (end - start).normalized;
-            Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
-            Vector3 up = Vector3.Cross(axis, side);
+            Vector3 across = Vector3.Cross(Vector3.up, axis).normalized;
+            Vector3 top = Vector3.Cross(axis.normalized, across);
             int first = mesh.Count;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 3; i++)
             {
-                float angle = (i % 3) * (2f * Mathf.PI / 3f);
-                Vector3 offset = side * Mathf.Cos(angle) + up * Mathf.Sin(angle);
-                mesh.Point(i < 3 ? start + offset * radius : end + offset * (.23f * radius), Branch);
+                float angle = i * (2f * Mathf.PI / 3f);
+                Vector3 offset = across * Mathf.Cos(angle) + top * Mathf.Sin(angle);
+                mesh.Point(p + offset * radius, Branch);
             }
-            Join(mesh, first, first + 3, 3);
+            return first;
         }
 
-        // Curved strips dip under their own weight and curl toward the light.
-        // Every second layer reverses the asymmetric needle pattern.
-        static void Spray(PlantMesh mesh, Vector3 start, Vector3 bend, Vector3 tip,
-                          Vector3 span, Color paint, bool curved)
+        // The twig passes along the raised central rib. Both sides droop
+        // under their weight, twist independently and catch different light.
+        static void Shoot(PlantMesh mesh, Vector3 start, Vector3 tip, float spread,
+                          float roll, Color paint, bool folded)
         {
-            int steps = curved ? 2 : 1;
-            for (int i = 0; i <= steps; i++)
+            Vector3 axis = (tip - start).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
+            Vector3 sky = Vector3.Cross(axis, side);
+            Vector3 span = (side * Mathf.Cos(roll) + sky * Mathf.Sin(roll)) * spread;
+            Vector3 down = Vector3.Cross(span, axis);
+            int a = mesh.Count;
+            int stride = folded ? 3 : 2;
+            for (int i = 0; i < 2; i++)
             {
-                float t = (float)i / steps;
-                Vector3 p = i == 0 ? start : i == steps ? tip : bend;
-                Vector3 width = span * (i == 0 ? .57f : i == steps ? .61f : 1f);
-                Color tint = Shade(paint, .57f + t * .68f);
-                int a = mesh.Point(p - width, tint, new Vector2(t, 0));
-                mesh.Point(p + width, tint, new Vector2(t, 1));
-                if (i == 0) continue;
-                mesh.Face(a - 2, a - 1, a);
-                mesh.Face(a, a - 1, a + 1);
+                Vector3 p = i == 0 ? start : tip;
+                Vector3 sag = down * (i == 0 ? .24f : .54f);
+                Color tint = Shade(paint, i == 0 ? .55f : 1.29f);
+                mesh.Point(p - span + sag, tint, new Vector2(i, 0));
+                if (folded) mesh.Point(p, tint, new Vector2(i, .5f));
+                mesh.Point(p + span + sag * .64f, tint, new Vector2(i, 1));
+            }
+            for (int j = a; j < a + stride - 1; j++)
+            {
+                mesh.Face(j, j + stride, j + 1);
+                mesh.Face(j + 1, j + stride, j + stride + 1);
             }
         }
 
@@ -269,58 +302,79 @@ namespace Skifia.Prototypes
                 last = ring;
             }
 
-            if (tier == 3)
-                for (int i = 0; i < 6; i++)
-                {
-                    Vector3 root = Vector3.up * (1.44f + i * .224f);
-                    Limb(mesh, root, root + PlantMesh.Ray(2.4f * i) * (.56f + .24f * Mathf.Sin(i * 5f))
-                         - Vector3.up * .14f, .052f);
-                }
-
-            // All tiers share the same primary shoots. Keep the whorl RNG
-            // independent of the extra side growth on the nearest trees.
+            // Primary boughs, elbows and terminal buds are deterministic across
+            // all three tiers. A second stream only controls the smaller forks.
             var rng = new IslandStream(1701);
-            var shoots = new IslandStream(1702);
-            for (int i = 0; i < 84; i++)
+            var forks = new IslandStream(1702);
+            for (int i = 0; i < 54; i++)
             {
-                float u = i / 83f;
-                float angle = 2.39996f * i + rng.Range(-.44f, .44f);
+                float u = i / 53f;
+                float angle = 2.39996f * i + rng.Range(-.47f, .47f);
                 Vector3 ray = PlantMesh.Ray(angle);
                 Vector3 side = Vector3.Cross(Vector3.up, ray);
-                float height = 2.71f + 9.95f * u + .16f * Mathf.Sin(i * 1.08f) + rng.Range(-.14f, .14f);
+                float height = 2.94f + 9.87f * u + .22f * Mathf.Sin(i * 1.08f) + rng.Range(-.16f, .16f);
                 Vector3 stem = Vector3.up * height;
-                float skirt = Mathf.SmoothStep(0f, 1f, u / .21f);
-                float reach = (.19f + (1.86f + 1.51f * skirt) * Mathf.Pow(1f - u, .81f)) * rng.Range(.72f, 1.16f);
-                float rise = -.69f + 1.48f * u + rng.Range(-.31f, .29f);
+                float skirt = Mathf.SmoothStep(0f, 1f, u / .19f);
+                float reach = (.16f + (1.87f + 1.57f * skirt) * Mathf.Pow(1f - u, .81f)) * rng.Range(.71f, 1.16f);
+                float rise = -.54f + 1.22f * u + rng.Range(-.37f, .38f);
                 Vector3 tip = stem + ray * reach + Vector3.up * rise;
-                float width = reach * rng.Range(.34f, .53f) + .09f;
-                Vector3 bend = Vector3.Lerp(stem, tip, .54f) - Vector3.up * (.23f * width)
-                    + side * rng.Range(-.14f, .14f) * width;
-                Color paint = Shade(Needles, rng.Range(.77f, 1.13f) + .28f * u);
-                float sign = i % 2 == 0 ? 1f : -1f;
-                Vector3 along = (tip - stem).normalized;
-                Vector3 up = Vector3.Cross(along, side);
-                Vector3 fan = (side * sign + up * rng.Range(-.53f, .53f)) * width;
+                float width = .125f + reach * rng.Range(.26f, .37f);
+                Vector3 bend = Vector3.Lerp(stem, tip, .48f) - Vector3.up * (.34f * width)
+                    + side * rng.Range(-.24f, .24f) * width;
+                Color paint = Shade(Needles, rng.Range(.73f, 1.16f) + .29f * u);
+                float roll = rng.Range(-.48f, .48f);
                 if (tier == 1)
                 {
-                    Spray(mesh, stem, bend, tip, fan + up * (.46f * width), paint, false);
+                    // Only distant crowns collapse to a pair of crossed silhouettes.
+                    Shoot(mesh, stem, tip, width * 1.03f, roll, paint, false);
+                    Shoot(mesh, stem, Vector3.Lerp(bend, tip, .92f), width * .68f,
+                        roll + 1.31f, Shade(paint, .86f), false);
                     continue;
                 }
-                Vector3 start = Vector3.Lerp(stem, bend, .23f);
-                Spray(mesh, start, bend, tip, fan, paint, true);
-                Vector3 down = (side * (.24f * sign) - up * .53f) * width;
-                Spray(mesh, stem, bend, Vector3.Lerp(bend, tip, .94f), down, Shade(paint, .87f), true);
-                if (tier != 3) continue;
-                Limb(mesh, stem, bend, .013f + .02f * reach);
-                for (int k = 0; k < 2; k++)
+
+                // Expose bark in the open space between the trunk and foliage.
+                float r = .008f + .017f * reach;
+                Vector3 end = Vector3.Lerp(bend, tip, .59f);
+                int baseRing = Joint(mesh, stem, bend - stem, r);
+                int elbowRing = Joint(mesh, bend, tip - stem, r * .64f);
+                int endRing = Joint(mesh, end, tip - bend, r * .19f);
+                Join(mesh, baseRing, elbowRing, 3);
+                Join(mesh, elbowRing, endRing, 3);
+                bool close = tier == 3;
+                Shoot(mesh, Vector3.Lerp(bend, end, .30f), tip, width * .44f, roll, paint, true);
+                if (close)
+                    Shoot(mesh, end, tip - ray * (.09f * width) + Vector3.up * (.16f * width),
+                        width * .32f, roll + 1.3f, paint, true);
+
+                // Three alternating pairs of upturned, sideways and pendant
+                // forks. Each near fork carries two distinct curls of needles.
+                for (int k = 0; k < 6; k++)
                 {
-                    Vector3 root = Vector3.Lerp(start, bend, shoots.Range(.48f, .96f));
-                    Vector3 end = root + (tip - bend) * shoots.Range(.51f, .87f)
-                        + side * ((k == 0 ? -1f : 1f) * width * shoots.Range(.65f, 1.08f))
-                        + Vector3.up * width * shoots.Range(-.72f, .04f);
-                    Vector3 across = Vector3.Cross(Vector3.up, end - root).normalized;
-                    Spray(mesh, root, root, end, (across + up * .32f) * width * .38f,
-                          Shade(paint, shoots.Range(.80f, 1.18f)), false);
+                    float hand = (k % 2 == 0) ? 1 : -1;
+                    float t = .15f + .102f * k + forks.Range(-.04f, .04f);
+                    Vector3 joint = t < .48f ? Vector3.Lerp(stem, bend, t / .48f)
+                        : Vector3.Lerp(bend, tip, (t - .48f) / .52f);
+                    float size = width * (1.1f - .5f * t);
+                    Vector3 advance = (tip - bend) * forks.Range(.34f, .59f);
+                    Vector3 across = side * (hand * size * forks.Range(.65f, 1.18f));
+                    Vector3 bud = joint + advance + across + Vector3.up * (size * forks.Range(-.61f, .30f));
+                    float twist = roll + forks.Range(-.84f, .84f);
+                    Color tint = Shade(paint, forks.Range(.77f, 1.14f));
+                    if (!close)
+                    {
+                        // Compensate for the secondary tuft omitted at this distance.
+                        Shoot(mesh, joint, bud, size * .62f, twist, tint, true);
+                        continue;
+                    }
+                    Vector3 fork = Vector3.Lerp(joint, bud, .57f) - Vector3.up * (.11f * size);
+                    int collar = Joint(mesh, joint, fork - joint, r * (.5f - .29f * t));
+                    int split = Joint(mesh, fork, fork - joint, r * .086f);
+                    Join(mesh, collar, split, 3);
+                    Shoot(mesh, Vector3.Lerp(joint, fork, .44f), bud, size * .43f, twist, tint, true);
+                    Vector3 second = Vector3.Lerp(joint, fork, .8f) + advance * .86f
+                        - across * .11f + Vector3.up * (size * (.29f - .19f * (k % 3)));
+                    Shoot(mesh, Vector3.Lerp(joint, fork, .58f), second, size * .39f,
+                        twist + hand * 1.16f, Shade(tint, .9f), true);
                 }
             }
             return mesh.Bake("Pine, tier " + tier, 1.6f);

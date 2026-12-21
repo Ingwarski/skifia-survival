@@ -64,10 +64,20 @@ namespace Skifia.Prototypes
             byte[] heights = Resources.Load<TextAsset>("Island/heights").bytes;
             byte[] biomes = Resources.Load<TextAsset>("Island/biomes").bytes;
             var tiles = new HashSet<Vector2Int>();
+            int cragTiles = 0;
             foreach (var collider in UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
             {
                 if (collider.convex) continue;
                 var mesh = collider.sharedMesh;
+                if (land.IsCrag(collider))
+                {
+                    Require(mesh && mesh == collider.GetComponent<MeshFilter>()?.sharedMesh &&
+                        mesh.vertexCount > 0 && mesh.GetIndexCount(0) > 0 &&
+                        collider.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_SnowTex").width == 512,
+                        "Bedrock needs matching visible and solid faces and the snow map");
+                    cragTiles++;
+                    continue;
+                }
                 Require(mesh && mesh == collider.GetComponent<MeshFilter>()?.sharedMesh &&
                     mesh.vertexCount == 65 * 65 && mesh.GetIndexCount(0) == 64 * 64 * 6,
                     "Tile geometry differs between rendering and physics");
@@ -88,6 +98,11 @@ namespace Skifia.Prototypes
                 }
             }
             Require(tiles.Count == 64, "Missing terrain colliders");
+            Require(cragTiles == land.CragTiles && cragTiles > 0, "Missing bedrock colliders");
+            const float east = 617.605f, north = -672.423f;
+            Require(Physics.Raycast(new Vector3(east, 220, north), Vector3.down, out var crown, 270) &&
+                    crown.collider is MeshCollider shelf && land.IsCrag(shelf) &&
+                    crown.point.y > land.HeightAt(east, north) + .4f, "Ridge projection lost solid contact");
             foreach (var probe in probes)
             {
                 float x = probe.column * SharedTerrain.StepM, z = -probe.row * SharedTerrain.StepM;

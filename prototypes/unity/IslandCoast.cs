@@ -142,11 +142,16 @@ namespace Skifia.Prototypes
             const int steps = 160, side = steps + 1;
             var vertices = new Vector3[side * side];
             var indices = new int[6 * steps * steps];
-            // Concentrate geometry around the swimmer without rings or cracks.
+            // Keep the 160² mesh, but spend most of its samples where breakers
+            // actually displace the surface. The outer grid reaches the horizon.
             float Offset(int i)
             {
-                float u = 2f * i / steps - 1f;
-                return 1800f * u * (0.0045f + 0.9955f * u * u * u * u);
+                int j = i - steps / 2;
+                float r = Mathf.Abs(j);
+                float near = Mathf.Max(0f, r - 12f) / 68f;
+                float outer = Mathf.Max(0f, r - 64f) / 16f;
+                return Mathf.Sign(j) * (0.10f * r + 56f * near * near * near
+                    + 1736f * outer * outer * outer * outer * outer);
             }
 
             int k = 0;
@@ -201,23 +206,20 @@ namespace Skifia.Prototypes
                 return Mathf.LerpUnclamped(top, bottom, y);
             }
 
-            // Foam cells tile over the texture boundary. The difference between the
-            // two nearest squared distances gives a bright, broken rim per bubble.
-            private float Froth(float x, float y)
+            // Tile a continuous density field for the broken foam.
+            // Two currents fold the large pockets over each other. The integer
+            // rotations keep every octave periodic across both texture seams.
+            private float Froth(float u, float v)
             {
-                int col = Mathf.FloorToInt(x), row = Mathf.FloorToInt(y);
-                float first = 10f, second = 10f;
-                for (int v = row - 1; v <= row + 1; v++)
-                for (int u = col - 1; u <= col + 1; u++)
-                {
-                    int i = (u & 31) + (v & 31) * Side;
-                    float dx = u + .1f + .8f * lattice[i] - x;
-                    float dy = v + .1f + .8f * lattice[i + 41] - y;
-                    float d = dx * dx + dy * dy;
-                    if (d < first) { second = first; first = d; }
-                    else if (d < second) second = d;
-                }
-                return 1f - Smooth(.014f, .27f, second - first);
+                float x = 16f * u, y = 16f * v;
+                float across = Noise((x + y) * .5f + 2.13f, (y - x) * .5f + 3.85f, 7) - .5f;
+                float along = Noise(y + 5.71f, -x + 9.48f, 15) - .5f;
+                float a = x + 2.7f * across - .63f * along;
+                float b = y + 1.9f * along + .72f * across;
+                float pocket = Noise(a, b, 15);
+                float streak = Noise(2f * a + b + 1.51f, 2f * b - a + 6.47f, 15);
+                float spray = Noise(5f * x - 3f * y + 3f * along, 3f * x + 5f * y - 4f * across, 15);
+                return Smooth(.26f, .73f, .43f * pocket + .32f * streak + .25f * spray);
             }
 
             public Texture2D Ripples()
@@ -238,7 +240,7 @@ namespace Skifia.Prototypes
                     float dx = .5f * (samples[right] - samples[left]);
                     float dz = .5f * (samples[(i + Side) % samples.Length]
                         - samples[(i - Side + samples.Length) % samples.Length]);
-                    float foam = Froth((i % Side) * .125f + 4f * dx, (i / Side) * .125f + 4f * dz);
+                    float foam = Froth((float)(i % Side) / Side, (float)(i / Side) / Side);
                     pixels[i] = new Color(128f / 255f + 4f * dx, 128f / 255f + 4f * dz, samples[i], foam);
                 }
                 var result = new Texture2D(Side, Side, TextureFormat.RGBA32, true, true)

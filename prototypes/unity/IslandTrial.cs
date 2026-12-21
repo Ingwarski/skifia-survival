@@ -38,9 +38,9 @@ namespace Skifia.Prototypes
                 Application.Quit(1);
                 return;
             }
-            if (mode == TrialControls.Mode.Views)
+            if (mode == TrialControls.Mode.Views || mode == TrialControls.Mode.DetailViews)
             {
-                review = new IslandViews(world, coast);
+                review = new IslandViews(world, coast, mode == TrialControls.Mode.DetailViews);
                 Cursor.visible = false;
                 StartCoroutine(review.Record());
                 return;

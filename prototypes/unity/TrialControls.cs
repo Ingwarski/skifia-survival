@@ -6,7 +6,7 @@ namespace Skifia.Prototypes
     {
         // Standalone benchmark arguments are mutually exclusive. Headless
         // package checks and the Editor must never start an attended replay.
-        public enum Mode { Free, Views, Smoke, Hour, Thermal, Invalid }
+        public enum Mode { Free, Views, DetailViews, Smoke, Hour, Thermal, Invalid }
 
         public static Mode Launch(string[] args, bool player)
         {
@@ -19,6 +19,7 @@ namespace Skifia.Prototypes
                 selected = arg switch
                 {
                     "--skifia-views" => Mode.Views,
+                    "--skifia-detail-views" => Mode.DetailViews,
                     "--skifia-smoke" => Mode.Smoke,
                     "--skifia-hour" => Mode.Hour,
                     "--skifia-thermal" => Mode.Thermal,

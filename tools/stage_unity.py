@@ -10,12 +10,14 @@ if __package__:
     from .field_data import prepare
     from .stage_surfaces import stage_surfaces
     from .stage_boulder import stage_boulder
+    from .unity_alpine import crags, pack, snow
 else:
     from check_island import PLAN, load_plan, read_bindings
     from check_replay import Trial
     from field_data import prepare
     from stage_surfaces import stage_surfaces
     from stage_boulder import stage_boulder
+    from unity_alpine import crags, pack, snow
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +55,9 @@ def stage(destination):
     # JsonUtility cannot decode arrays of arrays. Preserve every row and column
     # in order as a Vector4. Conversion to negative Z happens in IslandGrove.
     layout = data["placements_and_paths"]
+    bedrock = crags((fixture / "heights.bytes").read_bytes(), layout)
+    (fixture / "crags.bytes").write_bytes(pack(bedrock))
+    (fixture / "snow.bytes").write_bytes(snow())
     scatter = {"seed": layout["seed"]}
     for kind in ("pine", "boulder"):
         scatter[kind] = [dict(zip("xyzw", row)) for row in layout["scatter"][kind]]

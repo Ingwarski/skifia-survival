@@ -178,6 +178,12 @@ internal static class MovementProbe
             Check(TrialControls.Launch(new[]{option, "--skifia-hour"}, true) == TrialControls.Mode.Invalid, "One timed mode");
         }
         Check(TrialControls.Launch(new[]{"--skifia-views"}, true) == TrialControls.Mode.Views, "Still captures");
+        const string detail = "--skifia-detail-views";
+        var views = TrialControls.Launch(new[]{detail}, true);
+        Check(views == TrialControls.Mode.DetailViews && TrialControls.Laps(views) == 0, "Detail stills only");
+        Check(TrialControls.Launch(new[]{detail}, false) == TrialControls.Mode.Free, "No background captures");
+        foreach (var conflict in new[]{detail, "--skifia-views", "--skifia-hour", "--skifia-thermal", "--skifia-smoke"})
+            Check(TrialControls.Launch(new[]{detail, conflict}, true) == TrialControls.Mode.Invalid, "Isolated detail views");
         Check(TrialControls.Launch(new[]{"--skifia-other"}, true) == TrialControls.Mode.Invalid, "Unknown option");
         Check(TrialControls.Launch(Array.Empty<string>(), true) == TrialControls.Mode.Free, "Ordinary launch");
     }

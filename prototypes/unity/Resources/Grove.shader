@@ -87,7 +87,15 @@ Shader "Skifia/Grove"
             }
             else o.world = TransformObjectToWorld(pos);
             o.clipPos = TransformWorldToHClip(o.world);
-            o.normal = TransformObjectToWorldNormal(v.normalOS);
+            // Average a shoot's own folded surface with the outer envelope
+            // of its branch. The two faces of a tuft share one volume normal.
+            float3 normalOS = v.normalOS;
+            if (v.color.a > 0.5)
+            {
+                float2 radial = pos.xz * rsqrt(max(dot(pos.xz, pos.xz), 0.04));
+                normalOS += float3(radial.x * 0.41, 0.34, radial.y * 0.41);
+            }
+            o.normal = TransformObjectToWorldNormal(normalOS);
             o.fog = ComputeFogFactor(o.clipPos.z);
             float tint = 0.5 + 0.5 * sin(dot(frac(origin / 64) * 64 - 32, float2(11.1,2.7)));
             o.color = half4(v.color.rgb * lerp(half3(0.68,0.76,0.96), half3(1,1,0.77), tint), v.color.a);
@@ -110,13 +118,19 @@ Shader "Skifia/Grove"
                         lerp(Speck(cell + float2(0,1)), Speck(cell + 1), f.x), f.y);
         }
 
-        // One filtered lookup and the same cutoff for the three passes.
-        // The mip-averaged coverage is about one third across the full sprig.
+        // The same silhouette goes into the colour, depth and shadow passes.
+        // The last two mips average the open air and twigs to ~22% coverage,
+        // making a whole shoot vanish at once. Stop at the 4x4 footprint.
         half3 Foliage(Varyings i)
         {
-            half4 fan = SAMPLE_TEXTURE2D(_SprigTex, sampler_SprigTex, i.uv);
-            clip(fan.a - 0.31h);
-            return fan.rgb * (1.66h / max(fan.a, 0.16h));
+            float2 dx = ddx(i.uv);
+            float2 dy = ddy(i.uv);
+            float spread = max(dot(dx, dx), dot(dy, dy));
+            float scale = rsqrt(max(1.0, 16.0 * spread));
+            half4 shoot = SAMPLE_TEXTURE2D_GRAD(_SprigTex, sampler_SprigTex, i.uv, dx * scale, dy * scale);
+            half cutoff = lerp(0.36h, 0.27h, smoothstep(0.004, 0.053, spread));
+            clip(shoot.a - cutoff);
+            return shoot.rgb * (1.66h / max(shoot.a, 0.16h));
         }
 
         half3 Pigment(Varyings i)
@@ -160,7 +174,15 @@ Shader "Skifia/Grove"
                 dy.x -= round(dy.x);
                 float3 plates = SAMPLE_TEXTURE2D_GRAD(_BarkTex, sampler_BarkTex, bark, dx, dy).rgb;
                 float dry = smoothstep(0.02, 1.14, i.model.y);
-                paint = lerp(paint, plates * lerp(float3(0.42, 0.57, 0.36), float3(0.9,0.9,0.9), dry), detail * 0.94);
+                paint = lerp(paint, plates * lerp(float3(0.42, 0.57, 0.36), float3(0.77,0.84,0.87), dry), detail * 0.94);
+            }
+            else
+            {
+                // The thin forks keep a darker, finer version of the trunk's
+                // bark in the gaps between distinct needle bunches.
+                float2 uv = float2(i.model.x - i.model.z * 0.63, i.model.y + i.model.z * 0.78);
+                float3 wood = SAMPLE_TEXTURE2D(_BarkTex, sampler_BarkTex, uv * 1.6 + i.uv).rgb;
+                paint = lerp(paint, wood * float3(0.44,0.54,0.62), detail * 0.84);
             }
             return paint;
         }
@@ -188,16 +210,21 @@ Shader "Skifia/Grove"
             half4 GroveFragment(Varyings i, FRONT_FACE_TYPE front : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 half3 paint = Pigment(i);
-                half3 n = normalize(i.normal) * IS_FRONT_VFACE(front, 1, -1);
+                half3 n = normalize(i.normal);
+                if (i.color.a <= 0.5) n *= IS_FRONT_VFACE(front, 1, -1);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half facing = dot(n, sun.direction);
                 half diffuse = saturate(facing);
                 if (i.color.a > 0.5)
                 {
-                    // A spray wraps around its stem. Approximate that soft
-                    // response instead of lighting the supporting strip flat.
-                    diffuse = 0.19h + 0.54h * saturate(facing) + 0.32h * saturate(-facing);
-                    n = n * 0.54h + half3(0, 0.46h, 0);
+                    // Light reaches into a porous tuft from the outer needles.
+                    // Warm transmission is strongest towards the sun.
+                    half3 eye = GetWorldSpaceNormalizeViewDir(i.world);
+                    half backlit = saturate(-dot(eye, sun.direction));
+                    backlit *= backlit;
+                    diffuse = saturate((facing + 0.43h) * 0.67h) + 0.15h * saturate(-facing);
+                    diffuse += 0.23h * backlit * backlit;
+                    paint *= lerp(half3(0.91,0.96,1.02), half3(1.24,1.11,0.87), backlit);
                 }
                 half3 light = EvaluateAmbientProbeSRGB(n) + sun.color * diffuse * sun.shadowAttenuation;
                 return half4(MixFog(paint * light, i.fog), 1);

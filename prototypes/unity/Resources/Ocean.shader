@@ -66,12 +66,16 @@ Shader "Skifia/Ocean"
                     + weights.y * HeightAt(cell + int2(0, 1));
             }
 
-            // A second harmonic narrows the crest. Match the derivatives to its profile.
+            // Bend each wave front with a slower cross-swell. Its horizontal
+            // derivative also turns the reflected light around the curved crest.
             float3 Swell(float2 p, float2 k, float amplitude, float speed)
             {
-                float phase = dot(p, k) - speed * _Seconds;
+                float2 across = float2(-k.y, k.x) * 0.41;
+                float bend = dot(p, across) + speed * (0.37 * _Seconds);
+                float phase = dot(p, k) - speed * _Seconds + 0.81 * sin(bend);
+                float2 gradient = k + 0.81 * cos(bend) * across;
                 float s = sin(phase);
-                return amplitude * float3(s + 0.16 * (s * s - 0.5), k * cos(phase) * (1.0 + 0.32 * s));
+                return amplitude * float3(s + 0.16 * (s * s - 0.5), gradient * cos(phase) * (1.0 + 0.32 * s));
             }
 
             Varyings Vert(float3 positionOS : POSITION)
@@ -100,22 +104,40 @@ Shader "Skifia/Ocean"
                 return float4((sample_data.xy - (128.0 / 255.0)) * 0.25, sample_data.zw);
             }
 
-            float Swash(float depth_m, float distanceM, float footprint, float4 wind, float4 chop, float drift)
+            float Swash(float2 p, float depth_m, float distanceM, float footprint,
+                        float4 wind, float4 chop, float4 drift)
             {
-                // Swash fans out over the sand. The broken breaker behind it travels
-                // towards shallower water and leaves cellular flecks on the backwash.
-                float beach = depth_m + 0.21 * (wind.z - 0.5) + 0.065 * (chop.z - 0.5);
-                float runUp = 0.11 + 0.057 * sin(1.65 * _Seconds + 4.2 * drift);
-                float rim = 1.0 - smoothstep(0.013, 0.071 + footprint, abs(beach - runUp));
-                float wash = 1.0 - smoothstep(0.055, 0.26 + runUp, beach);
-                float crest = smoothstep(0.56, 0.99, sin(12.0 * beach + 1.78 * _Seconds + 4.1 * drift));
-                crest *= (1.0 - smoothstep(0.16, 0.83, beach)) * smoothstep(0.24, 0.59, wind.z);
-                float froth = max(wash * 0.35 + rim * 0.65, crest * 0.82);
-                float cells = saturate(0.68 * chop.w + 0.49 * wind.w + 0.54 * chop.z);
-                float detail = (1.0 - smoothstep(0.048, 0.18, footprint))
-                    * (1.0 - smoothstep(19.0, 56.0, distanceM));
-                return lerp(0.40 * (1.0 - smoothstep(0.04, 0.42, depth_m)),
-                    froth * (0.20 + 0.80 * cells), detail);
+                // Rotate the finest spray through the backwash. Explicit, unwarped
+                // gradients keep this extra tap mip-filtered and local to the beach.
+                float2 sheet = float2(1.23 * p.x - 1.09 * p.y, 1.09 * p.x + 1.23 * p.y);
+                float2 dx = ddx(sheet), dy = ddy(sheet);
+                float spray = 0.5;
+                UNITY_BRANCH
+                if (distanceM < 19.0 && depth_m < 0.95)
+                {
+                    float2 flow = wind.xy * 1.8 + chop.xy * 0.51 + _Seconds * float2(0.18, -0.13);
+                    float flecks = SAMPLE_TEXTURE2D_GRAD(_WaveNoise, sampler_WaveNoise, sheet + flow, dx, dy).a;
+                    spray = lerp(flecks, 0.5, smoothstep(7.0, 19.0, distanceM));
+                }
+
+                // A broken crest moves toward decreasing depth. Uneven run-up
+                // around pockets of clear water dissolves to a thin backwash.
+                float beach = depth_m + 0.19 * (wind.z - 0.5) + 0.09 * (wind.w - 0.5)
+                    + 0.075 * (chop.z - 0.5);
+                float phase = 1.64 * _Seconds + 5.3 * drift.z + 1.25 * wind.z;
+                float runUp = 0.088 + 0.045 * sin(phase) + 0.038 * (drift.w - 0.5);
+                float rim = 1.0 - smoothstep(0.006, 0.082 + footprint, abs(beach - runUp));
+                float wash = 1.0 - smoothstep(0.035, 0.18 + runUp, beach);
+                float crest = smoothstep(0.53, 0.98, sin(12.3 * beach + phase));
+                crest *= (1.0 - smoothstep(0.14, 0.75, beach)) * smoothstep(0.24, 0.62, wind.z);
+                float froth = saturate(wash * 0.39 + rim * 0.57 + crest * 0.63);
+                float pockets = 0.25 * wind.w + 0.45 * chop.w + 0.30 * spray;
+                float lace = smoothstep(0.41, 0.67, pockets + 0.39 * (froth - 0.48));
+                float coverage = froth * (0.16 + 0.80 * lace) * (0.78 + 0.26 * spray);
+                float detail = (1.0 - smoothstep(0.025, 0.13, footprint))
+                    * (1.0 - smoothstep(24.0, 68.0, distanceM));
+                float distant = (0.15 + 0.31 * drift.w) * (1.0 - smoothstep(0.025, 0.35, depth_m));
+                return lerp(distant, coverage, detail);
             }
 
             float3 ScatterLight(float optical, float drift, float storm)
@@ -137,10 +159,12 @@ Shader "Skifia/Ocean"
                 float4 drift = Wavelet(drift_uv + _Seconds * float2(0.008, -0.013));
                 float2 windUV = float2(0.089 * p.x + 0.042 * p.y, -0.074 * p.x + 0.159 * p.y);
                 float4 wind = Wavelet(windUV + _Seconds * float2(-0.026, 0.066) + drift.xy * 0.51);
-                float4 chop = Wavelet(p.yx * float2(0.415, 0.282) + _Seconds * float2(0.051, -0.081) + wind.yx * 0.34);
+                float2 chopUV = float2(-0.207 * p.x + 0.359 * p.y, 0.244 * p.x + 0.141 * p.y);
+                float4 chop = Wavelet(chopUV + _Seconds * float2(0.051, -0.081) + wind.yx * 0.34);
                 float grain = 1.0 - smoothstep(9.0, 57.0, distanceM);
                 float2 bands = float2(0.88 * wind.x - 0.77 * wind.y, 0.41 * wind.x + 1.62 * wind.y);
-                float2 ripples = drift.xy * 0.92 + bands + chop.yx * (0.84 * grain);
+                float2 crossChop = float2(-0.50 * chop.x + 0.59 * chop.y, 0.87 * chop.x + 0.34 * chop.y);
+                float2 ripples = drift.xy * 0.92 + bands + crossChop * (0.96 * grain);
                 float2 slope = input.slope + ripples * (0.58 + 0.86 * drift.z + 0.56 * storm);
                 float3 normal = normalize(float3(-slope.x, 1.0, slope.y));
                 float3 view = offset / max(distanceM, 0.0001);
@@ -161,7 +185,7 @@ Shader "Skifia/Ocean"
                     float optical = depth * rsqrt(0.4375 + 0.5625 * incidence * incidence);
                     float footprint = min(fwidth(depth), 0.32);
                     float contact = smoothstep(0.0, 0.022 + 0.73 * footprint, depth);
-                    float foam = Swash(depth, distanceM, footprint, wind, chop, drift.z);
+                    float foam = Swash(p, depth, distanceM, footprint, wind, chop, drift);
                     float fresnel = 0.0204 + 0.9796 * pow(1.0 - incidence, 5.0);
                     float3 reflected = reflect(-view, normal);
                     reflected.y = abs(reflected.y);

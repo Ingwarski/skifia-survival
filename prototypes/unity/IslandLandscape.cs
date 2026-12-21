@@ -24,6 +24,9 @@ namespace Skifia.Prototypes
         };
 
         private readonly SharedTerrain field;
+        readonly IslandCrags crags;
+        public int CragTiles => crags.Count;
+        public bool IsCrag(MeshCollider solid) => crags.Contains(solid);
         public int TileCount { get; }
 
         public IslandLandscape(Transform root, SharedTerrain field, Vector4[] trees, Vector4[] stones)
@@ -100,6 +103,7 @@ namespace Skifia.Prototypes
             slopeMap.SetPixelData(slopes, 0);
             slopeMap.Apply(false, true);
             material.SetTexture("_Slopes", slopeMap);
+            crags = new IslandCrags(root, material, this);
         }
 
         public int ClassAt(float x, float z)
