@@ -48,13 +48,15 @@ For a private app use the owner's **public** review certificate in the certifica
 | Ctrl or C | Crouch at 1.8 m/s, even with Shift held. The capsule and eye descend together. A low ceiling blocks standing and jumping. |
 | Space, Ctrl in water | Jump on land. Swim at 2.1 m/s. Hold Ctrl to dive or Space to rise. |
 | T at spawn | Follow the first 5 minutes at the recorded pace. Mouse movement takes over the view. T, movement, jumping or crouching returns manual control. |
-| Escape | Pause, resume, set hold or toggle independently for sprint and crouch, adjust sensitivity, change language or picture detail, quit. |
+| Escape | Pause, resume, set hold or toggle independently for sprint and crouch, adjust sensitivity, change language, picture detail or frame cap, quit. |
 | L | Cycle through dawn, daylight, dusk, moonrise and moonset in free play. The bearing appears below the compass. |
 | F1, F2, H | Statistics, language and interface visibility. |
 
 Start a fresh session in each app. Repeat the beach walk, sprint, crouch, stand, dive and turn toward the trees. Try both control modes and check the view after switching away and resuming. Relaunch for the guided route. Watch the snow line, tree silhouettes, surf and seams while turning. Rounded trunk ends, grain, lighting, noise and controller contacts can differ between engines. Compare them on the Mac.
 
-The unscored trial requests Metal, URP Forward, 2× MSAA, FXAA, a 1600 × 1000 scene ceiling and output-resolution controls. **Sharper image** is on by default and raises the ceiling to 1920 × 1200. The app requests 30 FPS in play and 10 while paused with a 60 Hz simulation. Losing focus pauses the session. The trial ends after 15 minutes of simulation. It starts fresh, with no world saves.
+The unscored trial requests Metal, URP Forward, 2× MSAA, FXAA, a 1600 × 1000 scene ceiling and output-resolution controls. **Sharper image** is on by default and raises the ceiling to 1920 × 1200.
+
+Free play and the **T** route target **60 FPS** with vSync on a 60 Hz display. To reduce load without changing graphics, press **Escape**, select **Limit to 30 FPS** and resume. This disables vSync for the rest of the session unless you switch the limit off. The simulation stays at 60 Hz. Pausing, losing focus or reaching the 15-minute limit stops the clock and requests 10 FPS with vSync off. Each launch starts fresh, with no world saves.
 
 Before a native run require 5 continuous minutes at nominal thermal state, green memory pressure and room for peak additional writes. Keep the working Godot app. Run only one candidate at a time and cool down between them. Follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03). The 10 GB ceiling applies to installed content. The frame cap cannot measure heat.
 

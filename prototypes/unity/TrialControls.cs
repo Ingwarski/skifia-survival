@@ -35,12 +35,22 @@ namespace Skifia.Prototypes
             Mode.Smoke => 1, Mode.Hour => 6, Mode.HourVSync => 6, Mode.Thermal => 9, _ => 0
         };
 
-        // One refresh per frame on the M1 panel. Reject unknown rates and
-        // other display modes instead of silently changing the workload.
+        static bool Is60Hz(double hz) => hz >= 59.9 && hz <= 60.1;
+
+        // Ordinary play can fall back to the software cap when the display
+        // changes. The controlled vSync trial must reject that same change.
+        public static (int fps, int interval) PlayPacing(Mode mode, bool standalone,
+            bool paused, bool limitTo30, double hz)
+        {
+            if (paused) return (10, 0);
+            if (!standalone || mode != Mode.Free || limitTo30) return (30, 0);
+            return (60, Is60Hz(hz) ? 1 : 0);
+        }
+
         public static int SyncInterval(Mode mode, double hz)
         {
             if (mode != Mode.HourVSync) return 0;
-            return hz >= 59.9 && hz <= 60.1 ? 1 : -1;
+            return Is60Hz(hz) ? 1 : -1;
         }
 
         public static int FrameCap(int laps) => laps switch

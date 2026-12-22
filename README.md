@@ -33,7 +33,9 @@ Press **T** at spawn for a guided walk. Move the mouse to look around. If the cu
 
 [Landscape, movement and Unity Personal setup](docs/testing/UNITY_LANDSCAPE.md) · [Ландшафт, пересування й налаштування Unity Personal](docs/testing/UNITY_LANDSCAPE_UK.md) · [Hosted build and checks](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243)
 
-Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The first Unity build passed all 301 route checkpoints. The unpacked arm64 app is 74.4 MB. No Unity Editor installation is needed on the target Mac.
+Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The first Unity build passed all 301 route checkpoints and occupied 74.4 MB unpacked. No Unity Editor installation is needed on the target Mac.
+
+Unity free play targets **60 FPS with vSync on a 60 Hz display**. For a lighter workload, press **Escape** and select **Limit to 30 FPS**. Both modes keep the same [graphics settings](docs/testing/UNITY_HIGH_DETAIL.md).
 
 ## Test island · 1701
 

@@ -7,7 +7,7 @@ namespace Skifia.Prototypes
     // Draw in output pixels. URP can scale the island without softening the type.
     public sealed class IslandDisplay
     {
-        public bool Detailed = true, ToggleCrouch, ToggleSprint, Diagnostics, Hidden;
+        public bool Detailed = true, LimitTo30, ToggleCrouch, ToggleSprint, Diagnostics, Hidden;
         public bool Ukrainian = true;
         public float Sensitivity = 1f;
         public Action Resume, Quit;
@@ -187,7 +187,7 @@ namespace Skifia.Prototypes
         private void Menu(int tick, bool guided, bool atStart, bool ended)
         {
             if (mark == null) mark = Trident();
-            float x = (width - 620) / 2, h = ended ? 196 : 562, y = (height - h) / 2;
+            float x = (width - 620) / 2, h = ended ? 196 : 600, y = (height - h) / 2;
             Fill(Area(0, 0, width, height), Shade);
             Fill(Area(x, y, 620, h), Ink);
             Fill(Area(x, y, 620, 3), Amber);
@@ -227,6 +227,7 @@ namespace Skifia.Prototypes
                 ToggleSprint = Option(x, y + 348, Text("Біг без утримання Shift", "Toggle sprint with Shift"), ToggleSprint);
                 ToggleCrouch = Option(x, y + 386, Text("Присідання без утримання Ctrl або C", "Toggle crouch with Ctrl or C"), ToggleCrouch);
                 Detailed = Option(x, y + 424, Text("Вища чіткість  ·  до 1920 × 1200", "Sharper image  ·  up to 1920 × 1200"), Detailed);
+                LimitTo30 = Option(x, y + 462, Text("Обмежити до 30 кадрів/с", "Limit to 30 FPS"), LimitTo30);
             }
             float row = y + h - 80;
             if (!ended && Button(x, row, 190, Text("Продовжити", "Resume"), true)) Resume?.Invoke();

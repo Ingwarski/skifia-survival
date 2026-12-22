@@ -165,6 +165,38 @@ internal static class MovementProbe
         Check(!input.Guided && !input.AtStart, "Crouching interrupts the route");
     }
 
+    private static void GameplayPacing()
+    {
+        var controls = new TrialControls();
+        var mode = TrialControls.Launch(Array.Empty<string>(), true);
+        (int fps, int interval) Current(double hz, bool limitTo30 = false) =>
+            TrialControls.PlayPacing(mode, true, controls.Paused, limitTo30, hz);
+
+        foreach (double hz in new[] { 59.9, 59.94, 60.0, 60.1 })
+        {
+            Check(Current(hz) == (60, 1), $"Default play at {hz} Hz");
+            Check(Current(hz, true) == (30, 0), "Comfort cap must clear sync");
+        }
+        foreach (double hz in new[] { 0, 50, 59.899, 60.101, 75, 120, 144, double.NaN, double.PositiveInfinity })
+            Check(Current(hz) == (60, 0), $"Safe cap at {hz} Hz");
+
+        controls.Press(true, true, false, false, false, false);
+        Check(controls.Guided && Current(60) == (60, 1), "T uses free-play pacing");
+        controls.Pause(true);
+        Check(Current(60) == (10, 0) && Current(60, true) == (10, 0), "Pause overrides both caps");
+        controls.Pause(false);
+        Check(Current(120) == (60, 0) && Current(60) == (60, 1), "Recheck display after resume");
+        for (int i = 0; i < TrialControls.End; i++) controls.Advance(false);
+        controls.Pause(false);
+        Check(Current(60) == (10, 0), "End stays paused");
+
+        Check(TrialControls.PlayPacing(mode, false, false, false, 60) == (30, 0), "Headless or Editor");
+        foreach (TrialControls.Mode other in Enum.GetValues(typeof(TrialControls.Mode)))
+            if (other != TrialControls.Mode.Free)
+                Check(TrialControls.PlayPacing(other, true, false, false, 60) == (30, 0),
+                    $"No free-play sync during capture or before a timed launch: {other}");
+    }
+
     private static void BenchmarkModes()
     {
         const string vsync = "--skifia-hour-vsync";
@@ -207,6 +239,7 @@ internal static class MovementProbe
 
     public static void Main()
     {
+        GameplayPacing();
         BenchmarkModes();
         Pace();
         StanceAndJump();

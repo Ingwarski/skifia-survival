@@ -11,6 +11,7 @@ namespace Skifia.Prototypes
         FieldRun outing;
         int pendingLaps;
         TrialControls.Mode launchMode;
+        bool standalone;
         int syncChecks;
         IslandViews review;
         int Clock => outing?.State.tick ?? controls.Tick;
@@ -26,9 +27,8 @@ namespace Skifia.Prototypes
 
         void Awake()
         {
-            QualitySettings.vSyncCount = 0; // Desktop vSync otherwise overrides targetFrameRate.
+            SetPacing(30, 0);
             Application.runInBackground = false;
-            Application.targetFrameRate = 30;
             Time.fixedDeltaTime = Movement.Dt;
             Time.maximumDeltaTime = 0.1f;
             world = new IslandWorld(transform);
@@ -36,8 +36,9 @@ namespace Skifia.Prototypes
             coast = new IslandCoast(transform, View);
             hud.Quit = () => Application.Quit();
             hud.Resume = () => Pause(false);
-            bool player = !Application.isBatchMode && !Application.isEditor;
-            var mode = TrialControls.Launch(System.Environment.GetCommandLineArgs(), player);
+            standalone = !Application.isBatchMode && !Application.isEditor;
+            var mode = TrialControls.Launch(System.Environment.GetCommandLineArgs(), standalone);
+            launchMode = mode;
             if (mode == TrialControls.Mode.Invalid)
             {
                 Application.Quit(1);
@@ -51,8 +52,27 @@ namespace Skifia.Prototypes
                 return;
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
-            launchMode = mode;
             pendingLaps = TrialControls.Laps(mode);
+        }
+
+        // Desktop vSync takes priority over targetFrameRate. Always set the
+        // pair so a pause or a timed measurement cannot inherit free-play sync.
+        static void SetPacing(int fps, int interval)
+        {
+            Application.targetFrameRate = fps;
+            QualitySettings.vSyncCount = interval;
+        }
+
+        void UpdatePlayPacing()
+        {
+            bool play = standalone && launchMode == TrialControls.Mode.Free;
+            double hz = play && !controls.Paused && !hud.LimitTo30
+                ? Screen.currentResolution.refreshRateRatio.value : 0;
+            var pacing = TrialControls.PlayPacing(launchMode, standalone, controls.Paused, hud.LimitTo30, hz);
+            if (Application.targetFrameRate == pacing.fps && QualitySettings.vSyncCount == pacing.interval) return;
+            SetPacing(pacing.fps, pacing.interval);
+            if (play)
+                Debug.Log($"SKIFIA_PLAY fps={Application.targetFrameRate} vsync={QualitySettings.vSyncCount} tick={controls.Tick}");
         }
 
         void Capture()
@@ -71,8 +91,7 @@ namespace Skifia.Prototypes
             if (!logbook.Begin(rate)) return;
             ResetLighting();
             trial = logbook;
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = rate;
+            SetPacing(rate, 0);
             controls.Press(true, true, false, false, false, false);
             hud.Diagnostics = true;
             trial.Sample(0, world.Walker, "run");
@@ -83,7 +102,7 @@ namespace Skifia.Prototypes
             trial.Sample(controls.GuideTick, world.Walker, status);
             trial = null;
             controls.Pause(true);
-            Application.targetFrameRate = 10;
+            SetPacing(10, 0);
             Application.Quit();
         }
 
@@ -108,8 +127,7 @@ namespace Skifia.Prototypes
         {
             controls.Pause(true);
             outing?.Dispose();
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 10;
+            SetPacing(10, 0);
             Application.Quit(success ? 0 : 1);
         }
 
@@ -117,8 +135,7 @@ namespace Skifia.Prototypes
         {
             if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
             ResetLighting();
-            Application.targetFrameRate = TrialControls.FrameCap(laps);
-            QualitySettings.vSyncCount = launchMode == TrialControls.Mode.HourVSync ? 1 : 0;
+            SetPacing(TrialControls.FrameCap(laps), launchMode == TrialControls.Mode.HourVSync ? 1 : 0);
             if (launchMode == TrialControls.Mode.HourVSync && !CheckSync(0))
             {
                 EndOuting(false);
@@ -155,7 +172,7 @@ namespace Skifia.Prototypes
             controls.Pause(value);
             bool stopped = controls.Paused;
             Time.timeScale = stopped ? 0f : 1f;
-            Application.targetFrameRate = stopped ? 10 : 30;
+            UpdatePlayPacing();
             coast.Pause(stopped);
             if (!stopped) Capture();
             else
@@ -282,6 +299,8 @@ namespace Skifia.Prototypes
             world.Walker.Step(move, Held(KeyCode.Space), controls.Crouch(ctrl || Held(KeyCode.C)),
                 controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
             controls.Advance(world.Walker.Swimming);
+            if (trial == null && launchMode == TrialControls.Mode.Free && controls.Tick % SharedReplay.TickHz == 0)
+                UpdatePlayPacing();
             if (trial != null && controls.GuideTick % SharedReplay.TickHz == 0)
             {
                 if (!controls.Guided)

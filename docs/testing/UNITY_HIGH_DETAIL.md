@@ -15,7 +15,7 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | `--skifia-views` | — | — | 30 | Six stills, no timed route |
 | `--skifia-detail-views` | — | — | 30 | Fourteen inspection frames, no timed route |
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
-| `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps |
+| `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps with vSync off |
 | `--skifia-hour-vsync` | — | 60 | 60 | Six laps at one frame per display refresh |
 | `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
 
@@ -73,9 +73,15 @@ Compare with `108cd44` at seed 1701. Keep the high-detail profile, 60 FPS cap, v
 - Compare the fixed forest, meadow, surf and ridge images. In free play turn in place, walk through the fade boundaries, then pause and resume. Look for missing tufts at screen edges, tint changes, detached shadows and broken ground contact.
 - After a complete timed outing, run `python3 tools/check_camera_cadence.py --log PLAYER_LOG --trace OUTING_JSONL`. The player records cumulative URP camera completions at whole simulation seconds and prints them after the final checkpoint. Compare those counts against elapsed time and the independent Metal presentation data. Only presented frames count towards FPS. Check every 10-second dip against the same section of other laps and report both scene minimums and targets. Keep stopped attempts separate.
 
+### Free play at 60 FPS
+
+Launch without arguments on the M1. Check for `SKIFIA_PLAY fps=60 vsync=1` in the player log. Try **T**, pause, resume and switch away from the game. During a pause expect 10 FPS with vSync off. Check that resuming restores the selected cap. Try **Limit to 30 FPS** and verify that vSync stays off until you remove the limit. Restart to check that the default returns. Keep the same graphics profile throughout.
+
+At the 60 FPS setting, check the display rate on resume and every simulation second. From 59.9 through 60.1 Hz, expect one refresh per frame. For any other or unknown rate, expect a software cap of 60 FPS with vSync off. Verify that returning to the supported range restores vSync. The timed tests on keys 3–9 and the capture modes keep their own settings.
+
 ### Six laps with vSync
 
-Use `--skifia-hour-vsync` for a separate 60 FPS trial. Compare it with the completed `--skifia-hour` run from `cf03a1f` using seed 1701, the same graphics profile, replay, weather, simulation and camera. The 8 key and ordinary launches keep their original behaviour. This experiment changes no display settings or saves.
+Use `--skifia-hour-vsync` for a separate 60 FPS trial. Compare it with the completed `--skifia-hour` run from `cf03a1f` using seed 1701, the same graphics profile, replay, weather, simulation and camera. This experiment changes no display settings or saves.
 
 - On desktop, [Unity vSync](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/QualitySettings-vSyncCount.html) takes precedence over the software cap. Use one refresh per frame. Check the reported rate at tick zero and every simulation second. Stop on an unknown rate, a value outside 59.9–60.1 Hz, a sync interval other than one or loss of focus. Retain only uninterrupted runs for comparison.
 - Require `SKIFIA_HIGH laps=6 fps=60 vsync=1 driver=Metal` and both `SKIFIA_SYNC` records. The final record must show 216000 ticks and 3601 checks. Recheck all 3679 route checkpoints, compare Metal presentations and camera counts separately, and match the approach, pines and ridge on all six laps. Report long frame intervals, overlapping slow windows, memory and thermal pressure alongside the averages.
