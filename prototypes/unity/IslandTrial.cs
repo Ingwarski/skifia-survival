@@ -10,6 +10,8 @@ namespace Skifia.Prototypes
         RouteLog trial;
         FieldRun outing;
         int pendingLaps;
+        TrialControls.Mode launchMode;
+        int syncChecks;
         IslandViews review;
         int Clock => outing?.State.tick ?? controls.Tick;
         IslandWorld world;
@@ -49,6 +51,7 @@ namespace Skifia.Prototypes
                 return;
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
+            launchMode = mode;
             pendingLaps = TrialControls.Laps(mode);
         }
 
@@ -84,19 +87,50 @@ namespace Skifia.Prototypes
             Application.Quit();
         }
 
+        // On desktop the display sets the pace when vSync is enabled.
+        // Check at tick zero and once per simulation second without logging per frame.
+        bool CheckSync(int tick)
+        {
+            var rate = Screen.currentResolution.refreshRateRatio;
+            int interval = TrialControls.SyncInterval(launchMode, rate.value);
+            if (interval != 1 || QualitySettings.vSyncCount != interval)
+            {
+                Debug.LogError($"SKIFIA_SYNC_INVALID tick={tick} refresh={rate.numerator}/{rate.denominator} vsync={QualitySettings.vSyncCount}");
+                return false;
+            }
+            syncChecks++;
+            if (tick == 0 || tick == 6 * SharedReplay.LapTicks)
+                Debug.Log($"SKIFIA_SYNC tick={tick} refresh={rate.numerator}/{rate.denominator} vsync={interval} checks={syncChecks}");
+            return true;
+        }
+
+        void EndOuting(bool success)
+        {
+            controls.Pause(true);
+            outing?.Dispose();
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 10;
+            Application.Quit(success ? 0 : 1);
+        }
+
         void StartOuting(int laps)
         {
             if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
             ResetLighting();
-            QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = TrialControls.FrameCap(laps);
+            QualitySettings.vSyncCount = launchMode == TrialControls.Mode.HourVSync ? 1 : 0;
+            if (launchMode == TrialControls.Mode.HourVSync && !CheckSync(0))
+            {
+                EndOuting(false);
+                return;
+            }
             Debug.Log($"SKIFIA_HIGH laps={laps} fps={Application.targetFrameRate} vsync={QualitySettings.vSyncCount} driver={SystemInfo.graphicsDeviceType}");
             hud.Diagnostics = true;
             try { outing = new FieldRun(transform, world, coast, laps, true); }
             catch (System.Exception error)
             {
                 Debug.LogException(error);
-                Application.Quit(1);
+                EndOuting(false);
             }
         }
 
@@ -110,10 +144,7 @@ namespace Skifia.Prototypes
             }
             if (value && outing != null)
             {
-                controls.Pause(true);
-                outing.Dispose();
-                Application.targetFrameRate = 10;
-                Application.Quit(outing.Failed == null ? 0 : 1);
+                EndOuting(outing.Ended && outing.Failed == null);
                 return;
             }
             if (value && trial != null)
@@ -235,6 +266,12 @@ namespace Skifia.Prototypes
             if (outing != null)
             {
                 outing.Step();
+                if (launchMode == TrialControls.Mode.HourVSync &&
+                    outing.State.tick % SharedReplay.TickHz == 0 && !CheckSync(outing.State.tick))
+                {
+                    EndOuting(false);
+                    return;
+                }
                 coast.Listen(world.Walker, Biome);
                 if (outing.Ended) Pause(true);
                 return;

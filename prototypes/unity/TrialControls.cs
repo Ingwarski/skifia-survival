@@ -6,7 +6,7 @@ namespace Skifia.Prototypes
     {
         // Standalone benchmark arguments are mutually exclusive. Headless
         // package checks and the Editor must never start an attended replay.
-        public enum Mode { Free, Views, DetailViews, Smoke, Hour, Thermal, Invalid }
+        public enum Mode { Free, Views, DetailViews, Smoke, Hour, HourVSync, Thermal, Invalid }
 
         public static Mode Launch(string[] args, bool player)
         {
@@ -22,6 +22,7 @@ namespace Skifia.Prototypes
                     "--skifia-detail-views" => Mode.DetailViews,
                     "--skifia-smoke" => Mode.Smoke,
                     "--skifia-hour" => Mode.Hour,
+                    "--skifia-hour-vsync" => Mode.HourVSync,
                     "--skifia-thermal" => Mode.Thermal,
                     _ => Mode.Invalid
                 };
@@ -31,8 +32,16 @@ namespace Skifia.Prototypes
 
         public static int Laps(Mode mode) => mode switch
         {
-            Mode.Smoke => 1, Mode.Hour => 6, Mode.Thermal => 9, _ => 0
+            Mode.Smoke => 1, Mode.Hour => 6, Mode.HourVSync => 6, Mode.Thermal => 9, _ => 0
         };
+
+        // One refresh per frame on the M1 panel. Reject unknown rates and
+        // other display modes instead of silently changing the workload.
+        public static int SyncInterval(Mode mode, double hz)
+        {
+            if (mode != Mode.HourVSync) return 0;
+            return hz >= 59.9 && hz <= 60.1 ? 1 : -1;
+        }
 
         public static int FrameCap(int laps) => laps switch
         {

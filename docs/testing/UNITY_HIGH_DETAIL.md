@@ -16,6 +16,7 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | `--skifia-detail-views` | — | — | 30 | Fourteen inspection frames, no timed route |
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
 | `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps |
+| `--skifia-hour-vsync` | — | 60 | 60 | Six laps at one frame per display refresh |
 | `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
 
 The seed 1701 source grid, patrols, 60 Hz movement, route, weather, inventory and production clocks are unchanged. After 120 initial physics ticks a timed launch starts at the beach. Distant art may simplify or disappear without changing simulation. Free play pauses the clock and resumes in place. Focus loss or Escape ends a measurement. Use disposable logs and no player saves. Check all checkpoints against the reference, including the 3 679 and 5 518 records in the two long runs.
@@ -71,3 +72,10 @@ Compare with `108cd44` at seed 1701. Keep the high-detail profile, 60 FPS cap, v
 - The hosted Editor checks 7 views against the generated plants. It checks transforms, tints, blade layers, camera turns and batch limits. It requires fewer than half as many submitted cover vertices as whole-cell drawing across these views. This measures work sent to the renderer. The terrain groups existing triangles by 8 × 8 source cells. Wave terms stop at their original zero weights at 14, 24 and 48 m.
 - Compare the fixed forest, meadow, surf and ridge images. In free play turn in place, walk through the fade boundaries, then pause and resume. Look for missing tufts at screen edges, tint changes, detached shadows and broken ground contact.
 - After a complete timed outing, run `python3 tools/check_camera_cadence.py --log PLAYER_LOG --trace OUTING_JSONL`. The player records cumulative URP camera completions at whole simulation seconds and prints them after the final checkpoint. Compare those counts against elapsed time and the independent Metal presentation data. Only presented frames count towards FPS. Check every 10-second dip against the same section of other laps and report both scene minimums and targets. Keep stopped attempts separate.
+
+### Six laps with vSync
+
+Use `--skifia-hour-vsync` for a separate 60 FPS trial. Compare it with the completed `--skifia-hour` run from `cf03a1f` using seed 1701, the same graphics profile, replay, weather, simulation and camera. The 8 key and ordinary launches keep their original behaviour. This experiment changes no display settings or saves.
+
+- On desktop, [Unity vSync](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/QualitySettings-vSyncCount.html) takes precedence over the software cap. Use one refresh per frame. Check the reported rate at tick zero and every simulation second. Stop on an unknown rate, a value outside 59.9–60.1 Hz, a sync interval other than one or loss of focus. Retain only uninterrupted runs for comparison.
+- Require `SKIFIA_HIGH laps=6 fps=60 vsync=1 driver=Metal` and both `SKIFIA_SYNC` records. The final record must show 216000 ticks and 3601 checks. Recheck all 3679 route checkpoints, compare Metal presentations and camera counts separately, and match the approach, pines and ridge on all six laps. Report long frame intervals, overlapping slow windows, memory and thermal pressure alongside the averages.
