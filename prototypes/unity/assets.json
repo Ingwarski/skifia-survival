@@ -84,7 +84,7 @@
       "redistribution": "Credit author and project, link project and license, indicate changes. The packed sky map remains CC0.",
       "materials": ["Sky radiance", "Clouds", "Air and underwater fog"],
       "dimensions": "4096 × 4096 hemisphere at infinity. Apparent solar diameter about 0.75 to 2.4 degrees, bearing 230 degrees and elevation 13 degrees. Moon diameter about 2.7 degrees at elevation 7 degrees and bearings 130 and 230 degrees.",
-      "lod": "One shared BC7 texture with 13 mip levels. Use screen derivatives for sky detail and wave roughness for reflections. Render one analytic disc and a glint on water. Compute lunar detail inside the disc only. No extra texture, light or pass.",
+      "lod": "One shared BC7 texture with 13 mip levels. Use screen derivatives for the sky and match reflection blur across the ocean mesh boundary. Render one analytic disc and a glint on water. Evaluate shaded craters and irregular lunar plains inside the disc only. No extra texture, light or pass.",
       "collision": "None",
       "estimates": {"radiance_base_texels": 16777216, "radiance_bytes_with_mips": 22369648, "packed_png_bytes": 6633530, "directional_lights": 1, "shadow_cascades": 3, "shadow_atlas_texels": 4194304},
       "measured_runtime_bytes": null

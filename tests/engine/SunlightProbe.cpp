@@ -74,6 +74,20 @@ int main() {
             float3 sky = SkyRadiance(white, ray, light, phase, fog, moon);
             float3 air = sky + CelestialDisc(ray, light, phase, moon, pixel);
             CHECK(length(air - DistantSea(ray, light, phase, fog, sky, moon)) < 0.001f);
+            // A single matching row missed the dark stripe. At half a
+            // degree below level, most of the reflected contrast must
+            // still be there. Hold illumination fixed to isolate the sea.
+            float3 black = {};
+            for (float angle : {0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 7.0f}) {
+                float3 below = direction(bearing, -angle);
+                float3 contrast = DistantSea(below, light, phase, fog, white, moon)
+                                - DistantSea(below, light, phase, fog, black, moon);
+                for (int c = 0; c < 3; ++c) {
+                    CHECK(contrast[c] >= 1.0f - 5.0f * angle * degree);
+                    CHECK(contrast[c] <= 1.0001f);
+                    if (angle == 7) CHECK(contrast[c] < 0.75f);
+                }
+            }
             ray = direction(bearing, 0.5f);
             CHECK(length(SkyRadiance(white, ray, light, phase, fog, moon) -
                          SkyRadiance(float3{}, ray, light, phase, fog, moon)) > 0.01f);
@@ -85,7 +99,39 @@ int main() {
             CHECK((centre.b - centre.r) * moon > 0.05f);
             float3 outside = light + float3{0, 1.5f * radius, 0};
             outside /= length(outside);
-            CHECK(length(CelestialDisc(outside, light, phase, moon, pixel)) < 0.25f);
+            float glow = length(CelestialDisc(outside, light, phase, moon, pixel));
+            CHECK(glow > 0.01f && glow < 0.25f);
+
+            // The 65° camera resolves the moon across ~44 scene pixels.
+            // Sample the inner 16 px radius (24 px on the Retina captures).
+            // Check each half so dark northern seas cannot hide a white south.
+            float pitch = 2.0f * std::tan(32.5f * degree) / 1200.0f;
+            CHECK(radius / pitch > 20 && radius / pitch < 24);
+            for (int half : {-1, 1}) {
+                float samples[17 * 33], variation = 0;
+                int count = 0;
+                for (int y = 0; y <= 16; ++y) {
+                    float previous = 0;
+                    for (int x = -16; x <= 16; ++x) {
+                        if (x * x + y * y > 16 * 16) continue;
+                        float3 ray = direction((moon > 0 ? 130 : 230) + x * pitch / degree,
+                                               7 + half * y * pitch / degree);
+                        float3 rgb = CelestialDisc(ray, light, phase, moon, pitch);
+                        float value = max(rgb.r, max(rgb.g, rgb.b));
+                        CHECK(value > 0.1f && value < 1.1f);
+                        if (previous > 0) variation += abs(value - previous);
+                        samples[count++] = value;
+                        previous = value;
+                    }
+                }
+                std::sort(samples, samples + count);
+                // Reserve headroom for the sky and bloom. Require broad tonal
+                // separation as well as small details within each row.
+                float highlights = samples[9 * count / 10];
+                CHECK(highlights > 0.45f && highlights < 0.9f);
+                CHECK(highlights - samples[count / 10] > 0.12f);
+                CHECK(variation / (count - 17) > 0.015f);
+            }
             // The night lookup must exclude the baked solar opening.
             float2 uv = LightCoordinates(sun, light, float2{}, moon) - 0.5f;
             CHECK(dot(uv, uv) < 0.16f);
@@ -113,4 +159,23 @@ int main() {
     CHECK(DistantSeaWeight(1500, 0.1f, 0) > 0.99f);
     CHECK(DistantSeaWeight(5, 0.002f, 0) == 0);
     CHECK(DistantSeaWeight(1500, 0, 1) == 0);
+
+    // Sweep a flat, evenly lit sea from the beach and the alpine camera.
+    // With no waves or clouds, the blend must not reverse direction at
+    // the old fog handoff. Check both sides of the mesh limit as well.
+    for (float height : {1.62f, 106.12f}) {
+        float previous = 0.0f;
+        for (int m = int(height) + 1; m <= 1800; ++m) {
+            float depression = height / m;
+            float w = DistantSeaWeight(float(m), depression, 0);
+            float3 value = SeaColour(float3{}, white, std::exp(-0.00102f * m), w);
+            CHECK(value.r >= previous - 1e-6f && value.r <= 1.0f);
+            if (m >= 1450) CHECK(value.r == 1.0f);
+            if (m > int(height) + 1) CHECK(value.r - previous < 0.025f);
+            previous = value.r;
+        }
+    }
+    CHECK(SeaReflectionMip(0.0f) < 1.0f && SeaReflectionMip(0.1f) > 4.0f);
+    CHECK(SeaFresnel(0) == 1.0f && SeaFresnel(1) < 0.03f);
+    CHECK(SeaColour(white, fog, 1, 0).r == 1.0f);
 }

@@ -52,10 +52,16 @@ Shader "Skifia/Dawn"
                 float moon = _WeatherPhase.w;
                 float3 above = float3(ray.x, abs(ray.y), ray.z);
                 float2 uv = LightCoordinates(above, sun, _CloudDrift.xy, moon);
-                // Beyond the ocean mesh, blur the reflection with the existing
-                // mip chain. Preserve the full cloud detail right to the skyline.
-                float roughness = 4.0 * smoothstep(0.0, 0.016, -ray.y);
-                float3 field = SAMPLE_TEXTURE2D_BIAS(_Dawn, sampler_Dawn, uv, roughness).rgb;
+                // Keep native sky derivatives above the horizon. Below it
+                // match the ocean's explicit reflection mip in the same tap.
+                float2 dx = ddx(uv), dy = ddy(uv);
+                if (ray.y < 0.0)
+                {
+                    float footprint = exp2(SeaReflectionMip(-ray.y)) / 4096.0;
+                    dx = float2(footprint, 0.0);
+                    dy = float2(0.0, footprint);
+                }
+                float3 field = SAMPLE_TEXTURE2D_GRAD(_Dawn, sampler_Dawn, uv, dx, dy).rgb;
                 float3 air = SkyRadiance(field, above, sun, _WeatherPhase.xyz, unity_FogColor.rgb, moon);
                 float3 disc = CelestialDisc(ray, sun, _WeatherPhase.xyz, moon, fwidth(length(ray - sun)));
                 float3 sea = DistantSea(ray, sun, _WeatherPhase.xyz, unity_FogColor.rgb, air, moon);

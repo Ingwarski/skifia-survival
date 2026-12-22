@@ -54,3 +54,11 @@ Repeat the four views above against `b1272bb` on the same display. Keep the 1920
 In free play, press **L** to cycle through dawn, daylight, dusk, moonrise and moonset. Check that the low sun at 230° appears larger than the daylight disc. Look for soft light around a distinct edge. The sea should reflect the colour of the clouds right up to the horizon. Check for a pale strip when looking away from the sun as well.
 
 Compare `moon-rise` at 130° and `moon-set` at 230° from the same beach at 116 seconds, with the camera tilted up 4°. Both show the moon at 7° elevation. Look for surface markings, a dim halo and a broken path of light on the water. These lighting presets reuse the same directional light. Pause holds the view. Restarting or starting a guided or timed run restores dawn. The benchmark weather schedule is unchanged.
+
+### Distant water and lunar detail
+
+Compare the six sky and moon views with `203d94a` using the same seed, camera positions and exposure. The waves now fade towards the local reflected sky and sea colour. Both water passes use the same reflection blur at the mesh edge. The moon has irregular dark plains and shaded crater rims. Its halo fades out inside the disc. These changes reuse the existing sky map and leave the clock, controls, saves and collision unchanged.
+
+- On the ridge, follow the water from the skyline towards the viewer. Check for a wide dark belt or a pale replacement stripe. On the beach, check for a thin dark line under the horizon at dawn, dusk and both moon angles. Inspect the same parts of the open sea away from the glint.
+- At 2880 × 1800 the moon is centred near (1440, 826). Compare the tonal range and fraction of nearly white pixels in each half of the disc. Look for distinct highlands and shaded basins without losing the warm or cool tint. Check that the reflection stays beneath the moon.
+- The probe checks several angles below the horizon, the transition from waves to distant water and variation inside both halves of the moon. Only the native frames include Unity’s final bloom and tone mapping. Keep image review separate from timed routes.

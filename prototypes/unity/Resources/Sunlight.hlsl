@@ -85,28 +85,47 @@ float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float
     return cloud;
 }
 
-// Reflect the actual low sky at grazing incidence. The skybox beyond the
-// far plane and the end of the ocean mesh use the same continuous response.
-// The water darkens below the horizon without drawing a separate fog band.
+// Schlick reflectance for water. Use the wave normal up close and the mean
+// surface normal when the camera can no longer resolve individual swells.
+float SeaFresnel(float incidence)
+{
+    float edge = 1.0 - saturate(incidence);
+    float edge2 = edge * edge;
+    return 0.0204 + 0.9796 * edge2 * edge2 * edge;
+}
+
+// Both sides of the mesh boundary use this footprint in the 4096 sky map.
+float SeaReflectionMip(float depression)
+{
+    return 0.7 + 4.0 * smoothstep(0.0, 0.085, depression);
+}
+
+// The unresolved ocean is also the atmospheric endpoint of the wave pass.
+// Preserve the local sky at grazing incidence. Looking down reveals more
+// of the sea colour, with a broad highlight beneath the light source.
 float3 DistantSea(float3 ray, float3 sun, float3 phase, float3 fog, float3 sky, float moon)
 {
-    float depth = saturate(-ray.y);
+    float fresnel = SeaFresnel(-ray.y);
     float crossSun = ray.x * sun.z - ray.z * sun.x;
     float facing = saturate(dot(ray.xz, sun.xz));
     float sheen = 0.002 / (0.002 + crossSun * crossSun);
     float3 tint = moon != 0.0 ? MoonColour(moon) * 0.22 : SunColour(phase);
-    float3 water = sky * float3(0.53, 0.62, 0.70);
-    water += fog * float3(0.035, 0.064, 0.11);
-    water += tint * (facing * sheen * 0.31);
-    water = lerp(water, fog, phase.z);
-    return lerp(sky, water, smoothstep(0.0, 0.008, depth));
+    float3 water = fog * float3(0.32, 0.51, 0.68) + tint * (facing * sheen * 0.31);
+    return lerp(lerp(water, fog, phase.z), sky, fresnel);
 }
 
 float DistantSeaWeight(float distanceM, float viewHeight, float submerged)
 {
-    float grazing = 1.0 - smoothstep(0.002, 0.017, viewHeight);
-    float farSea = smoothstep(65.0, 200.0, distanceM) * grazing;
-    return lerp(farSea, 1.0f, smoothstep(680.0, 1450.0, distanceM)) * (1.0 - submerged);
+    float grazing = 1.0 - smoothstep(0.002, 0.055, viewHeight);
+    float farSea = smoothstep(40.0, 165.0, distanceM) * grazing;
+    return lerp(farSea, 1.0f, smoothstep(200.0, 1450.0, distanceM)) * (1.0 - submerged);
+}
+
+// Unresolved waves and atmospheric extinction both approach the same
+// background. A second fade to uniform fog would leave a belt below the ridge.
+float3 SeaColour(float3 water, float3 background, float transmission, float farWeight)
+{
+    return lerp(background, water, transmission * (1.0 - farWeight));
 }
 
 // Artistic lens magnification. The prototype holds the same sun direction
@@ -118,22 +137,52 @@ float DiscRadius(float3 sun, float3 phase, float moon)
     return 0.0065 + lens * (0.016 + 0.002 * phase.y + 0.001 * abs(moon));
 }
 
-// Irregular maria and impact rims on the visible lunar hemisphere. Only
-// evaluate the fine detail inside the disc. Coordinates stay world-locked.
+// The near wall of a crater catches light on the opposite side from its rim.
+// Coordinates are in apparent crater radii, compressed towards the limb.
+float LunarImpact(float2 q)
+{
+    float r2 = dot(q, q);
+    float light = dot(q, float2(-0.62, 0.78));
+    float bowl = 1.0 - smoothstep(0.10, 0.82, r2);
+    float rim = smoothstep(0.18, 0.89, r2) * (1.0 - smoothstep(1.0, 2.65, r2));
+    return rim * (0.13 + 0.10 * light) - bowl * (0.30 + 0.18 * light);
+}
+
+float LunarBasin(float2 p, float2 scale)
+{
+    float2 q = p * scale;
+    return dot(q, q);
+}
+
+// The disc spans about 44 scene pixels at high detail. Use broad connected
+// seas and a few resolved impact sites. No texture, time or screen-space noise.
 float MoonSurface(float2 p, float limb)
 {
-    float grain = sin(32.0 * p.x + 13.0 * p.y + 3.0 * sin(12.0 * p.y)) *
-        sin(41.0 * p.y - 17.0 * p.x + 2.0 * sin(16.0 * p.x));
-    float worn = 0.04 * grain + 0.065 * sin(11.0 * p.x - 7.0 * p.y);
-    float2 west = (p - float2(-0.49, 0.23)) * float2(1.03, 0.70);
-    float2 east = p - float2(0.32, 0.20);
-    float2 north = p - float2(-0.03, 0.47);
-    float basins = min(dot(west, west) - 0.11, dot(east, east) - 0.082);
-    basins = min(basins, dot(north, north) - 0.045);
-    float maria = 1.0 - smoothstep(-0.04, 0.04, basins + worn);
-    float2 crater = p - float2(-0.22, -0.61);
-    float rim = 1.0 - smoothstep(0.0, 0.008, abs(dot(crater, crater) - 0.009));
-    return (0.52 + 0.58 * limb) * (1.25 - 0.7 * maria + 0.14 * grain + 0.39 * rim);
+    float2 warp = float2(sin(7.0 * p.x + 5.0 * p.y + 1.1 * sin(11.0 * p.y)),
+                         sin(9.0 * p.y - 4.0 * p.x + 1.2 * sin(12.0 * p.x)));
+    float ridges = sin(22.0 * p.x + 14.0 * p.y + 1.7 * warp.y) *
+                   sin(20.0 * p.y - 13.0 * p.x + 1.9 * warp.x);
+    float grain = sin(38.0 * p.x + 17.0 * p.y - 1.3 * warp.x) *
+                  sin(34.0 * p.y - 19.0 * p.x + 1.6 * warp.y);
+    float2 q = p + 0.046 * warp + 0.034 * float2(grain, ridges);
+    float seas = LunarBasin(q - float2(-0.62, 0.12), float2(3.9, 2.4));
+    seas = min(seas, LunarBasin(q - float2(-0.29, 0.49), float2(3.2, 4.1)));
+    seas = min(seas, LunarBasin(q - float2(-0.36, -0.21), float2(4.0, 5.3)));
+    seas = min(seas, LunarBasin(q - float2(0.24, 0.38), float2(5.5, 5.6)));
+    seas = min(seas, LunarBasin(q - float2(0.46, 0.13), float2(4.4, 5.0)));
+    seas = min(seas, LunarBasin(q - float2(0.79, 0.30), float2(10.8, 7.5)));
+    float maria = 1.0 - smoothstep(0.57, 1.34, seas + 0.24 * grain);
+    float land = 0.76 - 0.41 * maria + 0.051 * warp.x + 0.105 * ridges + 0.112 * grain;
+
+    float2 south = p - float2(-0.18, -0.65);
+    land += LunarImpact(south * float2(10.5, 13.5));
+    land += LunarImpact((p - float2(-0.35, 0.14)) * float2(14.0, 13.0));
+    land += LunarImpact((p - float2(0.47, -0.35)) * float2(16.0, 16.0));
+    float rays = min(abs(dot(south, float2(0.37, 0.93))), abs(dot(south, float2(-0.84, 0.54))));
+    land += 0.12 * (1.0 - smoothstep(0.0, 0.05, rays)) *
+            (1.0 - smoothstep(0.01, 0.26, dot(south, south)));
+    float shading = 0.61 + 0.36 * limb - 0.065 * p.x + 0.042 * p.y;
+    return clamp(land * shading, 0.19, 0.96);
 }
 
 float3 CelestialDisc(float3 ray, float3 sun, float3 phase, float moon, float pixelWidth)
@@ -159,7 +208,9 @@ float3 CelestialDisc(float3 ray, float3 sun, float3 phase, float moon, float pix
             float2 p = float2(dot(delta.xz, east), delta.y) / radius;
             surface = MoonSurface(p, limb);
         }
-        return MoonColour(moon) * (disk * surface + above * (0.075 * corona + 0.036 * halo));
+        // Keep the glow outside the solid disc so the highlands retain contrast.
+        float glow = above * (0.075 * corona + 0.036 * halo);
+        return MoonColour(moon) * lerp(glow, surface, disk);
     }
 
     float3 tint = SunColour(phase);
