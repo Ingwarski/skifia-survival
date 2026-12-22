@@ -111,7 +111,7 @@ namespace Skifia.Prototypes
             }
         }
 
-        public void UpdateFocus(Vector3 position, float seconds)
+        public void UpdateFocus(Vector3 position, float seconds, Camera camera)
         {
             Vector2 here = new Vector2(position.x, position.z);
             if ((here - focus).sqrMagnitude >= 16f)
@@ -147,7 +147,7 @@ namespace Skifia.Prototypes
                 if (cell.Stones.Count > 0)
                     Graphics.RenderMeshInstanced(draw, close ? rock : distantRock, 0, cell.Stones);
             }
-            cover.UpdateFocus(position, seconds);
+            cover.UpdateFocus(camera, seconds);
         }
 
         static Color Shade(Color paint, float value) =>

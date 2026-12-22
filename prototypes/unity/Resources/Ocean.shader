@@ -69,30 +69,12 @@ Shader "Skifia/Ocean"
                     + weights.y * HeightAt(cell + int2(0, 1));
             }
 
-            // Bend each wave front with a slower cross-swell. Its horizontal
-            // derivative also turns the reflected light around the curved crest.
-            float3 Swell(float2 p, float2 k, float amplitude, float speed)
-            {
-                float2 across = float2(-k.y, k.x) * 0.41;
-                float bend = dot(p, across) + speed * (0.37 * _Seconds);
-                float phase = dot(p, k) - speed * _Seconds + 0.81 * sin(bend);
-                float2 gradient = k + 0.81 * cos(bend) * across;
-                float s = sin(phase);
-                return amplitude * float3(s + 0.16 * (s * s - 0.5), gradient * cos(phase) * (1.0 + 0.32 * s));
-            }
-
             Varyings Vert(float3 positionOS : POSITION)
             {
                 Varyings output;
                 float3 world = TransformObjectToWorld(positionOS);
                 float2 p = float2(world.x, -world.z);
-                // Fade shorter wavelengths first as the camera-centred grid spreads out.
-                float radius = length(positionOS.xz);
-                float3 swell = Swell(p, float2(0.21, -0.39), 0.084, 2.08)
-                             + Swell(p, float2(0.37, -0.17), 0.021, 2.00);
-                float3 wave = swell * (1.0 - smoothstep(16.0, 48.0, radius))
-                            + Swell(p, float2(0.94, -0.41), 0.035, 3.17) * (1.0 - smoothstep(8.0, 24.0, radius))
-                            + Swell(p, float2(-0.58, -1.65), 0.014, 4.14) * (1.0 - smoothstep(4.0, 14.0, radius));
+                float3 wave = SeaWave(p, length(positionOS.xz), _Seconds);
                 wave *= 1.0 + 0.30 * _WeatherPhase.z;
                 world.y = wave.x;
                 output.slope = wave.yz;

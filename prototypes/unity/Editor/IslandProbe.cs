@@ -239,7 +239,7 @@ namespace Skifia.Prototypes
                     Mathf.Abs(player.Camera.fieldOfView - sample.vertical_fov_deg) <= .2f &&
                     Vector3.Angle(player.Camera.transform.forward, replay.Sample(Math.Max(0, tick - 1)).ViewDirection) < .1f,
                     $"Unexpected camera at {tick}");
-                grove.UpdateFocus(p, tick / (float)Hz);
+                grove.UpdateFocus(p, tick / (float)Hz, player.Camera);
                 least = Math.Min(least, grove.ActiveCells);
                 most = Math.Max(most, grove.ActiveCells);
             }

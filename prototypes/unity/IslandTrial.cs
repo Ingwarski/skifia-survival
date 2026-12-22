@@ -177,7 +177,7 @@ namespace Skifia.Prototypes
             // Instanced draws must be submitted on every rendered frame, even in the menu.
             outing?.Sites.Draw();
             float seconds = Clock / (float)SharedReplay.TickHz;
-            world.Grove.UpdateFocus(world.Walker.Position, seconds);
+            world.Grove.UpdateFocus(world.Walker.Position, seconds, View);
             coast.UpdateView(seconds);
         }
 

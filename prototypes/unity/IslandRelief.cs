@@ -227,8 +227,14 @@ namespace Skifia.Prototypes
                 alpine.Clear();
                 indices.Clear();
                 Array.Clear(slots, 0, slots.Length);
-                for (int y = top; y < top + Cells; ++y)
-                for (int x = left; x < left + Cells; ++x)
+                // Keep neighbouring vertices together in the colour, depth
+                // and shadow passes. A full fine row spans 257 vertices.
+                // Visit one 8 x 8 source block at a time without changing
+                // the diagonal, seam fans, vertex sharing or collider mesh.
+                for (int by = top; by < top + Cells; by += Block)
+                for (int bx = left; bx < left + Cells; bx += Block)
+                for (int y = by; y < by + Block; ++y)
+                for (int x = bx; x < bx + Block; ++x)
                     Cell(x, y);
 
                 var mesh = new Mesh

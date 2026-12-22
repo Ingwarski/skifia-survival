@@ -5,18 +5,45 @@ using UnityEngine.Rendering;
 namespace Skifia.Prototypes
 {
     // Decorative cover. The nearest root on a new edge is 24 m away.
-    // Distance tests use the closest point in each cell, never its centre.
-    internal sealed class IslandCover
+    public sealed partial class IslandCover
     {
         const int Side = 12, Samples = 432;
         const float NearRange = 12f, FarRange = 23f;
+        // Allow for float rounding between the CPU and the vertex shader.
+        const float NearLimit = NearRange + .01f, FarLimit = FarRange + .01f;
         enum Kind { Grass, Fern, Bloom, Pebbles, Wrack, Count }
 
         sealed class Batch
         {
             public readonly List<Matrix4x4> Poses = new List<Matrix4x4>();
             public readonly List<Vector4> Colors = new List<Vector4>();
-            public readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
+        }
+
+        // The receiver consumes only the first count entries, before the arrays are reused.
+        delegate void Submit(Mesh model, Matrix4x4[] poses, Vector4[] colors, int count);
+
+        sealed class Visible
+        {
+            public readonly Mesh Model;
+            readonly Matrix4x4[] poses = new Matrix4x4[Samples];
+            readonly Vector4[] colors = new Vector4[Samples];
+            int count;
+
+            public Visible(Mesh model) { Model = model; }
+
+            public void Add(Matrix4x4 pose, Vector4 color, Submit submit)
+            {
+                poses[count] = pose;
+                colors[count++] = color;
+                if (count == Samples) Flush(submit);
+            }
+
+            public void Flush(Submit submit)
+            {
+                if (count == 0) return;
+                submit(Model, poses, colors, count);
+                count = 0;
+            }
         }
 
         sealed class Cell
@@ -30,8 +57,12 @@ namespace Skifia.Prototypes
 
         readonly IslandLandscape land;
         readonly Material material;
-        readonly Mesh[] meshes = new Mesh[(int)Kind.Count];
-        readonly Mesh sward;
+        static readonly int CoverTint = Shader.PropertyToID("_CoverTint");
+        readonly MaterialPropertyBlock block;
+        readonly Submit render;
+        readonly Plane[] planes = new Plane[6];
+        readonly Visible[] visible = new Visible[(int)Kind.Count];
+        readonly Visible sward;
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
         readonly Stack<Cell> free = new Stack<Cell>();
         readonly List<Vector2Int> expired = new List<Vector2Int>();
@@ -41,14 +72,36 @@ namespace Skifia.Prototypes
         public IslandCover(IslandLandscape land)
         {
             this.land = land;
+            for (int i = 0; i < visible.Length; i++) visible[i] = new Visible(Model((Kind)i));
+            sward = new Visible(Model(Kind.Grass, true));
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             material = new Material(Resources.Load<Shader>("Cover")) { enableInstancing = true };
             material.SetVector("_CoverRanges", new Vector4(NearRange, FarRange, 0, 0));
-            for (int i = 0; i < meshes.Length; i++) meshes[i] = Model((Kind)i);
-            sward = Model(Kind.Grass, true);
+            block = new MaterialPropertyBlock();
+            render = Draw;
         }
 
-        public void UpdateFocus(Vector3 position, float seconds)
+        void Draw(Mesh model, Matrix4x4[] poses, Vector4[] colors, int count)
         {
+            // Always upload the same array length. A shorter first write would
+            // truncate colours when a larger batch later reused this block.
+            block.SetVectorArray(CoverTint, colors);
+            var draw = new RenderParams(material)
+            {
+                receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off, matProps = block
+            };
+            Graphics.RenderMeshInstanced(draw, model, 0, poses, count);
+        }
+
+        public void UpdateFocus(Camera camera, float seconds)
+        {
+            material.SetFloat("_BreezeSeconds", seconds);
+            Collect(camera, render);
+        }
+
+        void Collect(Camera camera, Submit submit)
+        {
+            Vector3 position = camera.transform.position;
             var here = new Vector2Int(Mathf.FloorToInt(position.x / Side), Mathf.FloorToInt(-position.z / Side));
             bool jump = (here - centre).sqrMagnitude > 2;
             if (here != centre)
@@ -76,23 +129,43 @@ namespace Skifia.Prototypes
                 if (!jump) break;
             }
 
-            material.SetFloat("_BreezeSeconds", seconds);
-            var draw = new RenderParams(material) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
+            // The camera can turn in place without crossing a cell edge. Only
+            // non-shadow-casting plants can be rejected using the eye frustum.
+            GeometryUtility.CalculateFrustumPlanes(camera, planes);
             foreach (var pair in cells)
             {
                 float dx = Mathf.Max(0, Mathf.Abs(position.x - (pair.Key.x + .5f) * Side) - Side * .5f);
                 float dz = Mathf.Max(0, Mathf.Abs(position.z + (pair.Key.y + .5f) * Side) - Side * .5f);
                 float d2 = dx * dx + dz * dz;
-                if (d2 >= FarRange * FarRange) continue;
-                for (int i = 0; i < meshes.Length; i++)
+                if (d2 >= FarLimit * FarLimit) continue;
+                for (int i = 0; i < visible.Length; i++)
                 {
                     Batch batch = pair.Value.Batches[i];
-                    if (batch.Poses.Count == 0) continue;
-                    Mesh model = i == (int)Kind.Grass && d2 < NearRange * NearRange ? sward : meshes[i];
-                    draw.matProps = batch.Block;
-                    Graphics.RenderMeshInstanced(draw, model, 0, batch.Poses);
+                    for (int j = 0; j < batch.Poses.Count; j++)
+                    {
+                        Matrix4x4 pose = batch.Poses[j];
+                        float x = position.x - pose.m03, z = position.z - pose.m23;
+                        float r2 = x * x + z * z;
+                        if (r2 >= FarLimit * FarLimit || Outside(pose.m03, pose.m13, pose.m23)) continue;
+                        // The first 24 blades are identical. Short blades have
+                        // completely collapsed beyond the inner fade radius.
+                        var target = i == (int)Kind.Grass && r2 < NearLimit * NearLimit ? sward : visible[i];
+                        target.Add(pose, batch.Colors[j], submit);
+                    }
                 }
             }
+            sward.Flush(submit);
+            foreach (Visible batch in visible) batch.Flush(submit);
+        }
+
+        bool Outside(float x, float y, float z)
+        {
+            // Root-centred sphere encloses the largest tilted clump, scale,
+            // blade stretch and world-space gust. Checked on the generated meshes.
+            var root = new Vector3(x, y, z);
+            for (int i = 0; i < planes.Length; i++)
+                if (planes[i].GetDistanceToPoint(root) < -2.1f) return true;
+            return false;
         }
 
         void Populate(Vector2Int id)
@@ -103,7 +176,6 @@ namespace Skifia.Prototypes
             {
                 batch.Poses.Clear();
                 batch.Colors.Clear();
-                batch.Block.Clear();
             }
             if (id.x < 0 || id.y < 0 || id.x * Side >= SharedTerrain.ExtentM || id.y * Side >= SharedTerrain.ExtentM)
                 return;
@@ -185,8 +257,6 @@ namespace Skifia.Prototypes
                 tint.a = rng.Unit();
                 batch.Colors.Add(tint);
             }
-            foreach (Batch batch in cell.Batches)
-                if (batch.Colors.Count != 0) batch.Block.SetVectorArray("_CoverTint", batch.Colors);
         }
 
         static void Blade(PlantMesh mesh, Vector3 root, Vector3 side, Vector3 tip, float light, float tag)

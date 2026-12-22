@@ -85,6 +85,37 @@ float3 SkyRadiance(float3 packedSky, float3 ray, float3 sun, float3 phase, float
     return cloud;
 }
 
+// Bend each wave front with a slower cross-swell. Its horizontal
+// derivative also turns the reflected light around the curved crest.
+float3 Swell(float2 p, float2 k, float amplitude, float speed, float seconds)
+{
+    float2 across = float2(-k.y, k.x) * 0.41f;
+    float bend = dot(p, across) + speed * (0.37f * seconds);
+    float phase = dot(p, k) - speed * seconds + 0.81f * sin(bend);
+    float2 gradient = k + 0.81f * cos(bend) * across;
+    float s = sin(phase);
+    float2 slope = gradient * cos(phase) * (1.0f + 0.32f * s);
+    return amplitude * float3(s + 0.16f * (s * s - 0.5f), slope.x, slope.y);
+}
+
+// Shorter wavelengths fade first as the camera-centred grid spreads out.
+// Skip the trigonometry only once both displacement and slope have faded to zero.
+float3 SeaWave(float2 p, float radius, float seconds)
+{
+    UNITY_BRANCH
+    if (radius >= 48.0f) return float3(0, 0, 0);
+    float3 swell = Swell(p, float2(0.21, -0.39), 0.084f, 2.08f, seconds)
+                 + Swell(p, float2(0.37, -0.17), 0.021f, 2.00f, seconds);
+    float3 wave = swell * (1.0f - smoothstep(16.0f, 48.0f, radius));
+    UNITY_BRANCH
+    if (radius < 24.0f)
+        wave += Swell(p, float2(0.94, -0.41), 0.035f, 3.17f, seconds) * (1.0f - smoothstep(8.0f, 24.0f, radius));
+    UNITY_BRANCH
+    if (radius < 14.0f)
+        wave += Swell(p, float2(-0.58, -1.65), 0.014f, 4.14f, seconds) * (1.0f - smoothstep(4.0f, 14.0f, radius));
+    return wave;
+}
+
 // Schlick reflectance for water. Use the wave normal up close and the mean
 // surface normal when the camera can no longer resolve individual swells.
 float SeaFresnel(float incidence)

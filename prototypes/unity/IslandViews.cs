@@ -78,7 +78,7 @@ namespace Skifia.Prototypes
         public void Draw()
         {
             // Unity instanced draws are valid for just one rendered frame.
-            world.Grove.UpdateFocus(eye.position, seconds);
+            world.Grove.UpdateFocus(eye.position, seconds, world.Walker.Camera);
             coast.UpdateView(seconds);
         }
 

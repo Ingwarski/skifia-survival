@@ -129,9 +129,9 @@
       "redistribution": "Credit author and project, link project and license, indicate changes.",
       "materials": ["Grass", "Fern", "Meadow blossoms", "Pebbles", "Tide debris"],
       "dimensions": "Six shared meshes including plants about 0.10–0.54 m high before scaling.",
-      "lod": "25 pooled 12 m cells, 432 candidates per cell. Short blades fade to 12 m. All cover fades out at 23 m and casts no shadows.",
+      "lod": "25 pooled 12 m cells, 432 candidates per cell. Short blades fade to 12 m. All cover fades out at 23 m and casts no shadows. The camera rejects fully faded and offscreen roots before instancing, allowing 2.1 m for tilted plants and wind. Six reusable buffers pair each transform with its original tint.",
       "collision": "Decorative only. Terrain contact stays unchanged.",
-      "estimates": {"triangles_per_mesh": [144, 72, 224, 126, 54, 18], "maximum_instances": 10800, "maximum_instance_bytes": 864000},
+      "estimates": {"triangles_per_mesh": [144, 72, 224, 126, 54, 18], "maximum_instances": 10800, "maximum_instance_bytes": 864000, "draw_buffer_bytes": 207360},
       "measured_runtime_bytes": null
     },
     {

@@ -168,6 +168,7 @@ namespace Skifia.Prototypes
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = new IslandWorld(new GameObject("Probe").transform);
             IslandProbe.Run(world.Land, world.Grove, world.Walker, world.Replay);
+            IslandCover.Probe(world.Land);
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var field = new GameObject("Field probe").transform;

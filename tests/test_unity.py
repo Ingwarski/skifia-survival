@@ -36,7 +36,7 @@ class UnityTrialTests(unittest.TestCase):
             route = json.loads((project / "Assets/Editor/route.json").read_bytes())
             self.assertEqual(route["probes"], json.loads((FIXTURE / "terrain_and_biomes.json").read_bytes())["probes"])
             self.assertEqual([p["tick"] for p in route["samples"]], list(range(0, 18001, 60)))
-            for script in ("IslandTrial", "IslandWorld", "IslandWalker", "IslandRendering",
+            for script in ("IslandTrial", "IslandWorld", "IslandWalker", "IslandRendering", "CoverProbe",
                            "Editor/IslandProbe", "Editor/BuildPrototype"):
                 self.assertTrue((project / f"Assets/{script}.cs").is_file())
             shaders = {p.stem for p in data.parent.glob("*.shader")}
@@ -108,6 +108,7 @@ class UnityTrialTests(unittest.TestCase):
                 self.assertTrue(asset[field])
             self.assertTrue(all((SOURCE / path).is_file() for path in asset["files"]))
         self.assertEqual(assets["ground_materials"]["estimates"]["base_triangles"], 512 * 512 * 2)
+        self.assertEqual(assets["undergrowth"]["estimates"]["draw_buffer_bytes"], 6 * 432 * (64 + 16))
         self.assertEqual(sum(assets[k]["estimates"]["pcm_bytes"] for k in ("ambience", "footsteps")), 509952)
         scan = json.loads((SOURCE / source["scan_register"]).read_bytes())["files"]
         rock = assets["boulder"]["estimates"]

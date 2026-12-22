@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using static System.FormattableString;
 
 namespace Skifia.Prototypes
@@ -13,6 +14,9 @@ namespace Skifia.Prototypes
         readonly IslandWorld world;
         readonly IslandCoast coast;
         readonly StreamWriter stream;
+        readonly int[] renderCounts;
+        int renders;
+        bool disposed;
         readonly int stopTick;
         readonly double start;
         float heading = 77, speed;
@@ -35,8 +39,16 @@ namespace Skifia.Prototypes
                 int pid = System.Diagnostics.Process.GetCurrentProcess().Id;
                 string path = Path.Combine(Application.persistentDataPath, $"outing-{pid}-{epoch}.jsonl");
                 stream = new StreamWriter(File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+                renderCounts = new int[stopTick / SharedReplay.TickHz + 1];
+                RenderPipelineManager.endCameraRendering += CountRender;
             }
             start = Time.realtimeSinceStartupAsDouble;
+        }
+
+        // Metal measures presentations separately. Count only the player's URP camera here.
+        void CountRender(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera == world.Walker.Camera) renders++;
         }
 
         void Checkpoint(SharedReplay.Frame frame)
@@ -49,6 +61,7 @@ namespace Skifia.Prototypes
             if (actors.Count != expected) Failed = "patrol count";
             if (stream == null) return;
             double elapsed = Time.realtimeSinceStartupAsDouble - start;
+            if (t % SharedReplay.TickHz == 0) renderCounts[t / SharedReplay.TickHz] = renders;
             string weather = phase < 7200 ? "clear_dawn" : phase < 18000 ? "clear_daylight" :
                 phase < 28800 ? "dusk_before_storm" : "storm_clearing_to_dawn";
             string movement = State.vehicle_occupied ? "vehicle" : player.Swimming ? "swim" : "foot";
@@ -96,6 +109,21 @@ namespace Skifia.Prototypes
             if (State.tick == stopTick) Checkpoint(world.Replay.Sample(State.tick));
         }
 
-        public void Dispose() => stream?.Dispose();
+        public void Dispose()
+        {
+            if (stream == null || disposed) return;
+            disposed = true;
+            RenderPipelineManager.endCameraRendering -= CountRender;
+            stream.Dispose();
+            if (Failed != null || State.tick != stopTick) return;
+
+            // Flush bounded lines after the final checkpoint, including the endpoint sample.
+            const int chunk = 120;
+            for (int i = 0; i < renderCounts.Length; i += chunk)
+            {
+                string counts = string.Join(",", renderCounts.Skip(i).Take(chunk));
+                Debug.Log($"SKIFIA_CAMERA second={i} cumulative={counts}");
+            }
+        }
     }
 }

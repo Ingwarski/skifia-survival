@@ -34,5 +34,5 @@ cat > Api.csproj <<'PROJECT'
   </ItemGroup>
 </Project>
 PROJECT
-UnityManaged="$RUNNER_TEMP/$managed" dotnet build Api.csproj --configuration Release
+UnityManaged="$RUNNER_TEMP/$managed" dotnet build Api.csproj --configuration Release -p:DefineConstants=UNITY_EDITOR
 printf 'UNITY_API_COMPILE_OK 6000.3.30f1 sources=%s\n' "$(find . -maxdepth 1 -name '*.cs' | wc -l)"

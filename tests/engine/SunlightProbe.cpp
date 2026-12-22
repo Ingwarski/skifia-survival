@@ -7,6 +7,7 @@
 using float2 = float __attribute__((ext_vector_type(2)));
 using float3 = float __attribute__((ext_vector_type(3)));
 using std::abs;
+using std::cos;
 using std::sin;
 using std::sqrt;
 float clamp(float x, float a, float b) { return std::clamp(x, a, b); }
@@ -26,7 +27,9 @@ template<class T> T lerp(T a, T b, float t) { return a + t * (b - a); }
 
 #define float2(x,y) float2{float(x), float(y)}
 #define float3(r,g,b) float3{float(r), float(g), float(b)}
+#define UNITY_BRANCH
 #include "../../prototypes/unity/Resources/Sunlight.hlsl"
+#undef UNITY_BRANCH
 #undef float3
 #undef float2
 
@@ -154,6 +157,24 @@ int main() {
     CHECK(CelestialDisc(outside, sun, dawn, 0, pixel).r > 3.0f);
     CHECK(CelestialDisc(outside, sun, dusk, 0, pixel).r > 3.0f);
     CHECK(length(CelestialDisc(sun, sun, storm, 0, pixel)) < 0.001f);
+
+    // Compare displacement and both reflection slopes with the old sum
+    // of all four swells, including each fade endpoint and its neighbours.
+    for (float2 p : {float2{0, 0}, float2{779, 1296}, float2{-49.4f, 103.8f}}) {
+        for (float seconds : {0.0f, 6.75f, 116.0f, 3599.0f}) {
+            float3 longWaves = Swell(p, float2{0.21f, -0.39f}, 0.084f, 2.08f, seconds)
+                             + Swell(p, float2{0.37f, -0.17f}, 0.021f, 2.00f, seconds);
+            float3 middle = Swell(p, float2{0.94f, -0.41f}, 0.035f, 3.17f, seconds);
+            float3 shortWave = Swell(p, float2{-0.58f, -1.65f}, 0.014f, 4.14f, seconds);
+            for (int step = 0; step <= 4900; ++step) {
+                float r = step / 100.0f;
+                float3 original = longWaves * (1.0f - smoothstep(16, 48, r))
+                                + middle * (1.0f - smoothstep(8, 24, r))
+                                + shortWave * (1.0f - smoothstep(4, 14, r));
+                CHECK(length(SeaWave(p, r, seconds) - original) < 1e-7f);
+            }
+        }
+    }
 
     CHECK(DistantSeaWeight(200, 0.002f, 0) > 0.9f);
     CHECK(DistantSeaWeight(1500, 0.1f, 0) > 0.99f);
