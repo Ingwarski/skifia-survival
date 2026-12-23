@@ -215,11 +215,20 @@ namespace Skifia.Prototypes
                 var session = new InventorySession(parent, world, path);
                 var view = world.Walker.Camera;
                 Physics.SyncTransforms();
+                view.transform.rotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+                if (session.supplies.Focus(view) != -1) throw new InvalidOperationException("Picked a prop facing away");
                 foreach (int slot in new[] { Ground, Ground + 1, Ground + 2, Chest })
                 {
-                    view.transform.LookAt(session.supplies.Target(slot));
+                    var point = session.supplies.Target(slot);
+                    var eye = view.transform;
+                    eye.LookAt(point);
                     session.Aim(view, true, false);
-                    if (session.Target != slot) throw new InvalidOperationException($"Missed beach prop {slot}");
+                    if (session.Target != slot)
+                    {
+                        var first = Physics.Raycast(eye.position, eye.forward, out var hit, 6f,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide) ? hit.collider.name : "none";
+                        throw new InvalidOperationException($"Missed prop {slot}, got {session.Target}, eye={eye.position} target={point} first={first}");
+                    }
                     session.since -= 1;
                     session.Aim(view, false, true);
                     if (session.Open || (slot != Chest && session.Items.Count(slot) == 0))

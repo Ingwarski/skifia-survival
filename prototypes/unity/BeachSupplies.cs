@@ -11,9 +11,9 @@ namespace Skifia.Prototypes
             InventoryState.Chest, InventoryState.Ground, InventoryState.Ground + 1, InventoryState.Ground + 2
         };
         readonly Transform[] props = new Transform[Slots.Length];
-        readonly Bounds[] bounds = new Bounds[Slots.Length];
+        readonly BoxCollider[] targets = new BoxCollider[Slots.Length];
+        readonly RaycastHit[] hits = new RaycastHit[12];
         readonly Transform root, lid;
-        readonly BoxCollider chest;
         bool lidOpen;
 
         public BeachSupplies(Transform parent, IslandWorld world)
@@ -36,28 +36,38 @@ namespace Skifia.Prototypes
                 p.y = Height(0, 0) - .015f;
                 t.position = p;
                 t.rotation = Quaternion.FromToRotation(Vector3.up, up.normalized) * heading * Quaternion.Euler(0, yaw, 0);
-                bounds[i] = mesh.Attach(t, material);
+                mesh.Attach(t, material);
                 return t;
+            }
+
+            // Give each prop a physical hit region independent of graphics
+            // mesh uploads. Only the chest is solid to the walker.
+            void Region(int i, float height, float width, float depth)
+            {
+                var zone = targets[i] = props[i].gameObject.AddComponent<BoxCollider>();
+                zone.isTrigger = i != 0;
+                zone.center = Vector3.up * (height * .5f);
+                zone.size = new Vector3(width, height, depth);
             }
 
             BuildChest(mesh);
             var box = Place(0, "Timber chest", -.35f, 2.50f, -9);
-            chest = box.gameObject.AddComponent<BoxCollider>();
-            chest.size = new Vector3(1.08f, .56f, .64f);
-            chest.center = Vector3.up * .28f;
-            bounds[0] = new Bounds(chest.center, chest.size);
+            Region(0, .56f, 1.08f, .64f);
             BuildLid(mesh);
             lid = Child(box, "Hinged lid");
             lid.localPosition = new Vector3(0, .45f, .32f);
             mesh.Attach(lid, material);
 
             BuildWood(mesh);
-            Place(1, "Bound driftwood", -1.45f, 2.05f, 24);
+            Place(1, "Bound driftwood", -1.32f, 1.73f, 24);
+            Region(1, .36f, .82f, .46f);
             mesh.Round(new Vector3(0, .116f, 0), .44f, .17f, .20f, Tint.Shale, 9, .28f, .19f);
             mesh.Round(new Vector3(.18f, .045f, -.12f), .17f, .076f, .09f, Tint.Shale, 7, .31f, .15f);
             Place(2, "Broken shale", .50f, 1.86f, -19);
+            Region(2, .29f, .64f, .53f);
             BuildCloth(mesh);
-            Place(3, "Sailcloth roll", 1.38f, 2.25f, -32);
+            Place(3, "Sailcloth roll", 1.51f, 1.94f, -32);
+            Region(3, .36f, .61f, .46f);
             Physics.SyncTransforms();
         }
 
@@ -87,36 +97,30 @@ namespace Skifia.Prototypes
         {
             int i = System.Array.IndexOf(Slots, slot);
             if (i < 0) throw new System.ArgumentOutOfRangeException(nameof(slot));
-            return props[i].TransformPoint(bounds[i].center);
+            return props[i].TransformPoint(targets[i].center);
         }
 
         public int Focus(Camera view)
         {
             if (!root.gameObject.activeInHierarchy) return -1;
             var eye = view.transform;
-            Vector3 origin = eye.position, direction = eye.forward;
-            if ((origin - props[0].position).sqrMagnitude > 36) return -1;
+            if ((eye.position - props[0].position).sqrMagnitude > 36f) return -1;
+            // Use one ray for both picking and occlusion. A second line to
+            // the centre of a low bundle can hit the sloping shore behind its
+            // visible face. RaycastNonAlloc returns hits in arbitrary order.
+            int count = Physics.RaycastNonAlloc(eye.position, eye.forward, hits, Reach,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            if (count == hits.Length) return -1;
             float distance = Reach;
             int result = -1;
-            if (Physics.Raycast(origin, direction, out var hit, Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            for (int i = 0; i < count; i++)
             {
+                var hit = hits[i];
+                if (hit.distance >= distance || hit.collider is CharacterController) continue;
+                int slot = System.Array.IndexOf<Collider>(targets, hit.collider);
+                if (slot < 0 && hit.collider.isTrigger) continue;
                 distance = hit.distance;
-                if (hit.collider == chest) result = Slots[0];
-            }
-            for (int i = 0; i < Slots.Length; i++)
-            {
-                var t = props[i];
-                if (!t.gameObject.activeSelf) continue;
-                var ray = new Ray(t.InverseTransformPoint(origin), t.InverseTransformDirection(direction));
-                var zone = bounds[i];
-                zone.Expand(.16f); // Allow eight centimetres on either side.
-                if (!zone.IntersectRay(ray, out float near) || near >= distance) continue;
-                // A padded corner must not allow interaction through a ridge or the chest.
-                if (Physics.Linecast(origin, t.TransformPoint(zone.center), out var block,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && (i != 0 || block.collider != chest))
-                    continue;
-                distance = near;
-                result = Slots[i];
+                result = slot < 0 ? -1 : Slots[slot];
             }
             return result;
         }
@@ -235,7 +239,7 @@ namespace Skifia.Prototypes
             readonly List<int> triangles = new List<int>();
             readonly List<Vector2> uv = new List<Vector2>();
 
-            public Bounds Attach(Transform t, Material material)
+            public void Attach(Transform t, Material material)
             {
                 var mesh = new Mesh { name = t.name };
                 mesh.SetVertices(points);
@@ -248,7 +252,6 @@ namespace Skifia.Prototypes
                 points.Clear();
                 uv.Clear();
                 triangles.Clear();
-                return mesh.bounds;
             }
 
             void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Tint tint, bool cap = false)
