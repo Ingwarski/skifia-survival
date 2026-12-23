@@ -117,6 +117,22 @@ class UnityTrialTests(unittest.TestCase):
         self.assertEqual(assets["ocean"]["estimates"]["bathymetry_bytes"],
                          (FIXTURE / 'heights.r16').stat().st_size)
 
+    def test_unity_inventory_has_separate_app_identity(self):
+        with TemporaryDirectory() as work:
+            for product, identity in (("A", "com.ingwarski.skifia.unitytrial"),
+                                      ("B", "com.ingwarski.skifia.inventorytrial")):
+                app = Path(work) / f"Skifia-Unity-{product}.app"
+                (app / "Contents").mkdir(parents=True)
+                for actual in package_unity.IDENTITIES.values():
+                    (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                        "CFBundleIdentifier": actual, "CFBundleExecutable": "Player", "CFBundlePackageType": "APPL"}))
+                    if actual == identity:
+                        self.assertEqual(package_unity.binary(app), app / "Contents/MacOS/Player")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "identity"):
+                            package_unity.binary(app)
+            self.assertEqual(package_unity.NAME, "Skifia-Unity-B.app")
+
     def test_mac_identity_and_host_boundary(self):
         with TemporaryDirectory() as work, patch.dict("os.environ", {}, clear=True):
             base = Path(work)

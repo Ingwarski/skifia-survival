@@ -9,7 +9,12 @@ case "$1" in
   views)
     python3 -m zipfile -c views.zip landscape/views/*.jpg
     input=views.zip ;;
-  arm64) input=build/Skifia-Prototype-A.zip ;;
+  arm64)
+    case "${2:-landscape}" in
+      landscape) input=build/Skifia-Prototype-A.zip ;;
+      inventory) input=build/Skifia-Prototype-B.zip ;;
+      *) exit 2 ;;
+    esac ;;
   *) exit 2 ;;
 esac
 shasum -a 256 "$input"

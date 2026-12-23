@@ -7,6 +7,7 @@ namespace Skifia.Prototypes
     {
         readonly TrialControls controls = new TrialControls();
         readonly IslandDisplay hud = new IslandDisplay();
+        InventorySession inventory;
         RouteLog trial;
         FieldRun outing;
         int pendingLaps;
@@ -51,6 +52,11 @@ namespace Skifia.Prototypes
                 StartCoroutine(review.Record());
                 return;
             }
+            if (standalone && mode == TrialControls.Mode.Free)
+            {
+                string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v1");
+                inventory = new InventorySession(transform, world, file) { OnClose = Capture };
+            }
             Pause(!Application.isFocused && !Application.isBatchMode);
             pendingLaps = TrialControls.Laps(mode);
         }
@@ -90,6 +96,7 @@ namespace Skifia.Prototypes
             var logbook = new RouteLog();
             if (!logbook.Begin(rate)) return;
             ResetLighting();
+            inventory?.SetActive(false);
             trial = logbook;
             SetPacing(rate, 0);
             controls.Press(true, true, false, false, false, false);
@@ -135,6 +142,7 @@ namespace Skifia.Prototypes
         {
             if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
             ResetLighting();
+            inventory?.SetActive(false);
             int laps = TrialControls.Laps(mode);
             bool sync = TrialControls.RequiresSync(mode);
             SetPacing(TrialControls.FrameCap(mode), sync ? 1 : 0);
@@ -171,6 +179,7 @@ namespace Skifia.Prototypes
                 StopMeasurement("interrupted");
                 return;
             }
+            if (value) inventory?.Close(false);
             controls.Pause(value);
             bool stopped = controls.Paused;
             Time.timeScale = stopped ? 0f : 1f;
@@ -212,10 +221,13 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F1)) hud.Diagnostics = !hud.Diagnostics;
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
-            if (Down(KeyCode.Escape)) Pause(!controls.Paused);
-            if (pendingLaps == 0 && !controls.Paused && trial == null && outing == null)
+            bool free = pendingLaps == 0 && !controls.Paused && trial == null && outing == null;
+            bool browsing = free && !controls.Guided && inventory != null && inventory.InputFrame(View);
+            if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
+            else if (!browsing && free)
             {
-                int rate = Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
+                int rate = !Held(KeyCode.LeftAlt) ? 0 :
+                           Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
                            Down(KeyCode.Alpha5) ? 45 : Down(KeyCode.Alpha6) ? 60 : 0;
                 if (rate > 0) Measure(rate);
                 else if (Down(KeyCode.Alpha7)) StartOuting(TrialControls.Mode.Smoke);
@@ -223,6 +235,8 @@ namespace Skifia.Prototypes
                 else if (Down(KeyCode.Alpha9)) StartOuting(TrialControls.Mode.Thermal);
                 else ReadInput();
             }
+
+            inventory?.SetActive(!controls.Guided && trial == null && outing == null);
 
             // Instanced draws must be submitted on every rendered frame, even in the menu.
             outing?.Sites.Draw();
@@ -294,11 +308,13 @@ namespace Skifia.Prototypes
                 if (outing.Ended) Pause(true);
                 return;
             }
-            bool ctrl = Held(KeyCode.LeftControl) || Held(KeyCode.RightControl);
-            var move = new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
+            bool browsing = inventory != null && inventory.Open;
+            bool ctrl = !browsing && (Held(KeyCode.LeftControl) || Held(KeyCode.RightControl));
+            var move = browsing ? Vector2.zero : new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
             SharedReplay.Frame? guide = controls.Guided ? world.Replay.Sample(controls.GuideTick) : null;
-            world.Walker.Step(move, Held(KeyCode.Space), controls.Crouch(ctrl || Held(KeyCode.C)),
-                controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
+            world.Walker.Step(move, !browsing && Held(KeyCode.Space),
+                browsing ? world.Walker.Crouched : controls.Crouch(ctrl || Held(KeyCode.C)),
+                !browsing && controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
             controls.Advance(world.Walker.Swimming);
             if (trial == null && launchMode == TrialControls.Mode.Free && controls.Tick % SharedReplay.TickHz == 0)
                 UpdatePlayPacing();
@@ -313,18 +329,32 @@ namespace Skifia.Prototypes
             }
             coast.Listen(world.Walker, Biome);
             if (controls.Tick == 30 && world.Walker.Grounded)
-                Debug.Log($"UNITY_A_READY seed=1701 tiles={world.Land.TileCount} trees={world.Grove.PineCount} rocks={world.Grove.BoulderCount} driver={SystemInfo.graphicsDeviceType}");
+                Debug.Log($"UNITY_B_READY seed=1701 tiles={world.Land.TileCount} trees={world.Grove.PineCount} rocks={world.Grove.BoulderCount} driver={SystemInfo.graphicsDeviceType}");
             if (Application.isBatchMode && controls.Tick == 60)
-                Application.Quit(world.Walker.Grounded ? 0 : 1);
+            {
+                try
+                {
+                    InventorySession.Probe(transform, world);
+                    Application.Quit(world.Walker.Grounded ? 0 : 1);
+                }
+                catch (System.Exception error)
+                {
+                    Debug.LogException(error);
+                    Application.Quit(1);
+                }
+            }
             if (controls.Ended) Pause(true);
         }
+
+        void OnDestroy() => hud.DisposeInventory();
 
         void OnGUI()
         {
             if (review == null)
                 hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells, controls.Guided,
                     controls.AtStart && outing == null, controls.Paused, controls.Ended,
-                    controls.Tick < previewLabelUntil ? preview : (Lighting?)null);
+                    controls.Tick < previewLabelUntil ? preview : (Lighting?)null,
+                    !controls.Guided && trial == null && outing == null ? inventory : null);
         }
     }
 }

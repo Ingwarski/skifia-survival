@@ -13,21 +13,26 @@ else:
     from package_prototype import digest, package
     from size_budget import installed_size, within_limit
 
-ID = "com.ingwarski.skifia.unitytrial"
-NAME = "Skifia-Unity-A.app"
+NAME = "Skifia-Unity-B.app"
+ID = "com.ingwarski.skifia.inventorytrial"
+IDENTITIES = {
+    "Skifia-Unity-A.app": "com.ingwarski.skifia.unitytrial",
+    NAME: ID,
+}
 
 
 def binary(app):
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     name = info.get("CFBundleExecutable", "")
-    if (info.get("CFBundleIdentifier") != ID or info.get("CFBundlePackageType") != "APPL"
-            or not name or Path(name).name != name):
+    if (app.name not in IDENTITIES or info.get("CFBundleIdentifier") != IDENTITIES[app.name]
+            or info.get("CFBundlePackageType") != "APPL" or not name or name in (".", "..")
+            or Path(name).name != name):
         raise ValueError("Incorrect Unity trial identity")
     return app / "Contents/MacOS" / name
 
 
 def inspect(app, *, sign_if_unsigned=False):
-    if app.name != NAME or not app.is_dir() or not within_limit(installed_size([app])):
+    if app.name not in IDENTITIES or not app.is_dir() or not within_limit(installed_size([app])):
         raise ValueError("Invalid Unity app or installation size")
     player = binary(app)
     data = app / "Contents/Resources/Data"
@@ -48,7 +53,7 @@ def inspect(app, *, sign_if_unsigned=False):
     size = installed_size([app])
     if not within_limit(size):
         raise ValueError("Signed Unity app exceeds size limit")
-    return dict(bundle_id=ID, architecture=arch, signature="adhoc", installed_bytes=size,
+    return dict(bundle_id=IDENTITIES[app.name], architecture=arch, signature="adhoc", installed_bytes=size,
                 executable_sha256=digest(player), data_sha256=digest(data / "globalgamemanagers"))
 
 
@@ -56,18 +61,28 @@ def main():
     scratch = Path(os.environ["RUNNER_TEMP"])
     folder = scratch / "build"
     app = folder / NAME
-    archive = folder / "Skifia-Prototype-A.zip"
+    archive = folder / "Skifia-Prototype-B.zip"
     report = package(app, archive, inspector=inspect)
     with tempfile.TemporaryDirectory(dir=scratch) as test:
         root = Path(test)
         subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, root], check=True)
-        log = root / "smoke.log"
-        subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
-                       timeout=90, check=True)
-        trace = log.read_text(encoding="utf-8", errors="replace")
-        if ("UNITY_A_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
-                any(flag in trace for flag in ("Exception:", "Shader error", "Failed to load"))):
-            raise ValueError("Headless Unity startup failed")
+        env = dict(os.environ, SKIFIA_BATCH_TRIAL=str(root / "inventory-check"))
+        for stage, marker in (
+            ("interact", "UNITY_INVENTORY_OK targets=4 partial=2 remainder=3 restored=1"),
+            ("restart", "UNITY_INVENTORY_RESTART_OK scrap=10 chest=3"),
+        ):
+            log = root / (stage + ".log")
+            run = subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
+                                 timeout=90, env=env)
+            trace = log.read_text(encoding="utf-8", errors="replace")
+            if (run.returncode or marker not in trace or
+                    "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
+                    any(flag in trace for flag in ("Exception:", "Shader error", "Failed to load"))):
+                for line in trace.splitlines():
+                    if "Exception:" in line or line.startswith("UNITY_"):
+                        print(line[:250])
+                raise ValueError(f"Headless Unity inventory test failed at {stage}")
+            print(marker)
     print("UNITY_MAC_SMOKE_OK", json.dumps(report, sort_keys=True))
 
 

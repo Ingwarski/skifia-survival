@@ -83,6 +83,14 @@ jobs:
           cd "$RUNNER_TEMP/movement"
           dotnet run --configuration Release > results.txt
           grep -Fx CSHARP_MOVEMENT_OK results.txt
+      - name: Check inventory conservation, transfers, equipment and save recovery
+        run: |
+          dotnet new console --no-restore --name InventoryCheck --output "$RUNNER_TEMP/inventory"
+          cp prototypes/unity/InventoryState.cs "$RUNNER_TEMP/inventory/"
+          cp tests/engine/InventoryProbe.cs "$RUNNER_TEMP/inventory/Program.cs"
+          cd "$RUNNER_TEMP/inventory"
+          dotnet run --configuration Release > results.txt
+          grep -Fx CSHARP_INVENTORY_OK results.txt
       - name: Check Godot 4.8 controls and terrain headlessly
         shell: bash
         run: |

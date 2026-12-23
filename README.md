@@ -14,7 +14,7 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype A passed the hosted physics checks and launched headlessly on Apple Silicon. The matched comparison remains open. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B adds inventory and item interaction on the same island. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -36,6 +36,12 @@ Press **T** at spawn for a guided walk. Move the mouse to look around. If the cu
 Unity uses the same beach spawn, heightmap, biomes, pine and boulder positions, manual movement speeds and guided input as Godot. The first Unity build passed all 301 route checkpoints and occupied 74.4 MB unpacked. No Unity Editor installation is needed on the target Mac.
 
 Unity free play targets **60 FPS with vSync on a 60 Hz display**. For a lighter workload, press **Escape** and select **Limit to 30 FPS**. Both modes keep the same [graphics settings](docs/testing/UNITY_HIGH_DETAIL.md).
+
+## Prototype B · Unity 6 URP
+
+[Inventory and item interaction](docs/testing/UNITY_INVENTORY.md) · [Інвентар і взаємодія з предметами](docs/testing/UNITY_INVENTORY_UK.md)
+
+Aim down at the beach supplies. Tap **E** to take a bundle or open the chest, hold **E** to inspect and press **Tab** to manage items. Use **1–6** or the mouse wheel to select a belt slot. B keeps the high-detail landscape and 60 Hz vSync default, with its own app and inventory save.
 
 ## Test island · 1701
 

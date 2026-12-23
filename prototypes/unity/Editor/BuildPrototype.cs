@@ -151,8 +151,8 @@ namespace Skifia.Prototypes
                 EditorUserBuildSettings.activeBuildTarget != Target)
                 throw new InvalidOperationException("Use the pinned macOS batch build");
             PlayerSettings.companyName = "Ingwarski";
-            PlayerSettings.productName = "Скіфія Unity A";
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.ingwarski.skifia.unitytrial");
+            PlayerSettings.productName = "Скіфія Unity B";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.ingwarski.skifia.inventorytrial");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.macRetinaSupport = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -203,13 +203,13 @@ namespace Skifia.Prototypes
             {
                 scenes = new[] { Scene },
                 target = Target,
-                locationPathName = Path.Combine(folder.FullName, "Skifia-Unity-A.app"),
+                locationPathName = Path.Combine(folder.FullName, "Skifia-Unity-B.app"),
                 options = BuildOptions.StrictMode
             });
             if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors != 0)
                 throw new InvalidOperationException("Mac build failed: " + report.summary.result);
             CheckShaders();
-            Debug.Log($"UNITY_A_BUILD_OK editor={Application.unityVersion} bytes={report.summary.totalSize}");
+            Debug.Log($"UNITY_B_BUILD_OK editor={Application.unityVersion} bytes={report.summary.totalSize}");
         }
     }
 }

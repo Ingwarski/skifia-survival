@@ -5,7 +5,7 @@ using Lighting = Skifia.Prototypes.IslandCoast.Lighting;
 namespace Skifia.Prototypes
 {
     // Draw in output pixels. URP can scale the island without softening the type.
-    public sealed class IslandDisplay
+    public sealed partial class IslandDisplay
     {
         public bool Detailed = true, LimitTo30, ToggleCrouch, ToggleSprint, Diagnostics, Hidden;
         public bool Ukrainian = true;
@@ -32,24 +32,27 @@ namespace Skifia.Prototypes
         private float scale, width, height;
         private int previousHeading = -1, previousHeight, previousState = -1, sampleFrame;
         private double sampleTime;
-        private bool menuOpen;
+        private bool menuOpen, wasBrowsing;
         private string compass, region, stats;
 
         private string Text(string uk, string en) => Ukrainian ? uk : en;
 
         public void Draw(IslandWalker walker, int biome, int tick, int cells, bool guided,
-            bool atStart, bool paused, bool ended, Lighting? preview)
+            bool atStart, bool paused, bool ended, Lighting? preview, InventorySession inventory)
         {
-            // Only the menu participates in input handling. A centred captured mouse
-            // must never run into a HUD control during free look.
-            if (menuOpen && !paused && !ended)
+            // Only pause and the open inventory accept pointer input.
+            bool browsing = inventory != null && inventory.Open && !paused && !ended;
+            if (!browsing) pressedSlot = -1;
+            bool leavingInventory = wasBrowsing && !browsing;
+            wasBrowsing = browsing;
+            if (leavingInventory || (menuOpen && !paused && !ended))
             {
                 // Escape can resume play while the slider is still being dragged.
                 GUIUtility.hotControl = GUIUtility.keyboardControl = 0;
             }
             menuOpen = paused || ended;
             if (menuOpen || Hidden || !Diagnostics) stats = null;
-            if (!menuOpen && (Hidden || Event.current.type != EventType.Repaint)) return;
+            if (!menuOpen && !browsing && (Hidden || Event.current.type != EventType.Repaint)) return;
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false };
@@ -57,13 +60,16 @@ namespace Skifia.Prototypes
             }
             scale = Mathf.Min(Mathf.Clamp(Screen.height / 900f, 1f, 2.5f),
                 Mathf.Min(Screen.width / 780f, Screen.height / 600f));
+            if (browsing) scale = Mathf.Min(scale, Mathf.Min(Screen.width / 1160f, Screen.height / 790f));
             if (scale <= 0f) return;
             width = Screen.width / scale;
             height = Screen.height / scale;
             if (menuOpen) Menu(tick, guided, atStart, ended);
+            else if (browsing) InventoryPanel(inventory, tick);
             else
             {
-                Hud(walker, biome, tick, cells, guided, atStart);
+                Hud(walker, biome, tick, cells, guided, atStart, inventory != null);
+                if (inventory != null) QuickBar(inventory);
                 if (preview.HasValue) LightHint(preview.Value);
             }
         }
@@ -107,7 +113,7 @@ namespace Skifia.Prototypes
             label.Draw(rect, content, false, false, false, false);
         }
 
-        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart)
+        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart, bool withItems)
         {
             int language = Ukrainian ? 0 : 1;
             int yaw = Mathf.RoundToInt(player.YawDeg) % 360;
@@ -148,10 +154,13 @@ namespace Skifia.Prototypes
             else if (tick < 720 || atStart)
                 hint = Text("WASD  Рух     Миша  Огляд     Shift  Біг     Ctrl / C  Присісти     Пробіл  Стрибок",
                     "WASD  Move     Mouse  Look     Shift  Sprint     Ctrl / C  Crouch     Space  Jump");
-            float bottom = height - 26;
+            float bottom = height - (withItems ? 118 : 26);
             if (hint != null)
             {
-                Badge(bottom -= 27, atStart
+                Badge(bottom -= 27, withItems
+                    ? Text("Tab  Інвентар     E  Взаємодія     L  Освітлення     Esc  Меню     F2  English",
+                        "Tab  Inventory     E  Interact     L  Lighting     Esc  Menu     F2  Українська")
+                    : atStart
                     ? Text("T  Маршрут     L  Освітлення     Esc  Меню     F2  English",
                         "T  Guided route     L  Lighting     Esc  Menu     F2  Українська")
                     : Text("Esc  Меню     F2  English", "Esc  Menu     F2  Українська"), 15, Amber);

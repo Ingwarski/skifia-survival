@@ -82,18 +82,18 @@ jobs:
           targetPlatform: StandaloneOSX
           versioning: None
           cacheUnityInstallationOnMac: false
-      - name: Verify arm64, signature, size, ZIP round trip and headless launch
+      - name: Verify arm64, signature, size, ZIP round trip and headless inventory interaction
         if: inputs.approved
         run: |
           mkdir "$RUNNER_TEMP/build"
-          mv UnityTrial/Build/Skifia-Unity-A.app "$RUNNER_TEMP/build/"
+          mv UnityTrial/Build/Skifia-Unity-B.app "$RUNNER_TEMP/build/"
           shasum -a 256 UnityTrial/Packages/packages-lock.json
           python3 tools/package_unity.py
       - name: Seal the app for the certificate holder
         if: inputs.approved && inputs.review_certificate != ''
         env:
           REVIEW_CERT: ${{ inputs.review_certificate }}
-        run: bash tools/seal_prototype.sh arm64
+        run: bash tools/seal_prototype.sh arm64 inventory
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.approved && inputs.review_certificate != ''
         with:
