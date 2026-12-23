@@ -6,7 +6,7 @@ namespace Skifia.Prototypes
     {
         // Standalone benchmark arguments are mutually exclusive. Headless
         // package checks and the Editor must never start an attended replay.
-        public enum Mode { Free, Views, DetailViews, Smoke, Hour, HourVSync, Thermal, Invalid }
+        public enum Mode { Free, Views, DetailViews, Smoke, Hour, HourVSync, Thermal, ThermalVSync, Invalid }
 
         public static Mode Launch(string[] args, bool player)
         {
@@ -24,6 +24,7 @@ namespace Skifia.Prototypes
                     "--skifia-hour" => Mode.Hour,
                     "--skifia-hour-vsync" => Mode.HourVSync,
                     "--skifia-thermal" => Mode.Thermal,
+                    "--skifia-thermal-vsync" => Mode.ThermalVSync,
                     _ => Mode.Invalid
                 };
             }
@@ -32,7 +33,8 @@ namespace Skifia.Prototypes
 
         public static int Laps(Mode mode) => mode switch
         {
-            Mode.Smoke => 1, Mode.Hour => 6, Mode.HourVSync => 6, Mode.Thermal => 9, _ => 0
+            Mode.Smoke => 1, Mode.Hour => 6, Mode.HourVSync => 6,
+            Mode.Thermal => 9, Mode.ThermalVSync => 9, _ => 0
         };
 
         static bool Is60Hz(double hz) => hz >= 59.9 && hz <= 60.1;
@@ -47,16 +49,19 @@ namespace Skifia.Prototypes
             return (60, Is60Hz(hz) ? 1 : 0);
         }
 
+        public static bool RequiresSync(Mode mode) => mode == Mode.HourVSync || mode == Mode.ThermalVSync;
+
         public static int SyncInterval(Mode mode, double hz)
         {
-            if (mode != Mode.HourVSync) return 0;
+            if (!RequiresSync(mode)) return 0;
             return Is60Hz(hz) ? 1 : -1;
         }
 
-        public static int FrameCap(int laps) => laps switch
+        public static int FrameCap(Mode mode) => mode switch
         {
-            1 => 30, 6 => 60, 9 => 30,
-            _ => throw new System.ArgumentOutOfRangeException(nameof(laps))
+            Mode.Smoke => 30, Mode.Hour => 60, Mode.HourVSync => 60,
+            Mode.Thermal => 30, Mode.ThermalVSync => 60,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(mode))
         };
 
         public const int End = 15 * 60 * 60, GuideEnd = 300 * 60;

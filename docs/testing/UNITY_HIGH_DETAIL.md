@@ -17,9 +17,10 @@ Free play defaults to higher detail. Uncheck the sharpness switch in the pause m
 | `--skifia-smoke` | 7 | 10 | 30 | Single lap with the loaded sites |
 | `--skifia-hour` | 8 | 60 | 60 | Six uninterrupted laps with vSync off |
 | `--skifia-hour-vsync` | — | 60 | 60 | Six laps at one frame per display refresh |
-| `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps for heat |
+| `--skifia-thermal` | 9 | 90 | 30 | Nine uninterrupted laps with vSync off |
+| `--skifia-thermal-vsync` | — | 90 | 60 | Nine uninterrupted laps with vSync on |
 
-The seed 1701 source grid, patrols, 60 Hz movement, route, weather, inventory and production clocks are unchanged. After 120 initial physics ticks a timed launch starts at the beach. Distant art may simplify or disappear without changing simulation. Free play pauses the clock and resumes in place. Focus loss or Escape ends a measurement. Use disposable logs and no player saves. Check all checkpoints against the reference, including the 3 679 and 5 518 records in the two long runs.
+The seed 1701 source grid, patrols, 60 Hz movement, route, weather, inventory and production clocks are unchanged. After 120 initial physics ticks a timed launch starts at the beach. Distant art may simplify or disappear without changing simulation. Free play pauses the clock and resumes in place. Focus loss or Escape ends a measurement. Use disposable logs and no player saves. Check all checkpoints against the reference, with 3 679 records per six-lap run and 5 518 per nine-lap run.
 
 Build and test on standard hosted GitHub runners. Keep both previous apps and the new signed arm64 app isolated. Check peak scratch space separately from the 10 GB installed game cap. On AC, require 5 uninterrupted minutes of nominal thermal and normal memory pressure before each launch. Use a separate process to monitor the game, end a timed test at serious pressure and end the session at critical pressure. Allow full recovery between attempts. Never splice runs, lower detail mid-run or take screenshots during a timed replay. Compare each cap with its own earlier Unity diagnostic. The 30 FPS heat test cannot establish thermal behaviour at 60 FPS.
 
@@ -66,7 +67,7 @@ Compare the six sky and moon views with `203d94a` using the same seed, camera po
 
 ### Frame delivery through the forest and pass
 
-Compare with `108cd44` at seed 1701. Keep the high-detail profile, 60 FPS cap, vSync disabled and the full route. Watch the approach to the pines at 108–118 seconds, the turn at 122–138 seconds and the exposed ridge at 193–204 seconds of each lap. The last location lies in the interval labelled forest even though the ground there is rock and snow.
+For the `--skifia-hour` comparison, use `108cd44` as the baseline and seed 1701. Keep the high-detail profile, 60 FPS cap, vSync disabled and the full route. Watch the approach to the pines at 108–118 seconds, the turn at 122–138 seconds and the exposed ridge at 193–204 seconds of each lap. The last location lies in the interval labelled forest even though the ground there is rock and snow.
 
 - Each frame, reject fully faded ground cover and roots outside the camera with 2.1 m of clearance for wind and scale. Preserve the tall blades across the 12 m transition and the outer fade at 23 m. Never use the camera test to reject trees that cast shadows. Pausing freezes wind, resuming refreshes the view and restarting rebuilds the same patches without a save.
 - The hosted Editor checks 7 views against the generated plants. It checks transforms, tints, blade layers, camera turns and batch limits. It requires fewer than half as many submitted cover vertices as whole-cell drawing across these views. This measures work sent to the renderer. The terrain groups existing triangles by 8 × 8 source cells. Wave terms stop at their original zero weights at 14, 24 and 48 m.
@@ -85,3 +86,10 @@ Use `--skifia-hour-vsync` for a separate 60 FPS trial. Compare it with the compl
 
 - On desktop, [Unity vSync](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/QualitySettings-vSyncCount.html) takes precedence over the software cap. Use one refresh per frame. Check the reported rate at tick zero and every simulation second. Stop on an unknown rate, a value outside 59.9–60.1 Hz, a sync interval other than one or loss of focus. Retain only uninterrupted runs for comparison.
 - Require `SKIFIA_HIGH laps=6 fps=60 vsync=1 driver=Metal` and both `SKIFIA_SYNC` records. The final record must show 216000 ticks and 3601 checks. Recheck all 3679 route checkpoints, compare Metal presentations and camera counts separately, and match the approach, pines and ridge on all six laps. Report long frame intervals, overlapping slow windows, memory and thermal pressure alongside the averages.
+
+### 90-minute thermal test with vSync
+
+Launch with `--skifia-thermal-vsync` from the command line. Keep seed 1701 and the same high-detail profile for nine uninterrupted laps. Key **9** still starts the 30 FPS test with vSync off.
+
+- Require `SKIFIA_HIGH laps=9 fps=60 vsync=1 driver=Metal`. Check for a 59.9–60.1 Hz display and a sync interval of one at tick zero and every simulation second. Stop if the rate is unknown or out of range, the interval changes or the game loses focus.
+- Verify the initial and final `SKIFIA_SYNC` records. Expect 5401 checks through tick 324000 and all 5518 route checkpoints. Compare the first and last ten minutes, then report Metal frame intervals, forest performance, memory and thermal pressure by lap. Record any interruption and how far the run progressed.

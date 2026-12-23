@@ -200,27 +200,30 @@ internal static class MovementProbe
     private static void BenchmarkModes()
     {
         const string vsync = "--skifia-hour-vsync";
+        const string thermalSync = "--skifia-thermal-vsync";
         foreach (var (option, expectedMode, expectedLaps, fps) in new[]
         {
             ("--skifia-smoke", TrialControls.Mode.Smoke, 1, 30),
             ("--skifia-hour", TrialControls.Mode.Hour, 6, 60),
             (vsync, TrialControls.Mode.HourVSync, 6, 60),
-            ("--skifia-thermal", TrialControls.Mode.Thermal, 9, 30)
+            ("--skifia-thermal", TrialControls.Mode.Thermal, 9, 30),
+            (thermalSync, TrialControls.Mode.ThermalVSync, 9, 60)
         })
         {
             var args = new[] { "player", "-logFile", "run.log", option };
             var selected = TrialControls.Launch(args, true);
             Check(selected == expectedMode, $"Launch {option}");
             int laps = TrialControls.Laps(selected);
-            Check(laps == expectedLaps && TrialControls.FrameCap(laps) == fps, option);
+            Check(laps == expectedLaps && TrialControls.FrameCap(selected) == fps, option);
             Check(TrialControls.Launch(args, false) == TrialControls.Mode.Free, "No headless route");
             Check(TrialControls.Launch(new[]{option, "--skifia-views"}, true) == TrialControls.Mode.Invalid, "No captures in replay");
             Check(TrialControls.Launch(new[]{option, "--skifia-hour"}, true) == TrialControls.Mode.Invalid, "One timed mode");
             Check(TrialControls.Launch(new[]{option, vsync}, true) == TrialControls.Mode.Invalid, $"Conflict {option} {vsync}");
+            Check(TrialControls.Launch(new[]{option, thermalSync}, true) == TrialControls.Mode.Invalid, $"Conflict {option} {thermalSync}");
         }
         foreach (TrialControls.Mode mode in Enum.GetValues(typeof(TrialControls.Mode)))
         {
-            bool sync = mode == TrialControls.Mode.HourVSync;
+            bool sync = mode == TrialControls.Mode.HourVSync || mode == TrialControls.Mode.ThermalVSync;
             foreach (double hz in new[] { 59.9, 59.94, 60.0, 60.1 })
                 Check(TrialControls.SyncInterval(mode, hz) == (sync ? 1 : 0), $"{mode} at {hz} Hz");
             foreach (double hz in new[] { 0.0, 50.0, 59.899, 60.101, 120.0, double.NaN, double.NegativeInfinity, double.PositiveInfinity })
@@ -231,7 +234,7 @@ internal static class MovementProbe
         var views = TrialControls.Launch(new[]{detail}, true);
         Check(views == TrialControls.Mode.DetailViews && TrialControls.Laps(views) == 0, "Detail stills only");
         Check(TrialControls.Launch(new[]{detail}, false) == TrialControls.Mode.Free, "No background captures");
-        foreach (var conflict in new[]{detail, "--skifia-views", "--skifia-hour", vsync, "--skifia-thermal", "--skifia-smoke"})
+        foreach (var conflict in new[]{detail, "--skifia-views", "--skifia-hour", vsync, "--skifia-thermal", thermalSync, "--skifia-smoke"})
             Check(TrialControls.Launch(new[]{detail, conflict}, true) == TrialControls.Mode.Invalid, "Isolated detail views");
         Check(TrialControls.Launch(new[]{"--skifia-other"}, true) == TrialControls.Mode.Invalid, "Unknown option");
         Check(TrialControls.Launch(Array.Empty<string>(), true) == TrialControls.Mode.Free, "Ordinary launch");

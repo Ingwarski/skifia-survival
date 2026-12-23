@@ -118,7 +118,7 @@ namespace Skifia.Prototypes
                 return false;
             }
             syncChecks++;
-            if (tick == 0 || tick == 6 * SharedReplay.LapTicks)
+            if (tick == 0 || tick == TrialControls.Laps(launchMode) * SharedReplay.LapTicks)
                 Debug.Log($"SKIFIA_SYNC tick={tick} refresh={rate.numerator}/{rate.denominator} vsync={interval} checks={syncChecks}");
             return true;
         }
@@ -131,12 +131,14 @@ namespace Skifia.Prototypes
             Application.Quit(success ? 0 : 1);
         }
 
-        void StartOuting(int laps)
+        void StartOuting(TrialControls.Mode mode)
         {
             if (!controls.CanMeasure || !hud.Detailed || (world.Walker.Position - spawn).sqrMagnitude >= .15f * .15f) return;
             ResetLighting();
-            SetPacing(TrialControls.FrameCap(laps), launchMode == TrialControls.Mode.HourVSync ? 1 : 0);
-            if (launchMode == TrialControls.Mode.HourVSync && !CheckSync(0))
+            int laps = TrialControls.Laps(mode);
+            bool sync = TrialControls.RequiresSync(mode);
+            SetPacing(TrialControls.FrameCap(mode), sync ? 1 : 0);
+            if (sync && !CheckSync(0))
             {
                 EndOuting(false);
                 return;
@@ -216,9 +218,9 @@ namespace Skifia.Prototypes
                 int rate = Down(KeyCode.Alpha3) ? 30 : Down(KeyCode.Alpha4) ? 40 :
                            Down(KeyCode.Alpha5) ? 45 : Down(KeyCode.Alpha6) ? 60 : 0;
                 if (rate > 0) Measure(rate);
-                else if (Down(KeyCode.Alpha7)) StartOuting(1);
-                else if (Down(KeyCode.Alpha8)) StartOuting(6);
-                else if (Down(KeyCode.Alpha9)) StartOuting(9);
+                else if (Down(KeyCode.Alpha7)) StartOuting(TrialControls.Mode.Smoke);
+                else if (Down(KeyCode.Alpha8)) StartOuting(TrialControls.Mode.Hour);
+                else if (Down(KeyCode.Alpha9)) StartOuting(TrialControls.Mode.Thermal);
                 else ReadInput();
             }
 
@@ -271,9 +273,8 @@ namespace Skifia.Prototypes
             if (review != null || controls.Paused) return;
             if (pendingLaps > 0 && controls.Tick >= 120)
             {
-                int laps = pendingLaps;
                 pendingLaps = 0;
-                if (Application.isFocused && outing == null && trial == null) StartOuting(laps);
+                if (Application.isFocused && outing == null && trial == null) StartOuting(launchMode);
                 if (outing == null)
                 {
                     Application.Quit(1);
@@ -283,7 +284,7 @@ namespace Skifia.Prototypes
             if (outing != null)
             {
                 outing.Step();
-                if (launchMode == TrialControls.Mode.HourVSync &&
+                if (TrialControls.RequiresSync(launchMode) &&
                     outing.State.tick % SharedReplay.TickHz == 0 && !CheckSync(outing.State.tick))
                 {
                     EndOuting(false);
