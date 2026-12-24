@@ -52,6 +52,17 @@ namespace Skifia.Prototypes
         }
 
         public bool HasPack => slots[PackSlot].id == ItemId.Pack;
+
+        // Unity supplies one aggregate delta per Update. Its units depend on the
+        // device. A number key in that frame always takes precedence.
+        public int BeltTarget(float vertical, int shortcut = -1)
+        {
+            const int size = Gear - Belt;
+            if (shortcut >= 0 && shortcut < size) return shortcut;
+            if (vertical == 0 || float.IsNaN(vertical) || float.IsInfinity(vertical)) return Selected;
+            return (Selected + (vertical > 0 ? size - 1 : 1)) % size;
+        }
+
         public bool Available(int slot) => slot >= Main && slot < End && (slot < Bag || slot >= Chest || HasPack);
         public ItemId Item(int slot) => Available(slot) ? slots[slot].id : ItemId.Empty;
         public int Count(int slot) => Available(slot) ? slots[slot].count : 0;

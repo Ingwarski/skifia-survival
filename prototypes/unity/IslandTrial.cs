@@ -222,7 +222,7 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             bool free = pendingLaps == 0 && !controls.Paused && trial == null && outing == null;
-            bool browsing = free && !controls.Guided && inventory != null && inventory.InputFrame(View);
+            bool browsing = free && !controls.Guided && inventory != null && inventory.InputFrame(View, hud.Diagnostics);
             if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
             else if (!browsing && free)
             {

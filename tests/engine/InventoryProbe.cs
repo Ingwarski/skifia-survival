@@ -20,6 +20,38 @@ internal static class InventoryProbe
                 context + " slot " + i);
     }
 
+    static void Wheel(string path)
+    {
+        var s = new InventoryState();
+        for (int start = 0; start < 6; start++)
+        {
+            s.Selected = start;
+            foreach (float step in new[] { .01f, 1f, 3f, 10f, 40f })
+            {
+                Check(s.BeltTarget(step) == (start == 0 ? 5 : start - 1), "previous slot");
+                Check(s.BeltTarget(-step) == (start == 5 ? 0 : start + 1), "next slot");
+                for (int key = 0; key < 6; key++)
+                    Check(s.BeltTarget(step, key) == key && s.BeltTarget(-step, key) == key, "key wins");
+            }
+            foreach (float idle in new[] { 0f, float.NaN, float.NegativeInfinity, float.PositiveInfinity })
+                Check(s.BeltTarget(idle) == start, "no vertical input");
+            Check(s.Selected == start, "resolving input has no side effects");
+        }
+        // Replay the line and pixel deltas from the M1 test as distinct frames.
+        s.Selected = 1;
+        int[] expected = { 0, 5, 0, 1 };
+        int i = 0;
+        foreach (int delta in new[] { 3, 40, -40, -3 })
+        {
+            s.Selected = s.BeltTarget(delta);
+            s.Save(path);
+            s = Load(path);
+            Check(s.Selected == expected[i++], "persist each wheel selection");
+        }
+        Same(s, new InventoryState { Selected = 1 }, "wheel leaves all 64 slots intact");
+        Console.WriteLine("CSHARP_BELT_OK");
+    }
+
     static void Transfers()
     {
         var s = new InventoryState();
@@ -214,6 +246,7 @@ internal static class InventoryProbe
         Directory.CreateDirectory(folder);
         try
         {
+            Wheel(Path.Combine(folder, "wheel.bin"));
             Transfers();
             Equipment();
             FullMain(Path.Combine(folder, "main.bin"));

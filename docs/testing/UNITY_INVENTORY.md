@@ -12,6 +12,12 @@ Launch **Skifia-Unity-B.app** without arguments. This first Unity inventory tria
 - **Shift-click** or use the quick action button to transfer items between the open chest and your inventory. With the chest closed, use the same action on clothing in your inventory to wear it, or drag it to its equipment slot. Sorting combines stacks in the main inventory and backpack, leaving the belt, equipment and chest alone.
 - **Esc** closes the inventory. Press **Esc** again to pause. Switching away also pauses play. For the low-detail benchmarks in B, hold **Left Alt** (left **Option** on Mac) and press **3–6**. Keys **7–9** work as in A.
 
+## External mouse check
+
+On seed 1701, press **F1** in free play. The three wheel counters show vertical scroll events seen by the interface, eligible gameplay frames with a vertical delta, and belt changes successfully saved from those frames. The interface only observes. A frame moves at most one slot. A simultaneous number key wins. The first 128 observations per session include frame numbers in the local player log while diagnostics are on.
+
+Start at slot **1**. Turn the physical wheel one notch at a time with a short gap. Cross the boundary between **1** and **6** in both directions. Repeat after closing the chest and after closing **Tab**. Scrolling inside a panel must leave selection unchanged. Quit and verify the final slot after reopening. Record skipped or doubled steps and all three counters. Several events can share a frame. Test injected input separately from physical input.
+
 ## Check on Mac
 
 Start with a fresh, disposable trial save. The main inventory has 24 slots, the belt 6 and the chest 12. The chest contains supplies, scrap and gear for all 7 equipment slots (cap, mask, jacket, gloves, trousers, boots and backpack).

@@ -21,6 +21,10 @@ namespace Skifia.Prototypes
         public ItemId LastItem { get; private set; }
         public Result Notice => locked || Time.unscaledTime < expires ? result : Result.None;
         public bool Inspecting => pressed >= 0 && Time.unscaledTime - since >= .36f;
+        public int WheelFrames { get; private set; }
+        public int WheelSaved { get; private set; }
+        public int WheelEvents { get; private set; }
+        int wheelLogLines;
         public Action OnClose;
         readonly BeachSupplies supplies;
         readonly string file;
@@ -143,12 +147,33 @@ namespace Skifia.Prototypes
             return false;
         }
 
-        void Select(int index)
+        // IMGUI is an independent witness. Applying both deltas would turn
+        // some physical wheel steps into two belt changes.
+        public void ObserveScroll(float delta)
         {
-            if (Items.Selected == index) return;
-            var next = Items.Copy();
-            next.Selected = index;
-            Publish(next);
+            if (delta == 0) return;
+            WheelEvents++;
+            if (wheelLogLines++ < 128)
+                Debug.Log($"UNITY_B_WHEEL gui frame={Time.frameCount} dy={delta} open={Open} cursor={Cursor.lockState}");
+        }
+
+        void ReadBelt(float vertical, int shortcut, bool diagnose)
+        {
+            if (Open || !active) return;
+            int before = Items.Selected;
+            int index = Items.BeltTarget(vertical, shortcut);
+            if (before != index)
+            {
+                var next = Items.Copy();
+                next.Selected = index;
+                Publish(next);
+            }
+            if (!diagnose || vertical == 0) return;
+            WheelFrames++;
+            if (shortcut < 0 && before != Items.Selected) WheelSaved++;
+            if (wheelLogLines++ < 128)
+                Debug.Log($"UNITY_B_WHEEL update frame={Time.frameCount} dy={vertical} key={shortcut + 1} " +
+                    $"from={before + 1} target={index + 1} saved={Items.Selected + 1}");
         }
 
         void Aim(Camera view, bool down, bool up)
@@ -167,7 +192,7 @@ namespace Skifia.Prototypes
 
         // Return true on both opening and closing frames, so an input edge
         // cannot also affect the camera, start a timed run or open Pause.
-        public bool InputFrame(Camera view)
+        public bool InputFrame(Camera view, bool diagnose)
         {
             if (Open)
             {
@@ -179,12 +204,11 @@ namespace Skifia.Prototypes
             if (Input.GetKeyDown(KeyCode.Tab)) { Show(false); return true; }
             Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
             if (Open) return true;
-            float wheel = Input.mouseScrollDelta.y;
-            int index = (Items.Selected + (wheel > 0 ? 5 : wheel < 0 ? 1 : 0)) % 6;
+            int shortcut = -1;
             if (!Input.GetKey(KeyCode.LeftAlt))
-                for (int i = 0; i < 6; i++)
-                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) index = i;
-            Select(index);
+                for (int i = 0; i < Gear - Belt; i++)
+                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) shortcut = i;
+            ReadBelt(Input.mouseScrollDelta.y, shortcut, diagnose);
             return false;
         }
 
@@ -241,8 +265,20 @@ namespace Skifia.Prototypes
                 session.Transfer(Chest + 7, Bag - 1);
                 session.Transfer(Chest, Bag);
                 session.Transfer(Bag - 1);
+                session.ReadBelt(3, -1, true);
+                if (session.WheelFrames != 0 || session.Items.Selected != 0)
+                    throw new InvalidOperationException("Wheel leaked through chest");
                 session.Close();
-                session.Select(1);
+                session.ObserveScroll(-3);
+                if (session.Items.Selected != 0) throw new InvalidOperationException("GUI double applied wheel");
+                session.ReadBelt(3, -1, true);
+                if (Load(path).Selected != 5) throw new InvalidDataException("Previous slot did not wrap");
+                session.ReadBelt(-40, -1, true);
+                if (Load(path).Selected != 0) throw new InvalidDataException("Next slot did not wrap");
+                session.ReadBelt(1, 1, true);
+                if (session.WheelEvents != 1 || session.WheelFrames != 3 || session.WheelSaved != 2)
+                    throw new InvalidOperationException("Wheel counters or shortcut priority");
+                Debug.Log("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1");
                 var loaded = Load(path);
                 if (!loaded.HasPack || loaded.Count(Bag) != 5 || loaded.Selected != 1 ||
                     loaded.Count(Main) != 18 || loaded.Count(Main + 1) != 12 || loaded.Count(Main + 2) != 6)

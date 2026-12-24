@@ -75,14 +75,18 @@ def main():
             run = subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
-            if (run.returncode or marker not in trace or
+            required = [marker]
+            if stage == "interact":
+                required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
+            if (run.returncode or any(item not in trace for item in required) or
                     "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
                     any(flag in trace for flag in ("Exception:", "Shader error", "Failed to load"))):
                 for line in trace.splitlines():
                     if "Exception:" in line or line.startswith("UNITY_"):
                         print(line[:250])
                 raise ValueError(f"Headless Unity inventory test failed at {stage}")
-            print(marker)
+            for item in required:
+                print(item)
     print("UNITY_MAC_SMOKE_OK", json.dumps(report, sort_keys=True))
 
 

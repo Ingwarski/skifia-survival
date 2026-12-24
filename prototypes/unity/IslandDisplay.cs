@@ -40,7 +40,8 @@ namespace Skifia.Prototypes
         public void Draw(IslandWalker walker, int biome, int tick, int cells, bool guided,
             bool atStart, bool paused, bool ended, Lighting? preview, InventorySession inventory)
         {
-            // Only pause and the open inventory accept pointer input.
+            if (Diagnostics && inventory != null && !paused && !ended && Event.current.type == EventType.ScrollWheel)
+                inventory.ObserveScroll(Event.current.delta.y);
             bool browsing = inventory != null && inventory.Open && !paused && !ended;
             if (!browsing) pressedSlot = -1;
             bool leavingInventory = wasBrowsing && !browsing;
@@ -68,7 +69,7 @@ namespace Skifia.Prototypes
             else if (browsing) InventoryPanel(inventory, tick);
             else
             {
-                Hud(walker, biome, tick, cells, guided, atStart, inventory != null);
+                Hud(walker, biome, tick, cells, guided, atStart, inventory);
                 if (inventory != null) QuickBar(inventory);
                 if (preview.HasValue) LightHint(preview.Value);
             }
@@ -113,8 +114,9 @@ namespace Skifia.Prototypes
             label.Draw(rect, content, false, false, false, false);
         }
 
-        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart, bool withItems)
+        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart, InventorySession inventory)
         {
+            bool withItems = inventory != null;
             int language = Ukrainian ? 0 : 1;
             int yaw = Mathf.RoundToInt(player.YawDeg) % 360;
             int heading = 360 * language + yaw;
@@ -175,11 +177,14 @@ namespace Skifia.Prototypes
                 string rate = stats == null ? "—" : Math.Round((Time.frameCount - sampleFrame) / (now - sampleTime)).ToString();
                 stats = $"{tick / 3600:00}:{tick / 60 % 60:00}    {rate} FPS\nX {p.x:F1}   Z {p.z:F1}\n" +
                     Text("Ділянок", "Cells") + $" {cells}";
+                if (withItems)
+                    stats += "\n" + Text("Колесо", "Wheel") + $"   {inventory.WheelEvents} / {inventory.WheelFrames} / {inventory.WheelSaved}";
                 sampleFrame = Time.frameCount;
                 sampleTime = now;
             }
-            Fill(Area(28, 22, 216, 82), Shade);
-            Write(Area(40, 24, 196, 78), stats, 15, Paper);
+            float panelHeight = withItems ? 104 : 82;
+            Fill(Area(28, 22, 216, panelHeight), Shade);
+            Write(Area(40, 24, 196, panelHeight - 4), stats, 15, Paper);
         }
 
         private void Badge(float y, string value, int size, Color color)
