@@ -14,6 +14,8 @@ namespace Skifia.Prototypes
 
         readonly Transform root;
         readonly IslandLandscape land;
+        readonly CharacterController player;
+        readonly RaycastHit[] hits = new RaycastHit[32];
         readonly BuildArt art = new BuildArt();
         readonly List<GameObject> solids = new List<GameObject>();
         readonly Dictionary<Transform, int> indices = new Dictionary<Transform, int>();
@@ -21,14 +23,17 @@ namespace Skifia.Prototypes
         Part ghostKind;
         Mesh gridMesh;
         Material gridMaterial;
+        Mesh foundationMesh;
+        internal bool Prepared => foundationMesh && gridMesh && gridMaterial;
         internal bool Loaded { get; private set; }
         internal int Count => solids.Count;
 
-        internal BuildSite(Transform parent, IslandLandscape land)
+        internal BuildSite(Transform parent, IslandLandscape land, CharacterController player)
         {
             root = new GameObject("Beach workshop").transform;
             root.SetParent(parent, false);
             this.land = land;
+            this.player = player;
         }
 
         // A few centimetres of tolerance for the visible planking. All four
@@ -139,8 +144,22 @@ namespace Skifia.Prototypes
 
         internal int Pick(Ray ray, out RaycastHit hit)
         {
-            if (!Physics.Raycast(ray, out hit, Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                return -1;
+            // The camera rides inside the walker's capsule. A self hit must
+            // never become a snap point or mask a piece. Preserve occlusion
+            // by all other solids, including terrain in front of a piece.
+            hit = default;
+            int count = Physics.RaycastNonAlloc(ray, hits, Reach, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            // Hits are unordered. A full buffer may have omitted a nearer wall.
+            if (count == hits.Length) return -1;
+            int nearest = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].collider == player) continue;
+                if (nearest < 0 || hits[i].distance < hits[nearest].distance) nearest = i;
+            }
+            if (nearest < 0) return -1;
+            hit = hits[nearest];
             for (var t = hit.collider.transform; t && t != root; t = t.parent)
                 if (indices.TryGetValue(t, out int index)) return index;
             return -1;
@@ -150,6 +169,41 @@ namespace Skifia.Prototypes
         {
             Vector3 d = (point - Origin(0, 0)) / Step;
             return new Piece(part, Mathf.RoundToInt(d.x), Mathf.RoundToInt(d.z), turn);
+        }
+
+        // Before streaming the save, prepare only the default plan and the
+        // shared finishes. Never construct or pay for a temporary solid.
+        internal void Prepare()
+        {
+            if (Prepared) return;
+            ShowGrid();
+            Preview(new Piece(Part.Foundation, 0, 0), true);
+            foundationMesh = ghost.GetComponentInChildren<MeshFilter>().sharedMesh;
+            art.Solid(Grade.Twig);
+            Hide();
+        }
+
+        // Submit the actual layouts and materials once in the gameplay camera's
+        // HDR/MSAA pass. Conservative bounds intersect its frustum, but every
+        // vertex lies inside the near clip distance. No pixels or shadows.
+        internal void WarmDraws(Camera view)
+        {
+            Vector3 eye = view.transform.position;
+            var bounds = new Bounds(eye, Vector3.one * (4f * view.nearClipPlane));
+            Matrix4x4 tiny = Matrix4x4.TRS(eye, Quaternion.identity,
+                Vector3.one * (view.nearClipPlane / 32f));
+            void Submit(Mesh mesh, Material material, Matrix4x4 pose, bool receive)
+            {
+                var parameters = new RenderParams(material)
+                {
+                    camera = view, worldBounds = bounds, receiveShadows = receive,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off
+                };
+                Graphics.RenderMesh(parameters, mesh, 0, pose);
+            }
+            Submit(gridMesh, gridMaterial, tiny * Matrix4x4.Translate(-Centre), true);
+            Submit(foundationMesh, art.Solid(Grade.Twig), tiny, true);
+            Submit(foundationMesh, art.Ghost, tiny, false);
         }
 
         internal void Preview(Piece piece, bool valid)

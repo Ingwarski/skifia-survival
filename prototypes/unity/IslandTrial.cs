@@ -56,9 +56,19 @@ namespace Skifia.Prototypes
             {
                 string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v2");
                 inventory = new InventorySession(transform, world, file) { OnClose = Capture };
+                hud.PrepareBuildDisplay();
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
             pendingLaps = TrialControls.Laps(mode);
+        }
+
+        // Only interactive free play creates an inventory here. Start runs
+        // once, before the first approach, including on an empty beach.
+        void Start()
+        {
+            if (inventory == null) return;
+            inventory.Build.Site.WarmDraws(View);
+            Debug.Log($"UNITY_B_WARM submitted=3 frame={Time.frameCount}");
         }
 
         // Desktop vSync takes priority over targetFrameRate. Always set the

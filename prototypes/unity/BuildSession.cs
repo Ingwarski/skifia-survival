@@ -32,12 +32,14 @@ namespace Skifia.Prototypes
         BuildError cachedRule;
         int cachedSupport;
         internal BuildSite Site => site;
+        internal IslandWalker Walker => walker;
 
         internal BuildSession(InventorySession inventory, Transform root, IslandWorld world)
         {
             bag = inventory;
             walker = world.Walker;
-            site = new BuildSite(root, world.Land);
+            site = new BuildSite(root, world.Land, walker.Body);
+            site.Prepare();
             Stream(true);
         }
 
@@ -151,19 +153,15 @@ namespace Skifia.Prototypes
             return Commit(next, index, next.Toggle(index));
         }
 
-        bool Interact()
+        internal void ClearAim()
         {
-            if (!OnDoor && !OnChest) return false;
-            if (Press(KeyCode.E))
-            {
-                if (OnChest) bag.OpenHome();
-                else Door(aimIndex);
-            }
-            return bag.Open;
+            Target = null;
+            Support = 0;
+            previewError = BuildError.TooFar;
+            site.HideGhost();
         }
 
-        int aimIndex;
-        internal bool InputFrame(Camera view)
+        internal bool InputFrame(Camera view, bool diagnose)
         {
             if (Radial) return Picker();
             if (Press(KeyCode.B) || Press(KeyCode.V))
@@ -184,16 +182,43 @@ namespace Skifia.Prototypes
                 return true;
             }
             if (Enabled && !Hammer && Press(KeyCode.R)) { Turn = (Turn + 1) % 4; errorUntil = 0f; }
-            Support = 0;
+            var eye = view.transform;
+            return Aim(new Ray(eye.position, eye.forward), Press(KeyCode.E), diagnose);
+        }
+
+        int aimLogs;
+        int firstPreviewFrame = -1;
+        double previewStart;
+        internal bool Aim(Ray ray, bool useDown, bool diagnose = false)
+        {
+            // Sample only the first visible preview. Delay the log so file
+            // output cannot contaminate its initial draw or the next presents.
+            if (firstPreviewFrame >= 0 && Time.frameCount >= firstPreviewFrame + 6)
+            {
+                double ms = (Time.realtimeSinceStartupAsDouble - previewStart) * 1000;
+                Debug.Log($"UNITY_B_PREVIEW first={firstPreviewFrame} frames={Time.frameCount - firstPreviewFrame} elapsed_ms={ms:F2}");
+                firstPreviewFrame = -2;
+            }
             Target = null;
+            Support = 0;
             previewError = BuildError.TooFar;
             if (!Near) return false;
 
-            var ray = new Ray(view.transform.position, view.transform.forward);
-            aimIndex = site.Pick(ray, out var hit);
+            int aimIndex = site.Pick(ray, out var hit);
             if (aimIndex >= 0 && (Enabled || hit.distance <= 3.25f))
                 Target = Items.Plan.Pieces[aimIndex];
-            if (!Enabled) { previewError = BuildError.None; return Interact(); }
+            if (!Enabled)
+            {
+                previewError = BuildError.None;
+                if (!useDown) return false;
+                var aimed = Target;
+                if (OnChest) bag.OpenHome();
+                else if (OnDoor && Door(aimIndex) == BuildError.None) Target = Items.Plan.Pieces[aimIndex];
+                if (diagnose && aimLogs++ < 24)
+                    Debug.Log($"UNITY_B_AIM frame={Time.frameCount} crouched={walker.Crouched} " +
+                        $"piece={aimed?.Kind} distance={hit.distance:F2} home={bag.Open} door={Target?.Open}");
+                return bag.Open;
+            }
 
             site.ShowGrid();
             if (Hammer)
@@ -221,6 +246,11 @@ namespace Skifia.Prototypes
                 previewError = BuildError.Outside;
                 site.HideGhost();
                 return false;
+            }
+            if (firstPreviewFrame == -1)
+            {
+                firstPreviewFrame = diagnose ? Time.frameCount : -2;
+                previewStart = Time.realtimeSinceStartupAsDouble;
             }
             previewError = Assess(p);
             site.Preview(p, previewError == BuildError.None);

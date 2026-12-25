@@ -31,15 +31,25 @@ Use a fresh, disposable trial save. Check [free disk space](ENGINE_EVALUATION_PR
 
 **Optional stairs check.** After verifying the saved shelter, dismantle the roof, then the north door. Expect 1 wood back each time. Build the door on the south edge and an upper floor in place of the roof. Place a foundation immediately north of the shelter and add stairs facing south. Keep both ends clear and walk up to the landing. A stair cell cannot also contain a chest, roof or upper floor.
 
+## First approach and standing aim
+
+On a fresh launch, collect the beach bundles without moving. From X 786, Z −1280, face west at 270° and look down toward the sand. Open **B** outside the plot, wait for a steady frame rate and hold **W** for 3 seconds. Keep screenshots and menu changes outside this interval. Record the worst displayed frame interval in Metal, including the first preview. Compare with the earlier 250 ms gap. Repeat with a fresh plot and the same heading. Check for any flash at startup.
+
+At X 775.8, Z −1280, face 202° and aim about 22° down. Check that the foundation snaps to X 774, Z −1284 in both stances. After building, stand near X 774, Z −1281.2. Aim through the closed door toward the chest. **E** should open the door first and the chest on the next press. Repeat crouched. Check the hammer on the deck. A wall must still block the chest. The use limit is 3.25 m and tools reach 7 m.
+
+With **F1** enabled, the player log records the target on **E** and the elapsed time across the first preview frames. Use Metal for displayed frame times. The hosted player checks collider selection, reach, occlusion and saved contents. The M1 check covers mouse and keyboard input, visual quality and frame pacing.
+
 ## Trial boundaries
 
 Every balcony needs a pillar underneath and an edge-connected path to a foundation. Each balcony along the shortest path reduces stability by 6 percentage points. Corners do not connect. Upgrades preserve the load path. The trial supports up to 64 pieces on this plot. Damage, repair, upkeep and decay come later.
 
 Successful changes save the structure and inventory together in `Application.persistentDataPath/InventoryTrial/seed-1701.v2`. On first use, B2 can read an existing `seed-1701.v1` without overwriting it. The player restarts on the beach with a fresh clock. No production save is used.
 
-Record the build revision, actual results, frame timing, memory and thermal state. Hosted tests cover rules and saved data. Check aiming, snapping, collision, readability and performance on the Mac itself.
+Record the build revision, actual results, frame timing, memory and thermal state.
 
 ## Construction assets
+
+Free play prepares the grid, foundation, finishes and tool icons at launch. The camera submits the grid, preview and solid foundation once inside its near clip distance to prepare the rendering paths. These draws have no colliders and change no saves. Other meshes still load on demand.
 
 [Building meshes](../../prototypes/unity/BuildArt.cs), [plot markings](../../prototypes/unity/BuildSite.cs) and [tool icons](../../prototypes/unity/BuildDisplay.cs) are original procedural work. Redistribution follows the [MIT licence](../../LICENSE). The trial uses the existing Unity Lit shader. No external model or texture download is required.
 

@@ -13,11 +13,62 @@ namespace Skifia.Prototypes
             if (!ok) throw new InvalidOperationException("Construction check failed at " + step);
         }
 
+        // At spawn a ray from behind and above the player crosses the real
+        // controller before the sand. An eye ray alone can start inside it.
+        static void CheckWalker(BuildSession tool)
+        {
+            var body = tool.Walker.Body;
+            var direction = new Vector3(0, -1, 1).normalized;
+            var ray = new Ray(body.bounds.center - direction, direction);
+            Check(Physics.Raycast(ray, out var first, BuildSite.Reach, Physics.AllLayers,
+                QueryTriggerInteraction.Ignore) && first.collider == body, "walker blocks control ray");
+            Check(tool.Site.Pick(ray, out var ground) == -1 && ground.collider is MeshCollider &&
+                ground.distance > first.distance, "pick sand beyond walker");
+        }
+
+        // Replay the two beach positions without moving the live controller.
+        static Vector3 Eye(BuildSession tool, Vector3 feet, bool low)
+        {
+            var eye = feet + tool.Walker.Camera.transform.localPosition;
+            if (low) eye.y -= Movement.Standing - Movement.Low;
+            return eye;
+        }
+
+        static Ray ToChest(BuildSession tool, bool low)
+        {
+            var eye = Eye(tool, new Vector3(774f, 1.8f, -1281.2f), low);
+            return new Ray(eye, BuildSite.Origin(-1, 0) + Vector3.up * .34f - eye);
+        }
+
+        static void CheckReach(InventorySession session)
+        {
+            var tool = session.Build;
+            // Measure to the front surface, through the open doorway.
+            Vector3 face = BuildSite.Origin(-1, 0) + new Vector3(0, .34f, .36f);
+            Ray At(float distance) => new Ray(face + Vector3.forward * distance, Vector3.back);
+            Check(!tool.Aim(At(3.23f), false) && tool.OnChest, "inside use range");
+            tool.ClearAim();
+            Check(!tool.OnChest && !tool.Target.HasValue, "no stale prompt after capture loss");
+            Check(!tool.Aim(At(3.27f), true) && !tool.Target.HasValue && !session.Open, "outside use range");
+            Check(tool.Site.Pick(At(6.98f), out _) == 7 &&
+                tool.Site.Pick(At(7.02f), out var miss) == -1 && !miss.collider, "tool range");
+            var wall = new Ray(BuildSite.Origin(-1, 0) + new Vector3(-3f, .34f, 0), Vector3.right);
+            Check(tool.Site.Pick(wall, out _) == 4 && !tool.Aim(wall, true) && !session.Open,
+                "solid wall blocks chest");
+        }
+
         internal static void Run(InventorySession session, bool restart)
         {
             var tool = session.Build;
             var site = tool.Site;
-            Check(site.Loaded, "spawn streaming");
+            Check(site.Loaded && site.Prepared, "prepared at spawn");
+            int solids = site.Count;
+            site.Prepare();
+            Check(site.Prepared && site.Count == solids, "prepare without placement");
+            site.Prepare();
+            Check(site.Prepared && site.Count == solids, "repeat preparation");
+            Debug.Log("UNITY_BUILD_READY");
+            CheckWalker(tool);
             var deck = new Ray(BuildSite.Origin(0, 0) + Vector3.up * 1.5f, Vector3.down);
             var door = new Ray(BuildSite.Origin(-1, 0) + new Vector3(0, 1.3f, 2.1f), Vector3.back);
             var chest = new Ray(BuildSite.Origin(-1, 0) + Vector3.up * 1.65f, Vector3.down);
@@ -41,6 +92,16 @@ namespace Skifia.Prototypes
                         "picker direction " + i);
                 }
                 site.ShowGrid();
+                var feet = new Vector3(775.8f, 1.9f, -1280f);
+                foreach (bool low in new[] { false, true })
+                {
+                    var ray = new Ray(Eye(tool, feet, low), Quaternion.Euler(22f, 202f, 0f) * Vector3.forward);
+                    Check(site.Pick(ray, out var sand) == -1 && sand.collider is MeshCollider, "plot sand");
+                    var snap = site.Snap(Part.Foundation, 0, sand.point);
+                    Check(snap.X == -1 && snap.Z == 0 &&
+                        !BuildSite.BlocksPlayer(snap, feet, low ? Movement.Low : Movement.Standing),
+                        "clear foundation bay");
+                }
                 Place(Part.Foundation, 1, -1);
                 Place(Part.Foundation, 1, 0);
                 Place(Part.Wall, 1, 0, 1);
@@ -72,8 +133,11 @@ namespace Skifia.Prototypes
                 Place(Part.Roof, -1, 0);
                 Place(Part.Chest, -1, 0);
                 Check(site.Pick(door, out _) == 5, "closed door");
-                Check(tool.Door(5) == BuildError.None, "open door");
-                session.OpenHome();
+                foreach (bool low in new[] { false, true })
+                    Check(!tool.Aim(ToChest(tool, low), false) && tool.OnDoor, "door hides chest");
+                tool.Aim(ToChest(tool, false), true);
+                Check(session.Items.Plan.Pieces[5].Open && !session.Open, "standing door use");
+                Check(tool.Aim(ToChest(tool, false), true) && session.Items.HomeActive, "standing chest use");
                 session.Transfer(Main + 2);
                 session.Close(false);
                 Check(tool.Change(7, true) == BuildError.Loaded, "loaded chest");
@@ -90,10 +154,19 @@ namespace Skifia.Prototypes
             Check(items.Stock(Grade.Wood) == 8 && items.Stock(Grade.Stone) == 10 &&
                 items.Stock(Grade.Sheet) == 11 && items.Stock(Grade.HQM) == 5, "materials");
             Check(items.Count(Chest) == 0 && items.Count(Bag) == 5, "beach chest and backpack");
-            session.OpenHome();
-            Check(items.Item(Chest) == ItemId.Cloth && items.Count(Chest) == 6, "home chest");
-            session.Close(false);
+            CheckReach(session);
+            foreach (bool low in new[] { false, true })
+            {
+                var eye = Eye(tool, new Vector3(777f, 1.8f, -1281.2f), low);
+                Check(site.Pick(new Ray(eye, BuildSite.Origin(0, 0) - eye), out _) == 2, "balcony aim");
+                var use = ToChest(tool, low);
+                Check(!tool.Aim(use, false) && tool.OnChest, "home chest prompt");
+                Check(tool.Aim(use, true) && session.ChestOpen && items.HomeActive &&
+                    items.Item(Chest) == ItemId.Cloth && items.Count(Chest) == 6, "home chest use");
+                session.Close(false);
+            }
             Check(!items.HomeActive && items.Count(Chest) == 0, "independent storage");
+            Debug.Log("UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked");
             Debug.Log(restart ? "UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6" :
                 "UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1");
         }

@@ -75,7 +75,8 @@ def main():
             run = subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
-            required = [marker]
+            required = [marker, "UNITY_BUILD_READY",
+                        "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
             if stage == "interact":
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")

@@ -220,9 +220,13 @@ namespace Skifia.Prototypes
             Stamp(Area(cx - size * .5f, cy - size * .5f, size, size),
                 (int)part % 5 * 96, 260 + (int)part / 5 * 96, 96, 96, ink);
 
-        void Stamp(Rect destination, int x, int y, int w, int h, Color tint)
+        internal void PrepareBuildDisplay()
         {
             if (!plans) plans = PlanSymbols();
+        }
+
+        void Stamp(Rect destination, int x, int y, int w, int h, Color tint)
+        {
             Color old = GUI.color;
             GUI.color = tint;
             GUI.DrawTextureWithTexCoords(destination, plans, new Rect(x / 512f, (512 - y - h) / 512f, w / 512f, h / 512f));

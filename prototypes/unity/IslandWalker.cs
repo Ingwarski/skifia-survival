@@ -14,6 +14,7 @@ namespace Skifia.Prototypes
         private readonly Collider[] headroom = new Collider[2];
 
         public Camera Camera { get; }
+        internal CharacterController Body => body;
         public Vector3 Position => body.transform.position;
         public float YawDeg => motion.YawDeg;
         public float PitchDeg => motion.PitchDeg;

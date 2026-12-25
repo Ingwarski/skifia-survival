@@ -34,13 +34,7 @@ namespace Skifia.Prototypes
             }
             else
             {
-                if (atlas == null)
-                {
-                    atlas = MakeAtlas();
-                    matte = Finish(false);
-                    steel = Finish(true);
-                }
-                renderer.sharedMaterial = p.Tier >= Grade.Sheet ? steel : matte;
+                renderer.sharedMaterial = Solid(p.Tier);
                 foreach (var box in model.Boxes)
                 {
                     var shape = Child(root.transform, "Contact");
@@ -50,6 +44,17 @@ namespace Skifia.Prototypes
                 }
             }
             return root;
+        }
+
+        internal Material Solid(Grade grade)
+        {
+            if (atlas == null)
+            {
+                atlas = MakeAtlas();
+                matte = Finish(false);
+                steel = Finish(true);
+            }
+            return grade >= Grade.Sheet ? steel : matte;
         }
 
         static GameObject Child(Transform parent, string name)
@@ -68,7 +73,7 @@ namespace Skifia.Prototypes
             return paint;
         }
 
-        Material Ghost
+        internal Material Ghost
         {
             get
             {

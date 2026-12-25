@@ -212,11 +212,16 @@ namespace Skifia.Prototypes
                     (ChestOpen && Input.GetKeyDown(KeyCode.E))) Close();
                 return true;
             }
-            if (Build.Radial) return Build.InputFrame(view);
-            if (Cursor.lockState != CursorLockMode.Locked) { pressed = Target = -1; return false; }
+            if (Build.Radial) return Build.InputFrame(view, diagnose);
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                pressed = Target = -1;
+                Build.ClearAim();
+                return false;
+            }
             if (Input.GetKeyDown(KeyCode.Tab)) { Show(false); return true; }
             Build.Stream(true);
-            if (Build.InputFrame(view)) { pressed = Target = -1; return true; }
+            if (Build.InputFrame(view, diagnose)) { pressed = Target = -1; return true; }
             if (Build.Enabled || Build.OnDoor || Build.OnChest) pressed = Target = -1;
             else Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
             if (Open) return true;
