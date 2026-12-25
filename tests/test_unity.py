@@ -37,6 +37,7 @@ class UnityTrialTests(unittest.TestCase):
             self.assertEqual(route["probes"], json.loads((FIXTURE / "terrain_and_biomes.json").read_bytes())["probes"])
             self.assertEqual([p["tick"] for p in route["samples"]], list(range(0, 18001, 60)))
             for script in ("IslandTrial", "IslandWorld", "IslandWalker", "IslandRendering", "CoverProbe",
+                           "BuildSession", "BuildSite", "BuildPlan", "BuildArt", "BuildDisplay", "ConstructionCheck",
                            "Editor/IslandProbe", "Editor/BuildPrototype"):
                 self.assertTrue((project / f"Assets/{script}.cs").is_file())
             shaders = {p.stem for p in data.parent.glob("*.shader")}

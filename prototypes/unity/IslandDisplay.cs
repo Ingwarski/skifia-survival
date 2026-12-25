@@ -36,6 +36,8 @@ namespace Skifia.Prototypes
         private string compass, region, stats;
 
         private string Text(string uk, string en) => Ukrainian ? uk : en;
+        internal static float BaseScale => Mathf.Min(Mathf.Clamp(Screen.height / 900f, 1f, 2.5f),
+            Mathf.Min(Screen.width / 780f, Screen.height / 600f));
 
         public void Draw(IslandWalker walker, int biome, int tick, int cells, bool guided,
             bool atStart, bool paused, bool ended, Lighting? preview, InventorySession inventory)
@@ -43,6 +45,7 @@ namespace Skifia.Prototypes
             if (Diagnostics && inventory != null && !paused && !ended && Event.current.type == EventType.ScrollWheel)
                 inventory.ObserveScroll(Event.current.delta.y);
             bool browsing = inventory != null && inventory.Open && !paused && !ended;
+            bool picking = inventory != null && inventory.Build.Radial && !paused && !ended;
             if (!browsing) pressedSlot = -1;
             bool leavingInventory = wasBrowsing && !browsing;
             wasBrowsing = browsing;
@@ -53,24 +56,25 @@ namespace Skifia.Prototypes
             }
             menuOpen = paused || ended;
             if (menuOpen || Hidden || !Diagnostics) stats = null;
-            if (!menuOpen && !browsing && (Hidden || Event.current.type != EventType.Repaint)) return;
+            if (!menuOpen && !browsing && ((Hidden && !picking) || Event.current.type != EventType.Repaint)) return;
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false };
                 thumb = new GUIStyle();
             }
-            scale = Mathf.Min(Mathf.Clamp(Screen.height / 900f, 1f, 2.5f),
-                Mathf.Min(Screen.width / 780f, Screen.height / 600f));
+            scale = BaseScale;
             if (browsing) scale = Mathf.Min(scale, Mathf.Min(Screen.width / 1160f, Screen.height / 790f));
             if (scale <= 0f) return;
             width = Screen.width / scale;
             height = Screen.height / scale;
             if (menuOpen) Menu(tick, guided, atStart, ended);
             else if (browsing) InventoryPanel(inventory, tick);
+            else if (picking) Construction(inventory.Build, inventory.Items);
             else
             {
                 Hud(walker, biome, tick, cells, guided, atStart, inventory);
                 if (inventory != null) QuickBar(inventory);
+                if (inventory != null) Construction(inventory.Build, inventory.Items);
                 if (preview.HasValue) LightHint(preview.Value);
             }
         }

@@ -205,7 +205,8 @@ namespace Skifia.Prototypes
             Grid(s, Belt, 6, 6, mid, y + 630);
             if (s.ChestOpen)
             {
-                Heading(right, y + 92, Text("Скриня", "Beach chest"), 12, Occupied(s.Items, Chest, Ground));
+                Heading(right, y + 92, s.Items.HomeActive ? Text("Домашня скриня", "Home chest")
+                    : Text("Скриня", "Beach chest"), 12, Occupied(s.Items, Chest, Ground));
                 Grid(s, Chest, 12, 4, right, y + 134);
             }
             else

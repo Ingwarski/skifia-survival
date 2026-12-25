@@ -54,7 +54,7 @@ namespace Skifia.Prototypes
             }
             if (standalone && mode == TrialControls.Mode.Free)
             {
-                string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v1");
+                string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v2");
                 inventory = new InventorySession(transform, world, file) { OnClose = Capture };
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
@@ -308,7 +308,7 @@ namespace Skifia.Prototypes
                 if (outing.Ended) Pause(true);
                 return;
             }
-            bool browsing = inventory != null && inventory.Open;
+            bool browsing = inventory != null && (inventory.Open || inventory.Build.Radial);
             bool ctrl = !browsing && (Held(KeyCode.LeftControl) || Held(KeyCode.RightControl));
             var move = browsing ? Vector2.zero : new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
             SharedReplay.Frame? guide = controls.Guided ? world.Replay.Sample(controls.GuideTick) : null;
@@ -346,7 +346,12 @@ namespace Skifia.Prototypes
             if (controls.Ended) Pause(true);
         }
 
-        void OnDestroy() => hud.DisposeInventory();
+        void OnDestroy()
+        {
+            inventory?.Build.Dispose();
+            hud.DisposeBuildDisplay();
+            hud.DisposeInventory();
+        }
 
         void OnGUI()
         {

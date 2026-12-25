@@ -78,13 +78,16 @@ def main():
             required = [marker]
             if stage == "interact":
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
+                required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
+            else:
+                required.append("UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6")
             if (run.returncode or any(item not in trace for item in required) or
                     "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
                     any(flag in trace for flag in ("Exception:", "Shader error", "Failed to load"))):
                 for line in trace.splitlines():
                     if "Exception:" in line or line.startswith("UNITY_"):
                         print(line[:250])
-                raise ValueError(f"Headless Unity inventory test failed at {stage}")
+                raise ValueError(f"Headless Unity inventory and construction test failed at {stage}")
             for item in required:
                 print(item)
     print("UNITY_MAC_SMOKE_OK", json.dumps(report, sort_keys=True))

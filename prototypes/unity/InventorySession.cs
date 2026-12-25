@@ -11,6 +11,7 @@ namespace Skifia.Prototypes
     {
         public enum Result { None, Moved, Split, Sorted, Blocked, PackFull, SaveFailed, LoadFailed }
         public InventoryState Items { get; private set; }
+        public BuildSession Build { get; }
         public bool Open { get; private set; }
         public bool ChestOpen { get; private set; }
         public int Target { get; private set; } = -1;
@@ -37,7 +38,7 @@ namespace Skifia.Prototypes
         public InventorySession(Transform parent, IslandWorld world, string file)
         {
             this.file = file;
-            try { Items = Load(file); }
+            try { Items = LoadTrial(file); }
             catch (Exception ex) when (StorageError(ex))
             {
                 Debug.LogWarning("Inventory load failed: " + ex.GetType().Name);
@@ -47,6 +48,7 @@ namespace Skifia.Prototypes
             }
             supplies = new BeachSupplies(parent, world);
             supplies.Refresh(Items, false);
+            Build = new BuildSession(this, parent, world);
         }
 
         static bool StorageError(Exception ex) => ex is IOException || ex is InvalidDataException ||
@@ -57,26 +59,36 @@ namespace Skifia.Prototypes
             if (active == value) return;
             if (!value) Close(false);
             supplies.SetActive(value);
+            Build.Stream(value);
             active = value;
         }
 
         public void Close(bool capture = true)
         {
+            Build.Cancel();
             pressed = Target = Highlight = -1;
             if (!Open) return;
             Open = ChestOpen = false;
+            Items.UseHome(false);
             supplies.Refresh(Items, false);
             if (capture) OnClose?.Invoke();
         }
 
+        internal void OpenHome()
+        {
+            Items.UseHome(true);
+            Show(true);
+        }
+
         void Show(bool chest)
         {
+            Build.Cancel();
             Open = true;
             ChestOpen = chest;
             pressed = Target = -1;
             Highlight = -1;
             expires = 0;
-            supplies.Refresh(Items, chest);
+            supplies.Refresh(Items, chest && !Items.HomeActive);
             if (Application.isBatchMode) return;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -94,7 +106,7 @@ namespace Skifia.Prototypes
             expires = Time.unscaledTime + 2.8f;
         }
 
-        bool Publish(InventoryState next)
+        internal bool Publish(InventoryState next)
         {
             if (locked) return false;
             try { next.Save(file); }
@@ -105,7 +117,7 @@ namespace Skifia.Prototypes
                 return false;
             }
             Items = next;
-            supplies.Refresh(Items, ChestOpen);
+            supplies.Refresh(Items, ChestOpen && !Items.HomeActive);
             return true;
         }
 
@@ -200,9 +212,13 @@ namespace Skifia.Prototypes
                     (ChestOpen && Input.GetKeyDown(KeyCode.E))) Close();
                 return true;
             }
+            if (Build.Radial) return Build.InputFrame(view);
             if (Cursor.lockState != CursorLockMode.Locked) { pressed = Target = -1; return false; }
             if (Input.GetKeyDown(KeyCode.Tab)) { Show(false); return true; }
-            Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
+            Build.Stream(true);
+            if (Build.InputFrame(view)) { pressed = Target = -1; return true; }
+            if (Build.Enabled || Build.OnDoor || Build.OnChest) pressed = Target = -1;
+            else Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
             if (Open) return true;
             int shortcut = -1;
             if (!Input.GetKey(KeyCode.LeftAlt))
@@ -222,12 +238,13 @@ namespace Skifia.Prototypes
             if (relaunch && File.Exists(Path.Combine(folder, "inventory-probe.bin")))
             {
                 var resumed = Load(Path.Combine(folder, "inventory-probe.bin"));
-                var beach = new InventorySession(parent, world, Path.Combine(folder, "session.v1"));
+                var beach = new InventorySession(parent, world, Path.Combine(folder, "session.v2"));
                 if (!resumed.HasPack || resumed.Count(Chest - 1) != 10 || resumed.Count(Chest) != 3 ||
                     resumed.Selected != 5 || beach.locked || beach.Items.Count(Bag) != 5 ||
                     beach.Items.Selected != 1 || beach.Items.Count(Ground) != 0)
                     throw new InvalidDataException("Player restart lost inventory");
                 Debug.Log("UNITY_INVENTORY_RESTART_OK scrap=10 chest=3");
+                ConstructionCheck.Run(beach, true);
                 return;
             }
             if (relaunch && Directory.Exists(folder)) throw new IOException("Expected a fresh test directory");
@@ -235,7 +252,7 @@ namespace Skifia.Prototypes
             try
             {
                 if (!SelfTest(folder)) throw new InvalidDataException("Partial transfer failed");
-                string path = Path.Combine(folder, "session.v1");
+                string path = Path.Combine(folder, "session.v2");
                 var session = new InventorySession(parent, world, path);
                 var view = world.Walker.Camera;
                 Physics.SyncTransforms();
@@ -284,6 +301,7 @@ namespace Skifia.Prototypes
                     loaded.Count(Main) != 18 || loaded.Count(Main + 1) != 12 || loaded.Count(Main + 2) != 6)
                     throw new InvalidDataException("Inventory reload failed");
                 Debug.Log("UNITY_INVENTORY_OK targets=4 partial=2 remainder=3 restored=1");
+                ConstructionCheck.Run(session, false);
             }
             finally { if (!relaunch) Directory.Delete(folder, true); }
         }

@@ -55,6 +55,17 @@ namespace Skifia.Prototypes
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             if (!lit) throw new InvalidOperationException("Missing URP Lit");
             AssetDatabase.CreateAsset(new Material(lit), "Assets/Resources/FieldLit.mat");
+            // Preserve a transparent Lit variant for the non-colliding plan.
+            var ghost = new Material(lit) { renderQueue = (int)RenderQueue.Transparent };
+            ghost.SetOverrideTag("RenderType", "Transparent");
+            ghost.SetFloat("_Surface", 1f);
+            ghost.SetFloat("_ZWrite", 0f);
+            ghost.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            ghost.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            ghost.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            ghost.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            ghost.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            AssetDatabase.CreateAsset(ghost, "Assets/Resources/BuildGhost.mat");
             EditorUtility.SetDirty(pipeline);
             AssetDatabase.SaveAssets();
         }

@@ -253,6 +253,7 @@ internal static class InventoryProbe
             Check(SelfTest(folder), "5 scrap into 2 free spaces with restart");
             Conservation(Path.Combine(folder, "sequence.bin"));
             Persistence(Path.Combine(folder, "snapshot.bin"));
+            BuildProbe.Run(folder);
             Console.WriteLine("CSHARP_INVENTORY_OK");
         }
         finally { Directory.Delete(folder, true); }

@@ -14,7 +14,7 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B adds inventory and item interaction on the same island. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B2 adds construction and structural stability to the inventory trial. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -42,6 +42,12 @@ Unity free play targets **60 FPS with vSync on a 60 Hz display**. For a lighter 
 [Inventory and item interaction](docs/testing/UNITY_INVENTORY.md) · [Інвентар і взаємодія з предметами](docs/testing/UNITY_INVENTORY_UK.md)
 
 Aim down at the beach supplies. Tap **E** to take a bundle or open the chest, hold **E** to inspect and press **Tab** to manage items. Use **1–6** or the mouse wheel to select a belt slot. B keeps the high-detail landscape and 60 Hz vSync default, with its own app and inventory save.
+
+## Prototype B2 · Unity 6 URP
+
+[Construction and structural stability](docs/testing/UNITY_CONSTRUCTION.md) · [Будівництво та стійкість споруд](docs/testing/UNITY_CONSTRUCTION_UK.md)
+
+Collect wood on the beach. Press **B** and follow the bearing to the plot. Right-click to choose a piece, **R** to rotate, left-click to place. Try a foundation, then a balcony on a neighbouring cell. Add a pillar beneath it to make the placement valid. Use **V** for the hammer, **X** to dismantle and **B** to put tools away.
 
 ## Test island · 1701
 

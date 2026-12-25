@@ -15,11 +15,17 @@ namespace Skifia.Prototypes
     public sealed class InventoryState
     {
         public const int Main = 0, Belt = 24, Gear = 30, Bag = 37, Chest = 49, Ground = 61, End = 64;
-        const int PackSlot = Bag - 1;
-        readonly (ItemId id, int count)[] slots = new (ItemId, int)[End];
+        // The first 64 slots keep their original indices, including the beach
+        // chest. Only the visible chest is remapped while the home chest is open.
+        const int PackSlot = Bag - 1, AllSlots = End + Ground - Chest;
+        readonly (ItemId id, int count)[] slots = new (ItemId, int)[AllSlots];
+        public BuildPlan Plan { get; private set; }
+        public bool HomeActive { get; private set; }
         int selected;
 
-        public InventoryState()
+        InventoryState(BuildPlan plan) => Plan = plan;
+
+        public InventoryState() : this(new BuildPlan())
         {
             slots[Belt] = (ItemId.StoneTool, 1);
             slots[Belt + 1] = (ItemId.Torch, 1);
@@ -36,7 +42,7 @@ namespace Skifia.Prototypes
 
         public InventoryState Copy()
         {
-            var copy = new InventoryState { Selected = Selected };
+            var copy = new InventoryState(Plan.Copy()) { Selected = Selected, HomeActive = HomeActive };
             slots.CopyTo(copy.slots, 0);
             return copy;
         }
@@ -63,9 +69,23 @@ namespace Skifia.Prototypes
             return (Selected + (vertical > 0 ? size - 1 : 1)) % size;
         }
 
+        bool HasHomeChest()
+        {
+            for (int i = 0; i < Plan.Pieces.Count; i++)
+                if (Plan.Pieces[i].Kind == Part.Chest) return true;
+            return false;
+        }
+
+        public void UseHome(bool home)
+        {
+            if (home && !HasHomeChest()) throw new InvalidOperationException("Home chest is missing");
+            HomeActive = home;
+        }
+
+        int Physical(int slot) => HomeActive && slot >= Chest && slot < Ground ? End + slot - Chest : slot;
         public bool Available(int slot) => slot >= Main && slot < End && (slot < Bag || slot >= Chest || HasPack);
-        public ItemId Item(int slot) => Available(slot) ? slots[slot].id : ItemId.Empty;
-        public int Count(int slot) => Available(slot) ? slots[slot].count : 0;
+        public ItemId Item(int slot) => Available(slot) ? slots[Physical(slot)].id : ItemId.Empty;
+        public int Count(int slot) => Available(slot) ? slots[Physical(slot)].count : 0;
 
         public static int Limit(ItemId id)
         {
@@ -95,20 +115,21 @@ namespace Skifia.Prototypes
         public int Move(int from, int to, int count)
         {
             if (!Available(from) || !Available(to) || from == to || count <= 0) return 0;
-            var source = slots[from];
-            var target = slots[to];
+            int a = Physical(from), b = Physical(to);
+            var source = slots[a];
+            var target = slots[b];
             if (source.count == 0 || !Fits(to, source.id) || !CanRemove(from, to)) return 0;
             if (target.count != 0 && target.id != source.id)
             {
                 if (count < source.count || !Fits(from, target.id) || !CanRemove(to, from)) return 0;
-                slots[from] = target;
-                slots[to] = source;
+                slots[a] = target;
+                slots[b] = source;
                 return source.count;
             }
 
             int moved = Math.Min(Math.Min(count, source.count), Limit(source.id) - target.count);
-            slots[to] = (source.id, target.count + moved);
-            slots[from] = moved == source.count ? default : (source.id, source.count - moved);
+            slots[b] = (source.id, target.count + moved);
+            slots[a] = moved == source.count ? default : (source.id, source.count - moved);
             return moved;
         }
 
@@ -169,54 +190,208 @@ namespace Skifia.Prototypes
             }
         }
 
-        // The only operation in this prototype is redistribution, including one-way pickups.
-        // Reject even a checksummed snapshot with missing, duplicated or misplaced items.
+        // Prototype prices per added tier. Twigs and wood both use carried wood.
+        // The beach and home chests never pay construction costs automatically.
+        public static int Cost(Part kind, Grade tier)
+        {
+            if (kind > Part.Chest || tier > Grade.HQM) throw new ArgumentOutOfRangeException();
+            return tier == Grade.Wood || tier == Grade.Stone ? 2 : 1;
+        }
+
+        bool Carried(int i) => i < Gear || (i >= Bag && i < Chest && HasPack);
+
+        public int Stock(Grade tier)
+        {
+            if (tier > Grade.HQM) throw new ArgumentOutOfRangeException(nameof(tier));
+            if (tier >= Grade.Sheet)
+            {
+                // Only the trial kit supplies metal. Derive the balance from
+                // installed upgrades so a rollback cannot duplicate a charge.
+                int left = tier == Grade.Sheet ? 12 : 6;
+                for (int i = 0; i < Plan.Pieces.Count; i++)
+                {
+                    var p = Plan.Pieces[i];
+                    if (p.Tier >= tier) left -= Cost(p.Kind, tier);
+                }
+                return left;
+            }
+            var id = tier == Grade.Stone ? ItemId.Stone : ItemId.Wood;
+            int sum = 0;
+            for (int i = Main; i < Chest; i++)
+                if (Carried(i) && slots[i].id == id) sum += slots[i].count;
+            return sum;
+        }
+
+        // Installation is the final step. Validate the candidate's support and
+        // price before changing any of the player's stacks.
+        BuildError Install(BuildPlan candidate, Piece piece)
+        {
+            int owed = Cost(piece.Kind, piece.Tier);
+            if (Stock(piece.Tier) < owed) return BuildError.Shortage;
+            if (piece.Tier < Grade.Sheet)
+            {
+                var id = piece.Tier == Grade.Stone ? ItemId.Stone : ItemId.Wood;
+                for (int i = Main; i < Chest && owed > 0; i++)
+                {
+                    if (!Carried(i) || slots[i].id != id) continue;
+                    int used = Math.Min(owed, slots[i].count);
+                    slots[i].count -= used;
+                    if (slots[i].count == 0) slots[i] = default;
+                    owed -= used;
+                }
+            }
+            Plan = candidate;
+            return BuildError.None;
+        }
+
+        public BuildError Place(Piece piece)
+        {
+            var next = Plan.Copy();
+            var error = next.Place(piece);
+            return error == BuildError.None ? Install(next, piece) : error;
+        }
+
+        public BuildError Upgrade(int index)
+        {
+            var next = Plan.Copy();
+            var error = next.Upgrade(index);
+            return error == BuildError.None ? Install(next, next.Pieces[index]) : error;
+        }
+
+        public BuildError Toggle(int index) => Plan.Toggle(index);
+
+        // Each upgrade retains its previous investment. All metal is credited
+        // implicitly when the piece is removed from the plan.
+        static (int wood, int stone) Materials(Piece piece)
+        {
+            int wood = Cost(piece.Kind, Grade.Twig);
+            if (piece.Tier >= Grade.Wood) wood += Cost(piece.Kind, Grade.Wood);
+            return (wood, piece.Tier >= Grade.Stone ? Cost(piece.Kind, Grade.Stone) : 0);
+        }
+
+        bool Refund((ItemId id, int count)[] target, ItemId id, int amount)
+        {
+            for (int pass = 0; pass < 2 && amount > 0; pass++)
+                for (int i = Main; i < Chest && amount > 0; i++)
+                {
+                    if (!Carried(i) || target[i].id != (pass == 0 ? id : ItemId.Empty)) continue;
+                    int n = Math.Min(amount, Limit(id) - target[i].count);
+                    target[i] = (id, target[i].count + n);
+                    amount -= n;
+                }
+            return amount == 0;
+        }
+
+        public BuildError Remove(int index)
+        {
+            var next = Plan.Copy();
+            var error = next.Remove(index);
+            if (error != BuildError.None) return error;
+            var piece = Plan.Pieces[index];
+            if (piece.Kind == Part.Chest)
+                for (int i = End; i < AllSlots; i++)
+                    if (slots[i].count > 0) return BuildError.Loaded;
+
+            var investment = Materials(piece);
+            var returned = new (ItemId id, int count)[AllSlots];
+            slots.CopyTo(returned, 0);
+            if (!Refund(returned, ItemId.Wood, investment.wood) ||
+                !Refund(returned, ItemId.Stone, investment.stone))
+                return BuildError.NoRoom;
+            returned.CopyTo(slots, 0);
+            if (piece.Kind == Part.Chest) HomeActive = false;
+            Plan = next;
+            return BuildError.None;
+        }
+
+        // Reject even a checksummed snapshot with missing, duplicated or misplaced
+        // items. Supplies invested in the building still count toward the total.
         void Validate()
         {
             var initial = new InventoryState();
             var delta = new int[(int)ItemId.Pack + 1];
-            for (int i = 0; i < End; i++)
+            bool home = HasHomeChest();
+            for (int i = 0; i < AllSlots; i++)
             {
                 var (id, count) = slots[i];
                 if (id < ItemId.Empty || id > ItemId.Pack || count < 0 || count > Limit(id) ||
                     (count == 0) != (id == ItemId.Empty))
                     throw new InvalidDataException($"Invalid stack at slot {i}");
-                if (count != 0 && (!Available(i) || (i < Ground ? !Fits(i, id) :
-                    id != initial.Item(i) || count > initial.Count(i))))
+                bool fits = i >= End ? home : i < Ground ? Available(i) && Fits(i, id) :
+                    id == initial.Item(i) && count <= initial.Count(i);
+                if (count != 0 && !fits)
                     throw new InvalidDataException($"Misplaced item at slot {i}");
                 delta[(int)id] += count;
-                delta[(int)initial.Item(i)] -= initial.Count(i);
+                delta[(int)initial.slots[i].id] -= initial.slots[i].count;
+            }
+            if (Stock(Grade.Sheet) < 0 || Stock(Grade.HQM) < 0)
+                throw new InvalidDataException("Metal kit exhausted");
+            foreach (var piece in Plan.Pieces)
+            {
+                var material = Materials(piece);
+                delta[(int)ItemId.Wood] += material.wood;
+                delta[(int)ItemId.Stone] += material.stone;
             }
             foreach (int difference in delta)
                 if (difference != 0) throw new InvalidDataException("Inventory totals changed");
         }
 
         // SKIB, schema byte, little-endian seed, selected belt index, then (id, count) per slot.
-        const int Seed = 1701, Payload = 8 + 2 * End, Digest = 32;
-        static readonly byte[] Header = { (byte)'S', (byte)'K', (byte)'I', (byte)'B', 1, Seed & 255, Seed >> 8 };
+        // Schema 2 appends the 12 home slots and the structural plan before the digest.
+        const int Seed = 1701, LegacyPayload = 8 + 2 * End, PlanOffset = 8 + 2 * AllSlots, Digest = 32;
+        const int MaxPayload = PlanOffset + BuildPlan.MaxBytes;
+        static readonly byte[] Header = { (byte)'S', (byte)'K', (byte)'I', (byte)'B', 2, Seed & 255, Seed >> 8 };
 
-        public static InventoryState Load(string path)
+        // Import B1 in memory on first use. A damaged current save must never
+        // silently restart the trial or restore an old set of building supplies.
+        public static InventoryState LoadTrial(string path)
         {
-            byte[] bytes;
-            try
-            {
-                using var file = File.OpenRead(path);
-                using var reader = new BinaryReader(file);
-                bytes = reader.ReadBytes(Payload + Digest + 1);
-            }
+            try { return ReadSnapshot(path, 2); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { return new InventoryState(); }
+            return Load(Path.ChangeExtension(path, ".v1"), 1);
+        }
+
+        public static InventoryState Load(string path) => Load(path, 0);
+
+        static InventoryState Load(string path, int expectedVersion)
+        {
+            try { return ReadSnapshot(path, expectedVersion); }
             catch (FileNotFoundException) { return new InventoryState(); }
             catch (DirectoryNotFoundException) { return new InventoryState(); }
+        }
 
-            if (bytes.Length != Payload + Digest) throw new InvalidDataException("Wrong snapshot size");
+        static InventoryState ReadSnapshot(string path, int expectedVersion)
+        {
+            byte[] bytes;
+            using (var input = new BinaryReader(File.OpenRead(path)))
+                bytes = input.ReadBytes(MaxPayload + Digest + 1);
+            int payload = bytes.Length - Digest;
+            if (payload < LegacyPayload || payload > MaxPayload) throw new InvalidDataException("Wrong snapshot size");
+            int version = bytes[4];
+            if ((expectedVersion != 0 && version != expectedVersion) || (version != 1 && version != 2))
+                throw new InvalidDataException("Unsupported snapshot version");
+            if (version == 1 ? payload != LegacyPayload : payload <= PlanOffset)
+                throw new InvalidDataException("Wrong snapshot size for version");
             for (int i = 0; i < Header.Length; i++)
-                if (bytes[i] != Header[i]) throw new InvalidDataException("Wrong inventory format, version or seed");
+                if (i != 4 && bytes[i] != Header[i]) throw new InvalidDataException("Wrong inventory format or seed");
             using var sha = SHA256.Create();
-            var hash = sha.ComputeHash(bytes, 0, Payload);
+            var hash = sha.ComputeHash(bytes, 0, payload);
             for (int i = 0; i < Digest; i++)
-                if (bytes[Payload + i] != hash[i]) throw new InvalidDataException("Inventory checksum mismatch");
+                if (bytes[payload + i] != hash[i]) throw new InvalidDataException("Inventory checksum mismatch");
             if (bytes[7] >= Gear - Belt) throw new InvalidDataException("Invalid belt selection");
-            var state = new InventoryState { Selected = bytes[7] };
-            for (int i = 0; i < End; i++) state.slots[i] = ((ItemId)bytes[8 + 2 * i], bytes[9 + 2 * i]);
+            BuildPlan restored;
+            if (version == 2)
+            {
+                using var plan = new MemoryStream(bytes, PlanOffset, payload - PlanOffset, false);
+                using var reader = new BinaryReader(plan);
+                restored = BuildPlan.Read(reader);
+                if (plan.Position != plan.Length) throw new InvalidDataException("Trailing construction data");
+            }
+            else restored = new BuildPlan();
+            var state = new InventoryState(restored) { Selected = bytes[7] };
+            int count = version == 1 ? End : AllSlots;
+            for (int i = 0; i < count; i++) state.slots[i] = ((ItemId)bytes[8 + 2 * i], bytes[9 + 2 * i]);
             state.Validate();
             return state;
         }
@@ -225,17 +400,24 @@ namespace Skifia.Prototypes
         {
             Validate();
             path = Path.GetFullPath(path);
+            if (string.Equals(Path.GetFileName(path), "seed-1701.v1", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The B1 inventory save is read only");
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new ArgumentException("Expected a save file"));
             bool replacing = File.Exists(path);
-            if (replacing) Load(path); // Never rotate a corrupt or newer save over the recovery copy.
-            var bytes = new byte[Payload];
-            Header.CopyTo(bytes, 0);
-            bytes[7] = (byte)Selected;
-            for (int i = 0; i < End; i++)
+            if (replacing) ReadSnapshot(path, 2); // Never rotate a corrupt or different schema into the backup.
+            using var payload = new MemoryStream(MaxPayload);
+            using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, true))
             {
-                bytes[8 + 2 * i] = (byte)slots[i].id;
-                bytes[9 + 2 * i] = (byte)slots[i].count;
+                writer.Write(Header);
+                writer.Write((byte)Selected);
+                foreach (var slot in slots)
+                {
+                    writer.Write((byte)slot.id);
+                    writer.Write((byte)slot.count);
+                }
+                Plan.Write(writer);
             }
+            byte[] bytes = payload.ToArray();
             using var sha = SHA256.Create();
             var hash = sha.ComputeHash(bytes);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

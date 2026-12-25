@@ -27,7 +27,7 @@ Start with a fresh, disposable trial save. The main inventory has 24 slots, the 
 3. Select the torch. Walk away, return and check the chest. Quit and relaunch. Verify both scrap counts, the selected belt slot and the absence of the collected bundles.
 4. Sort to free space. Equip the backpack to open 12 more slots. Place an item inside and try to remove the backpack. It must stay equipped until emptied. Try putting boots in the mask slot. Both slots must retain their contents. Equip the boots correctly and check the portrait.
 
-Each change saves to `Application.persistentDataPath/InventoryTrial/seed-1701.v1`, separate from A and production. Only inventory, belt selection, chest and pickups persist. World time and player position restart. Crafting, resource gathering, combat and death are outside this trial.
+The original B1 app saves to `Application.persistentDataPath/InventoryTrial/seed-1701.v1`. [B2](UNITY_CONSTRUCTION.md) imports this file and keeps it intact. It saves inventory and construction together in `seed-1701.v2`. World time and player position restart. Crafting, resource gathering, combat and death are outside this trial.
 
 The project generates the beach props, 128 × 128 icons and a 256 × 512 portrait without external assets. The chest and bundles use small, fixed meshes at a single level of detail. Only the chest blocks movement.
 
