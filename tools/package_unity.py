@@ -75,8 +75,14 @@ def main():
             run = subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
-            required = [marker, "UNITY_BUILD_READY",
+            required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
+                        "UNITY_B_CYCLES_OK pairs=24 cloth=6", "UNITY_B_FRAMES updates=48 ",
                         "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
+            frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
+            expected = ["open", "close"] * 24
+            if ([line.split(" panel=")[-1] for line in frames] != expected or
+                    any(" save_ms=0.00 " not in line for line in frames)):
+                raise ValueError("Missing, reordered or write-producing chest transitions")
             if stage == "interact":
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")

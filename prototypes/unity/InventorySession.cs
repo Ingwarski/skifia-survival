@@ -12,6 +12,7 @@ namespace Skifia.Prototypes
         public enum Result { None, Moved, Split, Sorted, Blocked, PackFull, SaveFailed, LoadFailed }
         public InventoryState Items { get; private set; }
         public BuildSession Build { get; }
+        internal readonly InteractionFrames Frames = new InteractionFrames();
         public bool Open { get; private set; }
         public bool ChestOpen { get; private set; }
         public int Target { get; private set; } = -1;
@@ -65,13 +66,17 @@ namespace Skifia.Prototypes
 
         public void Close(bool capture = true)
         {
-            Build.Cancel();
             pressed = Target = Highlight = -1;
-            if (!Open) return;
+            if (!Open) { Build.Cancel(); return; }
+            // Show already stowed the tool. A home chest or backpack did not
+            // move the beach lid and closing a panel never changes supplies.
+            bool beach = ChestOpen && !Items.HomeActive;
             Open = ChestOpen = false;
             Items.UseHome(false);
-            supplies.Refresh(Items, false);
+            if (beach) supplies.SetLid(false);
+            double cursorStart = Frames.Stamp();
             if (capture) OnClose?.Invoke();
+            Frames.Panel(false, cursorStart);
         }
 
         internal void OpenHome()
@@ -88,10 +93,14 @@ namespace Skifia.Prototypes
             pressed = Target = -1;
             Highlight = -1;
             expires = 0;
-            supplies.Refresh(Items, chest && !Items.HomeActive);
-            if (Application.isBatchMode) return;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            if (chest && !Items.HomeActive) supplies.SetLid(true);
+            double cursorStart = Frames.Stamp();
+            if (!Application.isBatchMode)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            Frames.Panel(true, cursorStart);
         }
 
         public void HighlightSlot(int slot)
@@ -109,6 +118,7 @@ namespace Skifia.Prototypes
         internal bool Publish(InventoryState next)
         {
             if (locked) return false;
+            double saveStart = Frames.Stamp();
             try { next.Save(file); }
             catch (Exception ex) when (StorageError(ex))
             {
@@ -116,6 +126,7 @@ namespace Skifia.Prototypes
                 Notify(Result.SaveFailed);
                 return false;
             }
+            finally { Frames.EndSave(saveStart); }
             Items = next;
             supplies.Refresh(Items, ChestOpen && !Items.HomeActive);
             return true;

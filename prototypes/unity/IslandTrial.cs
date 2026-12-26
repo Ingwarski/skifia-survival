@@ -28,6 +28,8 @@ namespace Skifia.Prototypes
 
         void Awake()
         {
+            // All controls use explicit rectangles, including drag targets and the pause slider.
+            useGUILayout = false;
             SetPacing(30, 0);
             Application.runInBackground = false;
             Time.fixedDeltaTime = Movement.Dt;
@@ -57,6 +59,7 @@ namespace Skifia.Prototypes
                 string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v2");
                 inventory = new InventorySession(transform, world, file) { OnClose = Capture };
                 hud.PrepareBuildDisplay();
+                hud.PrepareInventoryDisplay(inventory.Items);
             }
             Pause(!Application.isFocused && !Application.isBatchMode);
             pendingLaps = TrialControls.Laps(mode);
@@ -200,6 +203,7 @@ namespace Skifia.Prototypes
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+                inventory?.Frames.Flush();
             }
         }
 
@@ -232,7 +236,11 @@ namespace Skifia.Prototypes
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             bool free = pendingLaps == 0 && !controls.Paused && trial == null && outing == null;
-            bool browsing = free && !controls.Guided && inventory != null && inventory.InputFrame(View, hud.Diagnostics);
+            bool interactive = free && !controls.Guided && inventory != null;
+            var frames = inventory?.Frames;
+            frames?.Begin(interactive && hud.Diagnostics);
+            bool browsing = interactive && inventory.InputFrame(View, hud.Diagnostics);
+            frames?.EndInput();
             if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
             else if (!browsing && free)
             {
@@ -358,6 +366,7 @@ namespace Skifia.Prototypes
 
         void OnDestroy()
         {
+            inventory?.Frames.Flush();
             inventory?.Build.Dispose();
             hud.DisposeBuildDisplay();
             hud.DisposeInventory();
@@ -366,10 +375,15 @@ namespace Skifia.Prototypes
         void OnGUI()
         {
             if (review == null)
+            {
+                var frames = inventory?.Frames;
+                double start = frames?.Stamp() ?? 0;
                 hud.Draw(world.Walker, Biome, Clock, world.Grove.ActiveCells, controls.Guided,
                     controls.AtStart && outing == null, controls.Paused, controls.Ended,
                     controls.Tick < previewLabelUntil ? preview : (Lighting?)null,
                     !controls.Guided && trial == null && outing == null ? inventory : null);
+                frames?.EndGui(start);
+            }
         }
     }
 }

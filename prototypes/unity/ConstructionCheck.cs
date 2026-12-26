@@ -57,6 +57,30 @@ namespace Skifia.Prototypes
                 "solid wall blocks chest");
         }
 
+        // Exercise repeated read-only panel transitions on the actual saved chest,
+        // both before and after process restart. This is a state check, not an FPS test.
+        static void CheckChestCycles(InventorySession session)
+        {
+            var before = session.Items;
+            var frames = session.Frames;
+            for (int i = 0; i < 24; i++)
+            {
+                frames.Begin(true);
+                Check(session.Build.Aim(ToChest(session.Build, (i & 1) == 1), true, true) &&
+                    session.Open && session.ChestOpen && before.HomeActive &&
+                    before.Count(Chest) == 6, "open loaded chest");
+                frames.EndInput();
+                frames.Begin(true);
+                session.Close(false);
+                frames.EndInput();
+                Check(session.Items == before && !before.HomeActive && !session.Open &&
+                    !session.ChestOpen && before.Count(Chest) == 0, "close without publishing");
+            }
+            frames.Begin(true);
+            frames.Flush();
+            Debug.Log("UNITY_B_CYCLES_OK pairs=24 cloth=6");
+        }
+
         internal static void Run(InventorySession session, bool restart)
         {
             var tool = session.Build;
@@ -166,6 +190,8 @@ namespace Skifia.Prototypes
                 session.Close(false);
             }
             Check(!items.HomeActive && items.Count(Chest) == 0, "independent storage");
+            CheckChestCycles(session);
+            IslandDisplay.CheckInventoryDisplay(items);
             Debug.Log("UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked");
             Debug.Log(restart ? "UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6" :
                 "UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1");

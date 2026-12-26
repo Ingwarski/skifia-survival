@@ -1,0 +1,108 @@
+"""Synthetic Metal windows and B2 actions. No game or player data required."""
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from tools.check_b2_frames import check
+
+
+SHA = "a" * 40
+
+
+def utc(t):
+    return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="milliseconds")
+
+
+def window(t, peak=16.67):
+    return {"PID": 12, "Layers": [{"Performance Stats": {
+        "Start Date": utc(t), "End Date": utc(t + 1), "Total Duration (sec)": 1,
+        "Frame-On-Glass Interval Stats": {
+            "Count": 60 if peak < 33 else 58, "Total (ms)": 1000, "Max (ms)": peak},
+        "Presented Frame Stats": {"On-GPU Walltime Stats": {"Max (ms)": 8.1},
+                                  "Next Drawable Wait Walltime Stats": {"Max (ms)": 25.2}},
+    }}]}
+
+
+class B2FrameTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.prefix = Path(tmp.name) / "b1"
+        self.write(".appstart", {"pid": 12, "revision": SHA, "utc": utc(0)})
+        self.write(".finish", {"pid": 12, "utc": utc(9)})
+        self.prefix.with_name("inputs.json").write_text(
+            json.dumps({"agents": [{"engine": "unity", "revision": SHA}]}), encoding="utf-8")
+        self.rows = [window(i, peak) for i, peak in enumerate([100, 50, 33, 16.67, 49.5, 16.67, 16.67, 100])]
+        self.write(".metal", *self.rows)
+        self.actions((.5, "done label:beach"), (1.3, "start shot:bar"), (1.7, "shot bar"),
+                     (2.5, "done shot:bar"), (4.6, "start e"), (5, "done label:measure"),
+                     (7, "done label:endmeasure"), (7.5, "done label:exit"))
+
+    def write(self, suffix, *records):
+        self.prefix.with_suffix(suffix).write_text(
+            "\n".join(json.dumps(r, indent=2) for r in records), encoding="utf-8")
+
+    def actions(self, *entries):
+        self.write(".actions", *[dict(utc=utc(t), epoch=t, event=name) for t, name in entries])
+
+    def test_captures_helpers_and_boundaries(self):
+        result = check(self.prefix, SHA, require_measure=True)
+        self.assertEqual((result["revision"], result["pid"]), (SHA, 12))
+        self.assertEqual(result["all"]["windows"], 6)
+        self.assertEqual(result["all"]["fps"], 59)
+        self.assertEqual(result["all"]["longest_ms"], 50)
+        self.assertEqual(result["all"]["including_edges_ms"], 100)
+        self.assertEqual(result["all"]["windows_ge_32_5_ms"], 3)
+        self.assertEqual(result["all"]["windows_ge_49_5_ms"], 2)
+        self.assertEqual(result["capture"]["windows"], 1)
+        self.assertEqual(result["without_capture"]["windows"], 5)
+        self.assertEqual(result["inferred_helper_start"]["windows"], 1)
+        self.assertEqual(result["neither"]["longest_ms"], 33)
+        first, second = result["gaps"]
+        self.assertTrue(first["capture"])
+        self.assertEqual(second["events"], ["start e"])
+        self.assertEqual((second["gpu_max_ms"], second["drawable_wait_max_ms"]), (8.1, 25.2))
+        span, = result["measurements"]
+        self.assertEqual((span["windows"], span["fps"]), (2, 60))
+
+    def test_clean_spans_keep_inferred_starts_and_edge_peaks(self):
+        self.actions((.2, "done label:measure"), (3, "done label:endmeasure"),
+                     (3.1, "done label:measure"), (6, "enter crouch"), (7, "done label:endmeasure"))
+        first, second = check(self.prefix)["measurements"]
+        self.assertEqual(first["including_edges_ms"], 100)
+        self.assertEqual(second["windows"], 3)
+        self.assertEqual(second["inferred_helper_windows"], 1)
+
+    def test_manifest_and_pid_binding(self):
+        with self.assertRaises(ValueError):
+            check(self.prefix, "b" * 40)
+        self.prefix.with_name("inputs.json").unlink()
+        self.assertEqual(check(self.prefix, SHA)["revision"], SHA)
+        with self.assertRaises(ValueError):
+            check(self.prefix)
+        self.write(".finish", dict(pid=91, utc=utc(9)))
+        with self.assertRaises(ValueError):
+            check(self.prefix, SHA)
+
+    def test_missing_duplicate_and_inconsistent_metal_data(self):
+        for bad in (dict(window(1), PID=24), window(0), window(2), window(1, float("nan")), window(1, -5)):
+            self.write(".metal", self.rows[0], bad, *self.rows[2:])
+            with self.assertRaises(ValueError):
+                check(self.prefix)
+        self.write(".metal", *self.rows[:-1])
+        with self.assertRaises(ValueError):
+            check(self.prefix)
+
+    def test_bad_measurements_and_ambiguous_captures(self):
+        for entries in ([], [(1, "done label:measure")], [(1, "done label:endmeasure")],
+                        [(2, "done label:measure"), (1, "done label:endmeasure")],
+                        [(1, "done label:measure"), (1.5, "done label:endmeasure")],
+                        [(1, "start shot:open"), (2, "shot closed")],
+                        [(1, "done label:measure"), (2, "done label:measure"), (6, "done label:endmeasure")],
+                        [(1, "start shot:test"), (2, "done label:measure"),
+                         (2.1, "shot test"), (4, "done label:endmeasure")]):
+            self.actions((.5, "done label:beach"), *entries, (7.5, "done label:exit"))
+            with self.assertRaises(ValueError):
+                check(self.prefix, require_measure=True)

@@ -39,6 +39,21 @@ At X 775.8, Z −1280, face 202° and aim about 22° down. Check that the founda
 
 With **F1** enabled, the player log records the target on **E** and the elapsed time across the first preview frames. Use Metal for displayed frame times. The hosted player checks collider selection, reach, occlusion and saved contents. The M1 check covers mouse and keyboard input, visual quality and frame pacing.
 
+## Measuring short frame gaps
+
+On seed 1701 keep high detail and 60 Hz vSync. In two runs of `f0190db` all 3 windows peaking near 50 ms overlapped screenshots or likely helper launches. The one-second samples cannot establish the cause.
+
+1. Use a disposable save and one persistent input process. Separate screenshots from timing by at least 2 seconds. Mark each span with `done label:measure` and `done label:endmeasure`. Avoid captures, launching processes, checking logs or hashing files within spans. Keep thermal protection active.
+2. Repeat the same actions on both builds. Turn, aim and press **E** on empty ground as a control. In another span, aim through the open door and repeat 24 chest open/close pairs standing still. Verify all 6 cloth and the unchanged save afterwards. Also recheck dragging, the wheel, pause slider and resume.
+3. With **F1** enabled, pause or quit to write up to 128 buffered records and the overflow count. `UNITY_B_FRAME` measures the gap to the next Unity update. Cursor and save time can overlap input or GUI time. Use Metal for display timing.
+4. Run the analyzer on the private launch prefix with `.appstart`, `.actions`, `.metal`, `inputs.json` and optional `.finish`. The first and last completed labels bound active play. A new action after more than 2 seconds of silence suggests a helper launch. Keep all windows in the overall result. Compare peaks including edges and counts of full windows reaching 32.5 and 49.5 ms. Investigate any repeated 50 ms gaps in capture-free play.
+
+```sh
+python3 -B tools/check_b2_frames.py evidence/SESSION/b1 --require-measure
+```
+
+GitHub checks chest cycles and reuse of HUD assets before and after restart. Only foreground play on the M1 measures native frame pacing.
+
 ## Trial boundaries
 
 Every balcony needs a pillar underneath and an edge-connected path to a foundation. Each balcony along the shortest path reduces stability by 6 percentage points. Corners do not connect. Upgrades preserve the load path. The trial supports up to 64 pieces on this plot. Damage, repair, upkeep and decay come later.

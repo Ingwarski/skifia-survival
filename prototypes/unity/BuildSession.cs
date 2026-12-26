@@ -186,7 +186,6 @@ namespace Skifia.Prototypes
             return Aim(new Ray(eye.position, eye.forward), Press(KeyCode.E), diagnose);
         }
 
-        int aimLogs;
         int firstPreviewFrame = -1;
         double previewStart;
         internal bool Aim(Ray ray, bool useDown, bool diagnose = false)
@@ -214,9 +213,7 @@ namespace Skifia.Prototypes
                 var aimed = Target;
                 if (OnChest) bag.OpenHome();
                 else if (OnDoor && Door(aimIndex) == BuildError.None) Target = Items.Plan.Pieces[aimIndex];
-                if (diagnose && aimLogs++ < 24)
-                    Debug.Log($"UNITY_B_AIM frame={Time.frameCount} crouched={walker.Crouched} " +
-                        $"piece={aimed?.Kind} distance={hit.distance:F2} home={bag.Open} door={Target?.Open}");
+                if (diagnose) bag.Frames.Aim(walker.Crouched, aimed?.Kind, hit.distance, bag.Open, Target?.Open);
                 return bag.Open;
             }
 

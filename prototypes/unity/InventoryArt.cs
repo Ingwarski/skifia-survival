@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Skifia.Prototypes
 {
     // Original cut-paper studies for the trial. Coordinates run down from the top
-    // left. Paint on demand at twice the design size, then let the GPU sample it.
+    // left. Paint at twice the design size, then let the GPU sample it.
     public sealed class InventoryArt : IDisposable
     {
         readonly Texture2D[] icons = new Texture2D[(int)ItemId.Pack + 1];
@@ -12,12 +12,40 @@ namespace Skifia.Prototypes
         Canvas body;
         int worn = -1;
 
+        // One scratch buffer for all fixed icons. Upload copies the pixels
+        // before the next clear. Only the portrait changes with equipment.
+        internal void Prepare(InventoryState items)
+        {
+            Canvas scratch = null;
+            for (int i = 1; i < icons.Length; i++)
+            {
+                if (icons[i] != null) continue;
+                if (scratch == null) scratch = new Canvas(64, 64);
+                else scratch.Clear();
+                icons[i] = Paint((ItemId)i, scratch);
+            }
+            Survivor(items);
+        }
+
+        internal bool Prepared
+        {
+            get
+            {
+                for (int i = 1; i < icons.Length; i++) if (icons[i] == null) return false;
+                return portrait != null;
+            }
+        }
+
         public Texture2D Icon(ItemId id)
         {
             int index = (int)id;
             if (id == ItemId.Empty || (uint)index >= icons.Length) return null;
-            if (icons[index] != null) return icons[index];
-            var c = new Canvas(64, 64);
+            if (icons[index] == null) icons[index] = Paint(id, new Canvas(64, 64));
+            return icons[index];
+        }
+
+        static Texture2D Paint(ItemId id, Canvas c)
+        {
             switch (id)
             {
                 case ItemId.StoneTool: Hatchet(c); break;
@@ -34,7 +62,7 @@ namespace Skifia.Prototypes
                 case ItemId.Boots: Boots(c); break;
                 case ItemId.Pack: Pack(c); break;
             }
-            return icons[index] = c.Upload(null, false);
+            return c.Upload(null, false);
         }
 
         public Texture2D Survivor(InventoryState items)
@@ -61,7 +89,7 @@ namespace Skifia.Prototypes
             worn = -1;
         }
 
-        static void Release(Texture2D image)
+        internal static void Release(Texture2D image)
         {
             if (image == null) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(image);
@@ -84,7 +112,11 @@ namespace Skifia.Prototypes
                 pixels = new Color32[width * height];
             }
 
-            public void Clear() => Array.Clear(pixels, 0, pixels.Length);
+            public void Clear()
+            {
+                Array.Clear(pixels, 0, pixels.Length);
+                Mirror = false;
+            }
 
             public Texture2D Upload(Texture2D image, bool editable)
             {

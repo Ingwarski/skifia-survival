@@ -280,7 +280,7 @@ namespace Skifia.Prototypes
         }
 
         // The project mark in prototypes/godot/trident.svg. Brand artwork rights
-        // remain reserved under CONTENT_LICENSE.md. Rasterize once on first pause.
+        // remain reserved under CONTENT_LICENSE.md. Free play prepares the mark at startup.
         private static Texture2D Trident()
         {
             int[] outline = {

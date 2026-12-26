@@ -17,15 +17,131 @@ namespace Skifia.Prototypes
                 "Cap", "Mask", "Jacket", "Gloves", "Trousers", "Boots", "Backpack" }
         };
         static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
+        static readonly string[] Counts = StackCounts();
+        static readonly string[] Carried = Labels(Belt - Main, " / " + (Belt - Main));
+        static readonly string[] Storage = Labels(Ground - Chest, " / " + (Ground - Chest));
         int pressedSlot = -1, hoverSlot;
         bool dragging;
         Vector2 origin;
         string NameOf(ItemId id) => Names[Ukrainian ? 0 : 1][(int)id];
-        public void DisposeInventory() => art.Dispose();
+
+        internal void PrepareInventoryDisplay(InventoryState items)
+        {
+            if (mark == null) mark = Trident();
+            art.Prepare(items);
+        }
+
+        public void DisposeInventory()
+        {
+            art.Dispose();
+            InventoryArt.Release(mark);
+            mark = null;
+        }
+
+        // The hosted player can check texture and text reuse without drawing
+        // a frame or changing the player's inventory.
+        internal static void CheckInventoryDisplay(InventoryState items)
+        {
+            var hud = new IslandDisplay();
+            void Check(bool ok, string step)
+            {
+                if (!ok) throw new System.InvalidOperationException("Inventory display check failed at " + step);
+            }
+            try
+            {
+                hud.PrepareInventoryDisplay(items);
+                Check(hud.mark != null && hud.art.Prepared, "startup art");
+                var portrait = hud.art.Survivor(items);
+                var logo = hud.mark;
+                var icons = new Texture2D[(int)ItemId.Pack + 1];
+                for (int i = 1; i < icons.Length; i++) icons[i] = hud.art.Icon((ItemId)i);
+                hud.PrepareInventoryDisplay(items);
+                Check(hud.mark == logo && hud.art.Survivor(items) == portrait, "portrait and logo");
+                for (int i = 1; i < icons.Length; i++)
+                    Check(hud.art.Icon((ItemId)i) == icons[i] && Limit((ItemId)i) < Counts.Length, "icons and counts");
+                Check(Carried[Belt - Main] == "24 / 24" && Storage[Chest - Bag] == "12 / 12", "capacity");
+                var clock = hud.InventoryClock(0);
+                var pickup = hud.PickupText(ItemId.Wood, 18, false);
+                var moved = hud.TransferText(Result.Moved, ItemId.Wood, 6, 12);
+                Check(ReferenceEquals(clock, hud.InventoryClock(59)) &&
+                    ReferenceEquals(pickup, hud.PickupText(ItemId.Wood, 18, false)) &&
+                    ReferenceEquals(moved, hud.TransferText(Result.Moved, ItemId.Wood, 6, 12)), "reuse");
+                hud.Ukrainian = false;
+                Check(clock != hud.InventoryClock(59) && pickup != hud.PickupText(ItemId.Wood, 18, false) &&
+                    moved != hud.TransferText(Result.Moved, ItemId.Wood, 6, 12), "language");
+                Check(hud.InventoryClock(60).Contains("00:01") &&
+                    hud.PickupText(ItemId.Wood, 18, true).Contains("Stack limit 20") &&
+                    hud.TransferText(Result.Moved, ItemId.Wood, 6, 0).EndsWith("Moved 6") &&
+                    hud.TransferText(Result.Split, ItemId.Wood, 6, 0).EndsWith("Split off 6") &&
+                    hud.StackText(6, 20) != hud.StackText(6, 10), "changed content");
+                Debug.Log($"UNITY_B_HUD_OK icons={icons.Length - 1} portrait=1 labels=2");
+            }
+            finally { hud.DisposeInventory(); }
+        }
+
+        static string[] StackCounts()
+        {
+            int max = 0;
+            for (int i = 1; i <= (int)ItemId.Pack; i++) max = System.Math.Max(max, Limit((ItemId)i));
+            return Labels(max, "");
+        }
+
+        static string[] Labels(int max, string suffix)
+        {
+            var labels = new string[max + 1];
+            for (int i = 0; i <= max; i++) labels[i] = i.ToString() + suffix;
+            return labels;
+        }
+
+        // Retain one value per changing readout, including the language in
+        // its key so F2 updates an already open panel on the next repaint.
+        (bool uk, int second) clockKey;
+        (bool uk, ItemId id, int count, bool inspect) pickupKey;
+        (bool uk, Result result, ItemId id, int moved, int left) transferKey;
+        (bool uk, int count, int limit) stackKey;
+        string clockText, pickupText, transferText, stackText;
+
+        string InventoryClock(int tick)
+        {
+            var key = (Ukrainian, tick / 60);
+            if (clockText != null && clockKey == key) return clockText;
+            clockKey = key;
+            return clockText = Text("Час у грі     ", "Time in play     ") +
+                $"{tick / 3600:00}:{tick / 60 % 60:00}     ·     F2  " + Text("English", "Українська");
+        }
+
+        string PickupText(ItemId id, int count, bool inspect)
+        {
+            var key = (Ukrainian, id, count, inspect);
+            if (pickupText != null && pickupKey == key) return pickupText;
+            pickupKey = key;
+            return pickupText = (inspect ? "" : Text("E   Взяти     ", "E   Pick up     ")) +
+                NameOf(id) + "  ×" + count + (inspect ? Text("   /   Межа стосу ", "   /   Stack limit ") + Limit(id)
+                    : Text("     ·     Утримуйте E для огляду", "     ·     Hold E to inspect"));
+        }
+
+        string TransferText(Result result, ItemId id, int moved, int left)
+        {
+            var key = (Ukrainian, result, id, moved, left);
+            if (transferText != null && transferKey == key) return transferText;
+            transferKey = key;
+            return transferText = NameOf(id) + (result == Result.Split ? Text("   /   Відділено ", "   /   Split off ")
+                : Text("   /   Перенесено ", "   /   Moved ")) + moved +
+                (left > 0 ? Text("   ·   Залишок ", "   ·   Left ") + left : "");
+        }
+
+        string StackText(int count, int limit)
+        {
+            var key = (Ukrainian, count, limit);
+            if (stackText != null && stackKey == key) return stackText;
+            stackKey = key;
+            return stackText = Text("Кількість   ", "Stack   ") + count + " / " + limit;
+        }
 
         string Feedback(InventorySession s)
         {
-            switch (s.Notice)
+            var notice = s.Notice;
+            switch (notice)
             {
                 case Result.LoadFailed: return Text("Збереження не читається. Зміни заблоковано.", "Save unreadable. Inventory locked.");
                 case Result.SaveFailed: return Text("Не вдалося зберегти. Зміну скасовано.", "Save failed. Change cancelled.");
@@ -34,9 +150,7 @@ namespace Skifia.Prototypes
                 case Result.Sorted: return Text("Речі впорядковано", "Inventory sorted");
                 case Result.Moved:
                 case Result.Split:
-                    return NameOf(s.LastItem) + (s.Notice == Result.Split ? Text("   /   Відділено ", "   /   Split off ")
-                        : Text("   /   Перенесено ", "   /   Moved ")) + s.Moved +
-                        (s.Remaining > 0 ? Text("   ·   Залишок ", "   ·   Left ") + s.Remaining : "");
+                    return TransferText(notice, s.LastItem, s.Moved, s.Remaining);
                 default: return null;
             }
         }
@@ -57,14 +171,7 @@ namespace Skifia.Prototypes
                 if (s.Target == Chest)
                     tip = s.Inspecting ? Text("Скриня   /   12 комірок", "Chest   /   12 slots")
                         : Text("E   Відкрити скриню", "E   Open chest");
-                else
-                {
-                    var id = s.Items.Item(s.Target);
-                    tip = (s.Inspecting ? "" : Text("E   Взяти     ", "E   Pick up     ")) +
-                        NameOf(id) + "  ×" + s.Items.Count(s.Target) +
-                        (s.Inspecting ? Text("   /   Межа стосу ", "   /   Stack limit ") + Limit(id)
-                            : Text("     ·     Утримуйте E для огляду", "     ·     Hold E to inspect"));
-                }
+                else tip = PickupText(s.Items.Item(s.Target), s.Items.Count(s.Target), s.Inspecting);
             }
             if (tip == null) return;
             var prompt = Area(x - 235, height / 2 + 32, 470, 38);
@@ -76,10 +183,9 @@ namespace Skifia.Prototypes
         {
             var rect = Area(x, y, 64, 64);
             var e = Event.current;
-            var item = s.Items.Item(index);
-            int count = s.Items.Count(index);
             bool over = interactive && rect.Contains(e.mousePosition);
-            bool belt = index >= Belt && index < Gear;
+            if (!over && e.type != EventType.Repaint) return;
+            int count = s.Items.Count(index);
             if (over)
             {
                 hoverSlot = index;
@@ -98,6 +204,8 @@ namespace Skifia.Prototypes
                 }
             }
             if (e.type != EventType.Repaint) return;
+            var item = s.Items.Item(index);
+            bool belt = index >= Belt && index < Gear;
             bool selected = interactive && index == s.Highlight;
             bool equipped = belt && index == Belt + s.Items.Selected;
             Fill(rect, over ? Mint : selected || equipped ? Amber : Steel);
@@ -110,7 +218,7 @@ namespace Skifia.Prototypes
                 {
                     var badge = Area(x + 32, y + 41, 28, 19);
                     Fill(badge, Ink);
-                    Write(badge, count.ToString(), 15, Paper, TextAnchor.MiddleCenter, true);
+                    Write(badge, Counts[count], 15, Paper, TextAnchor.MiddleCenter, true);
                     Fill(Area(x + 4, y + 60, 56f * count / Limit(item), 2), Mint);
                 }
             }
@@ -127,10 +235,12 @@ namespace Skifia.Prototypes
             Write(key, Keys[index - Belt], 13, equipped ? Ink : Quiet, TextAnchor.MiddleCenter, true);
         }
 
-        void Heading(float x, float y, string text, int capacity, int used)
+        void Heading(float x, float y, string text, InventoryState items, int start, string[] labels)
         {
+            if (Event.current.type != EventType.Repaint) return;
             Write(Area(x, y, 225, 30), text, 17, Paper, TextAnchor.MiddleLeft, true);
-            Write(Area(x + 200, y, 86, 30), used + " / " + capacity, 15, Mint, TextAnchor.MiddleRight);
+            int used = Occupied(items, start, start + labels.Length - 1);
+            Write(Area(x + 200, y, 86, 30), labels[used], 15, Mint, TextAnchor.MiddleRight);
         }
 
         static int Occupied(InventoryState items, int start, int end)
@@ -165,12 +275,13 @@ namespace Skifia.Prototypes
             Fill(Area(0, 0, width, height), Shade);
             Fill(Area(x, y, 1112, 758), Ink);
             Fill(Area(x, y, 1112, 3), Amber);
-            if (mark == null) mark = Trident();
-            GUI.DrawTexture(Area(x + 12, y + 9, 56, 56), mark);
-            Write(Area(x + 72, y + 8, 460, 56), Text("Інвентар", "Inventory"), 30, Paper, TextAnchor.MiddleLeft, true);
-            Write(Area(x + 570, y + 12, 338, 48),
-                Text("Час у грі     ", "Time in play     ") + $"{tick / 3600:00}:{tick / 60 % 60:00}     ·     F2  " +
-                Text("English", "Українська"), 16, Quiet, TextAnchor.MiddleRight);
+            if (e.type == EventType.Repaint)
+            {
+                if (mark == null) mark = Trident();
+                GUI.DrawTexture(Area(x + 12, y + 9, 56, 56), mark);
+                Write(Area(x + 72, y + 8, 460, 56), Text("Інвентар", "Inventory"), 30, Paper, TextAnchor.MiddleLeft, true);
+                Write(Area(x + 570, y + 12, 338, 48), InventoryClock(tick), 16, Quiet, TextAnchor.MiddleRight);
+            }
             if (ActionKey(x + 930, y + 18, 160, Text("Закрити    Esc", "Close    Esc"))) { s.Close(); return; }
             Fill(Area(x, y + 72, 1112, 1), Steel);
             Fill(Area(mid - 24, y + 96, 1, 568), Steel);
@@ -188,10 +299,10 @@ namespace Skifia.Prototypes
                 Write(Area(gx - 3, gy + 65, 70, 22), NameOf((ItemId)((int)ItemId.Cap + i)), 13, Quiet, TextAnchor.MiddleCenter);
             }
 
-            Heading(mid, y + 92, Text("Речі", "Carried"), 24, Occupied(s.Items, Main, Belt));
+            Heading(mid, y + 92, Text("Речі", "Carried"), s.Items, Main, Carried);
             if (ActionKey(mid + 308, y + 88, 106, Text("Сортувати", "Sort"))) s.SortCarried();
             Grid(s, Main, 24, 6, mid, y + 134);
-            Heading(mid, y + 420, Text("Рюкзак", "Backpack"), 12, Occupied(s.Items, Bag, Chest));
+            Heading(mid, y + 420, Text("Рюкзак", "Backpack"), s.Items, Bag, Storage);
             if (s.Items.HasPack) Grid(s, Bag, 12, 6, mid, y + 456);
             else
             {
@@ -206,7 +317,7 @@ namespace Skifia.Prototypes
             if (s.ChestOpen)
             {
                 Heading(right, y + 92, s.Items.HomeActive ? Text("Домашня скриня", "Home chest")
-                    : Text("Скриня", "Beach chest"), 12, Occupied(s.Items, Chest, Ground));
+                    : Text("Скриня", "Beach chest"), s.Items, Chest, Storage);
                 Grid(s, Chest, 12, 4, right, y + 134);
             }
             else
@@ -219,7 +330,7 @@ namespace Skifia.Prototypes
             Fill(Area(right, y + 362, 278, 1), Steel);
             ItemDetail(s, right, y + 376);
             Fill(Area(x, y + 706, 1112, 1), Steel);
-            string message = Feedback(s);
+            string message = e.type == EventType.Repaint ? Feedback(s) : null;
             Write(Area(left, y + 712, 1068, 38), message ??
                 Text("Перетягніть, щоб перемістити     ·     ПКМ   Розділити навпіл     ·     Shift + клік   Швидка дія",
                      "Drag to move or swap     ·     Right click to split in half     ·     Shift + click for quick action"),
@@ -240,12 +351,12 @@ namespace Skifia.Prototypes
             if (Event.current.type == EventType.Repaint)
                 GUI.DrawTexture(Area(x + 91, y, 96, 96), art.Icon(item));
             Write(Area(x, y + 94, 278, 34), NameOf(item), 21, Paper, TextAnchor.MiddleCenter, true);
-            Write(Area(x, y + 125, 278, 27), Text("Кількість   ", "Stack   ") + count + " / " + Limit(item),
+            Write(Area(x, y + 125, 278, 27), StackText(count, Limit(item)),
                 16, Mint, TextAnchor.MiddleCenter);
             if (count > 1)
             {
                 if (ActionKey(x, y + 178, 34, "−")) s.Amount = Mathf.Max(1, s.Amount - 1);
-                Write(Area(x + 34, y + 178, 45, 36), s.Amount.ToString(), 16, Paper, TextAnchor.MiddleCenter);
+                Write(Area(x + 34, y + 178, 45, 36), Counts[s.Amount], 16, Paper, TextAnchor.MiddleCenter);
                 if (ActionKey(x + 79, y + 178, 34, "+")) s.Amount = Mathf.Min(count - 1, s.Amount + 1);
                 if (ActionKey(x + 123, y + 178, 155, Text("Відділити", "Split off")))
                     s.Transfer(index, split: s.Amount);

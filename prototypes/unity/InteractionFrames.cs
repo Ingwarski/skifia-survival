@@ -1,0 +1,112 @@
+using System;
+using System.Globalization;
+using UnityEngine;
+
+namespace Skifia.Prototypes
+{
+    // F1 samples free play only. A Unity Update interval is not a presentation
+    // interval. Compare these UTC timestamps with the independent Metal trace.
+    internal sealed class InteractionFrames
+    {
+        struct Sample
+        {
+            public int frame, collections;
+            public double start, interval, input, gui, cursor, save;
+            public bool opened, closed, home, aimed, low;
+            public Part? kind;
+            public float distance;
+            public bool? door;
+        }
+
+        // Bound memory even if every frame is slow. Keep counting after saturation.
+        readonly Sample[] samples = new Sample[128];
+        Sample current;
+        DateTime epoch;
+        double origin, worst;
+        int count, total, slow, overflow;
+        bool active;
+
+        internal double Stamp() => active ? Time.realtimeSinceStartupAsDouble : 0;
+
+        internal void Begin(bool enabled)
+        {
+            if (!enabled) { active = false; return; }
+            if (!active && total == 0)
+            {
+                epoch = DateTime.UtcNow;
+                origin = Time.realtimeSinceStartupAsDouble;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            int gc = GC.CollectionCount(0);
+            if (active) Finish(now, gc);
+            current = new Sample { frame = Time.frameCount, start = now - origin, collections = gc };
+            active = true;
+        }
+
+        void Finish(double now, int gc)
+        {
+            current.interval = (now - origin - current.start) * 1000;
+            current.collections = gc - current.collections;
+            total++;
+            worst = Math.Max(worst, current.interval);
+            bool late = current.interval >= 25;
+            if (late) slow++;
+            if (!late && !current.aimed && !current.opened && !current.closed && current.save == 0) return;
+            if (count < samples.Length) samples[count++] = current;
+            else overflow++;
+        }
+
+        internal void EndInput()
+        {
+            if (active) current.input = (Stamp() - origin - current.start) * 1000;
+        }
+
+        internal void EndGui(double start)
+        {
+            if (active) current.gui += (Stamp() - start) * 1000;
+        }
+
+        internal void EndSave(double start)
+        {
+            if (active) current.save += (Stamp() - start) * 1000;
+        }
+
+        internal void Panel(bool open, double cursorStart)
+        {
+            if (!active) return;
+            current.opened = open;
+            current.closed = !open;
+            current.cursor = (Stamp() - cursorStart) * 1000;
+        }
+
+        internal void Aim(bool low, Part? kind, float distance, bool home, bool? door)
+        {
+            if (!active) return;
+            current.aimed = true;
+            current.low = low;
+            current.kind = kind;
+            current.distance = distance;
+            current.home = home;
+            current.door = door;
+        }
+
+        // No string formatting, log writes or stack traces during a measured interaction.
+        internal void Flush()
+        {
+            active = false;
+            if (total == 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                var s = samples[i];
+                if (s.aimed)
+                    Debug.Log(FormattableString.Invariant($"UNITY_B_AIM frame={s.frame} crouched={s.low} piece={s.kind} distance={s.distance:F2} home={s.home} door={s.door}"));
+                string utc = epoch.AddSeconds(s.start).ToString("O", CultureInfo.InvariantCulture);
+                string panel = s.opened ? "open" : s.closed ? "close" : "none";
+                Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} panel={panel}"));
+            }
+            Debug.Log(FormattableString.Invariant($"UNITY_B_FRAMES updates={total} over25={slow} worst_ms={worst:F2} recorded={count} dropped={overflow}"));
+            count = total = slow = overflow = 0;
+            worst = 0;
+        }
+    }
+}

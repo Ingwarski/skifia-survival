@@ -88,6 +88,11 @@ namespace Skifia.Prototypes
                 bool present = items.Count(Slots[i]) > 0;
                 if (obj.activeSelf != present) obj.SetActive(present);
             }
+            SetLid(chestOpen);
+        }
+
+        internal void SetLid(bool chestOpen)
+        {
             if (chestOpen == lidOpen) return;
             lidOpen = chestOpen;
             lid.localRotation = Quaternion.Euler(chestOpen ? 105 : 0, 0, 0);
