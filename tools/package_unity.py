@@ -80,20 +80,21 @@ def main():
                         "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
             expected = ["open", "close"] * 24
-            if ([line.split(" panel=")[-1] for line in frames] != expected or
-                    any(" save_ms=0.00 " not in line for line in frames)):
-                raise ValueError("Missing, reordered or write-producing chest transitions")
+            transitions_ok = ([line.split(" panel=")[-1] for line in frames] == expected and
+                              all(" save_ms=0.00 " in line for line in frames))
             if stage == "interact":
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
             else:
                 required.append("UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6")
-            if (run.returncode or any(item not in trace for item in required) or
+            if (run.returncode or not transitions_ok or any(item not in trace for item in required) or
                     "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
                     any(flag in trace for flag in ("Exception:", "Shader error", "Failed to load"))):
                 for line in trace.splitlines():
                     if "Exception:" in line or line.startswith("UNITY_"):
                         print(line[:250])
+                if not transitions_ok:
+                    print("Missing, reordered or write-producing chest transitions")
                 raise ValueError(f"Headless Unity inventory and construction test failed at {stage}")
             for item in required:
                 print(item)

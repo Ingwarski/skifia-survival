@@ -30,7 +30,13 @@ namespace Skifia.Prototypes
 
         internal void Begin(bool enabled)
         {
-            if (!enabled) { active = false; return; }
+            if (!enabled)
+            {
+                // The preceding update still belongs to the measured span.
+                if (active) Finish(Stamp(), GC.CollectionCount(0));
+                active = false;
+                return;
+            }
             if (!active && total == 0)
             {
                 epoch = DateTime.UtcNow;

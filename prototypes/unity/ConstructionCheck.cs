@@ -76,7 +76,7 @@ namespace Skifia.Prototypes
                 Check(session.Items == before && !before.HomeActive && !session.Open &&
                     !session.ChestOpen && before.Count(Chest) == 0, "close without publishing");
             }
-            frames.Begin(true);
+            frames.Begin(false);
             frames.Flush();
             Debug.Log("UNITY_B_CYCLES_OK pairs=24 cloth=6");
         }
