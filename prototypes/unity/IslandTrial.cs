@@ -96,9 +96,7 @@ namespace Skifia.Prototypes
 
         void Capture()
         {
-            if (Application.isBatchMode) return;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            PlayCursor.Live?.Set(true, inventory?.Frames);
             discardDelta = true;
         }
 
@@ -201,8 +199,7 @@ namespace Skifia.Prototypes
             if (!stopped) Capture();
             else
             {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                PlayCursor.Live?.Set(false, inventory?.Frames);
                 inventory?.Frames.Flush();
             }
         }

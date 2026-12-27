@@ -14,6 +14,10 @@ else:
     from check_island import unique_object
 
 
+REFRESH_60HZ_MS = 1000 / 60
+SLOW_WINDOW_MS = 32.5
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -115,10 +119,18 @@ def windows(path, pid, lo, hi, captures, starts):
 def summary(rows):
     n = sum(w["intervals"] for w in rows)
     ms = sum(w["ms"] for w in rows)
+    # Metal reports separate maxima. They can belong to different frames in the same window.
+    waits = [w for w in rows if w["drawable_wait_max_ms"] >= REFRESH_60HZ_MS]
+    slow_waits = sum(w["max_ms"] >= SLOW_WINDOW_MS for w in waits)
     return dict(windows=len(rows), intervals=n, on_glass_s=round(ms / 1000, 4),
                 fps=round(1000 * n / ms, 3) if rows else None,
                 longest_ms=max((w["max_ms"] for w in rows), default=None),
-                windows_ge_32_5_ms=sum(w["max_ms"] >= 32.5 for w in rows),
+                gpu_max_ms=max((w["gpu_max_ms"] for w in rows), default=None),
+                drawable_wait_max_ms=max((w["drawable_wait_max_ms"] for w in rows), default=None),
+                windows_wait_ge_60hz_refresh=len(waits),
+                slow_windows_wait_ge_60hz_refresh=slow_waits,
+                ordinary_windows_wait_ge_60hz_refresh=len(waits) - slow_waits,
+                windows_ge_32_5_ms=sum(w["max_ms"] >= SLOW_WINDOW_MS for w in rows),
                 windows_ge_49_5_ms=sum(w["max_ms"] >= 49.5 for w in rows))
 
 
@@ -128,6 +140,7 @@ def chest_timing(log, spans, trace):
     standing_opens = set()
     pending = None
     buffered = 0
+    has_cursor_detail = None
     for line in log.read_text(encoding="utf-8").splitlines():
         tag, _, fields = line.partition(" ")
         if tag not in ("UNITY_B_AIM", "UNITY_B_FRAME", "UNITY_B_FRAMES"):
@@ -159,6 +172,19 @@ def chest_timing(log, spans, trace):
                     standing_opens.add(frame)
             metrics = {key: number(float(row[key])) for key in
                        ("update_ms", "input_ms", "gui_ms", "cursor_ms", "save_ms")}
+            # Baseline builds reported only the enclosing cursor_ms span.
+            keys = {"lock_ms", "visible_ms", "lock_writes", "visible_writes"}
+            detail = bool(keys.intersection(row))
+            require(has_cursor_detail in (None, detail), "Inconsistent cursor diagnostics")
+            has_cursor_detail = detail
+            if detail:
+                require(keys.issubset(row), "Incomplete cursor diagnostics")
+                for op in ("lock", "visible"):
+                    writes = number(int(row[op + "_writes"]))
+                    elapsed = number(float(row[op + "_ms"]))
+                    require(writes or not elapsed, "Cursor time without a write")
+                    metrics[op + "_writes"] = writes
+                    metrics[op + "_ms"] = elapsed
             frames.append((t, dict(frame=frame, utc=utc, panel=panel, gc=number(int(row["gc"])), **metrics)))
             pending = None
             buffered += 1
@@ -176,8 +202,19 @@ def chest_timing(log, spans, trace):
     previous = next((r for t, r in reversed(frames) if begin <= t < time), None)
     matching = [w for w in trace if begin <= w["start"] <= time < w["end"] <= end]
     require(len(matching) == 1, "First open needs one complete Metal window")
+    extra = {}
+    if has_cursor_detail:
+        # Keep Unity update gaps separate from Metal presentation intervals.
+        slow = [r for t, r in frames if begin <= t < end and r["update_ms"] >= SLOW_WINDOW_MS]
+        extra["cursor"] = dict(
+            panel_lock_writes=sum(r["lock_writes"] for r in transitions),
+            panel_visible_writes=sum(r["visible_writes"] for r in transitions),
+            panel_lock_max_ms=max(r["lock_ms"] for r in transitions),
+            panel_visible_max_ms=max(r["visible_ms"] for r in transitions),
+            slow_updates=len(slow),
+            slow_updates_with_writes=sum(r["lock_writes"] + r["visible_writes"] > 0 for r in slow))
     return dict(first_open=first, previous_recorded_update=previous, later_opens=len(later),
-                later_gui_median_ms=median(later) if later else None, metal_window=matching[0])
+                later_gui_median_ms=median(later) if later else None, metal_window=matching[0], **extra)
 
 
 def check(prefix, revision=None, require_measure=False, *, first_chest=False):

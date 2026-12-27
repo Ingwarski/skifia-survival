@@ -17,6 +17,30 @@ namespace Skifia.Prototypes
         const string Scene = "Assets/Island.unity";
         const BuildTarget Target = BuildTarget.StandaloneOSX;
 
+        // Unity 6000.3 exposes Use MetalDisplayLink in the Mac Player inspector
+        // as a serialized setting. Set it in the disposable project so Finder
+        // launches use the same presentation path as instrumented launches.
+        static void ConfigurePresentation(bool apply)
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets.Length == 0 || !(assets[0] is PlayerSettings))
+                throw new InvalidOperationException("Missing Mac Player settings");
+            using var settings = new SerializedObject(assets[0]);
+            var link = settings.FindProperty("metalUseMetalDisplayLink");
+            if (link == null || link.propertyType != SerializedPropertyType.Boolean)
+                throw new InvalidOperationException("Missing Use MetalDisplayLink in pinned Editor");
+            if (apply)
+            {
+                link.boolValue = true;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+                settings.Update();
+            }
+            var apis = PlayerSettings.GetGraphicsAPIs(Target);
+            if (!link.boolValue || apis.Length != 1 || apis[0] != GraphicsDeviceType.Metal)
+                throw new InvalidOperationException("Expected Metal with MetalDisplayLink enabled");
+        }
+
         static void ConfigureRendering()
         {
             var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
@@ -170,6 +194,7 @@ namespace Skifia.Prototypes
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.SetUseDefaultGraphicsAPIs(Target, false);
             PlayerSettings.SetGraphicsAPIs(Target, new[] { GraphicsDeviceType.Metal });
+            ConfigurePresentation(true);
             EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
             ImportAlpineMaps();
             ImportSky();
@@ -219,6 +244,8 @@ namespace Skifia.Prototypes
             });
             if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors != 0)
                 throw new InvalidOperationException("Mac build failed: " + report.summary.result);
+            ConfigurePresentation(false);
+            Debug.Log("UNITY_B_METAL_SETTING_OK api=Metal metalUseMetalDisplayLink=1");
             CheckShaders();
             Debug.Log($"UNITY_B_BUILD_OK editor={Application.unityVersion} bytes={report.summary.totalSize}");
         }

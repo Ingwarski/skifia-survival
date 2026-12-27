@@ -57,27 +57,94 @@ namespace Skifia.Prototypes
                 "solid wall blocks chest");
         }
 
+        // Run the same handoff code in the packaged player without moving a host cursor.
+        sealed class FakeCursor : PlayCursor
+        {
+            internal CursorLockMode Mode;
+            internal bool Shown = true;
+            internal int Locks, VisibilityChanges;
+
+            protected override CursorLockMode State
+            {
+                get => Mode;
+                set { Mode = value; Locks++; }
+            }
+
+            protected override bool Visible
+            {
+                get
+                {
+                    Check(Mode == CursorLockMode.None, "check visibility after unlock");
+                    return Shown;
+                }
+                set { Shown = value; VisibilityChanges++; }
+            }
+        }
+
+        static void CheckCursor()
+        {
+            var pointer = new FakeCursor();
+            pointer.Set(true);
+            pointer.Set(true);
+            Check(pointer.Mode == CursorLockMode.Locked && pointer.Locks == 1 &&
+                pointer.VisibilityChanges == 0, "capture once without hiding");
+            pointer.Mode = CursorLockMode.None; // external unlock while unfocused
+            pointer.Set(true);
+            Check(pointer.Mode == CursorLockMode.Locked && pointer.Locks == 2, "recapture after focus loss");
+            pointer.Shown = false;
+            pointer.Set(false);
+            pointer.Set(false);
+            Check(pointer.Mode == CursorLockMode.None && pointer.Locks == 3 && pointer.Shown &&
+                pointer.VisibilityChanges == 1, "unlock and restore visibility once");
+            pointer.Shown = false;
+            pointer.Set(false);
+            Check(pointer.Locks == 3 && pointer.Shown && pointer.VisibilityChanges == 2,
+                "restore hidden pointer without resetting lock");
+        }
+
         // Exercise repeated read-only panel transitions on the actual saved chest,
         // both before and after process restart. This is a state check, not an FPS test.
         static void CheckChestCycles(InventorySession session)
         {
             var before = session.Items;
             var frames = session.Frames;
-            for (int i = 0; i < 24; i++)
+            var originalPointer = session.Pointer;
+            var originalClose = session.OnClose;
+            var pointer = new FakeCursor();
+            int captures = 0;
+            session.Pointer = pointer;
+            session.OnClose = () => { captures++; pointer.Set(true, frames); };
+            try
             {
-                frames.Begin(true);
-                Check(session.Build.Aim(ToChest(session.Build, (i & 1) == 1), true, true) &&
-                    session.Open && session.ChestOpen && before.HomeActive &&
-                    before.Count(Chest) == 6, "open loaded chest");
-                frames.EndInput();
-                frames.Begin(true);
-                session.Close(false);
-                frames.EndInput();
-                Check(session.Items == before && !before.HomeActive && !session.Open &&
-                    !session.ChestOpen && before.Count(Chest) == 0, "close without publishing");
+                for (int i = 0; i < 24; i++)
+                {
+                    bool capture = i % 2 == 0;
+                    pointer.Set(true); // resume before the next approach, outside the timed handoff
+                    frames.Begin(true);
+                    Check(session.Build.Aim(ToChest(session.Build, (i & 1) == 1), true, true) &&
+                        session.Open && session.ChestOpen && before.HomeActive &&
+                        before.Count(Chest) == 6, "open loaded chest");
+                    Check(pointer.Mode == CursorLockMode.None && pointer.Shown, "chest pointer available");
+                    frames.EndInput();
+                    frames.Begin(true);
+                    session.Close(capture);
+                    session.Close(); // a second close must never capture
+                    frames.EndInput();
+                    Check(captures == i / 2 + 1 &&
+                        pointer.Mode == (capture ? CursorLockMode.Locked : CursorLockMode.None),
+                        "capture on normal close only");
+                    Check(session.Items == before && !before.HomeActive && !session.Open &&
+                        !session.ChestOpen && before.Count(Chest) == 0, "close without publishing");
+                }
+                frames.Begin(false);
+                frames.Flush();
             }
-            frames.Begin(false);
-            frames.Flush();
+            finally
+            {
+                session.OnClose = originalClose;
+                session.Pointer = originalPointer;
+            }
+            Debug.Log($"UNITY_B_CURSOR_OK captures={captures}");
             Debug.Log("UNITY_B_CYCLES_OK pairs=24 cloth=6");
         }
 
@@ -190,6 +257,7 @@ namespace Skifia.Prototypes
                 session.Close(false);
             }
             Check(!items.HomeActive && items.Count(Chest) == 0, "independent storage");
+            CheckCursor();
             CheckChestCycles(session);
             Debug.Log("UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked");
             Debug.Log(restart ? "UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6" :

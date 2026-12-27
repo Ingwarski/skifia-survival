@@ -15,13 +15,13 @@ def utc(t):
     return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="milliseconds")
 
 
-def window(t, peak=16.67):
+def window(t, peak=16.67, *, wait=25.2, gpu=8.1):
     return {"PID": 12, "Layers": [{"Performance Stats": {
         "Start Date": utc(t), "End Date": utc(t + 1), "Total Duration (sec)": 1,
         "Frame-On-Glass Interval Stats": {
             "Count": 60 if peak < 33 else 58, "Total (ms)": 1000, "Max (ms)": peak},
-        "Presented Frame Stats": {"On-GPU Walltime Stats": {"Max (ms)": 8.1},
-                                  "Next Drawable Wait Walltime Stats": {"Max (ms)": 25.2}},
+        "Presented Frame Stats": {"On-GPU Walltime Stats": {"Max (ms)": gpu},
+                                  "Next Drawable Wait Walltime Stats": {"Max (ms)": wait}},
     }}]}
 
 
@@ -67,12 +67,31 @@ class B2FrameTests(unittest.TestCase):
         self.prefix.with_suffix(".player.log").write_text(self.chest_log(), encoding="utf-8")
         self.assertNotIn("first_chest", check(self.prefix))
         result = check(self.prefix, first_chest=True)["first_chest"]
+        self.assertNotIn("cursor", result)
         self.assertEqual(result["first_open"]["frame"], 12)
         self.assertEqual(result["first_open"]["gui_ms"], 16.25)
         self.assertEqual(result["previous_recorded_update"]["frame"], 10)
         self.assertEqual(result["metal_window"]["max_ms"], 33.33)
         self.assertEqual(result["later_opens"], 2)
         self.assertAlmostEqual(result["later_gui_median_ms"], 1.2)
+
+    def test_cursor_writes_are_attributed_to_updates_inside_the_first_span(self):
+        log = self.chest_log().replace(
+            "gc=0 panel=", "gc=0 lock_ms=0.26 visible_ms=0 lock_writes=1 visible_writes=0 panel=")
+        log = log.replace("update_ms=26.67", "update_ms=33.33", 2)
+        log = log.replace("lock_ms=0.26", "lock_ms=0", 1).replace("lock_writes=1", "lock_writes=0", 1)
+        path = self.prefix.with_suffix(".player.log")
+        path.write_text(log, encoding="utf-8")
+        result = check(self.prefix, first_chest=True)["first_chest"]
+        self.assertEqual(result["first_open"]["lock_ms"], .26)
+        self.assertEqual(result["cursor"], dict(panel_lock_writes=6, panel_visible_writes=0,
+                                               panel_lock_max_ms=.26, panel_visible_max_ms=0,
+                                               slow_updates=2, slow_updates_with_writes=1))
+        for field in ("visible_ms=-1", "visible_ms=nan", "visible_ms=1", ""):
+            with self.subTest(field=field):
+                path.write_text(log.replace("visible_ms=0", field, 1), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    check(self.prefix, first_chest=True)
 
     def test_first_chest_rejects_invalid_diagnostics(self):
         log = self.chest_log()
@@ -105,6 +124,29 @@ class B2FrameTests(unittest.TestCase):
         self.assertEqual((second["gpu_max_ms"], second["drawable_wait_max_ms"]), (8.1, 25.2))
         span, = result["measurements"]
         self.assertEqual((span["windows"], span["fps"]), (2, 60))
+
+    def test_drawable_wait_overlap_counts_only_complete_windows(self):
+        self.actions((.5, "done label:measure"), (5.5, "done label:endmeasure"))
+        self.write(".metal", window(0, 50, wait=45, gpu=30),
+                   window(1, 32.5, wait=1000 / 60), window(2, 33.33, wait=16.666, gpu=12),
+                   window(3, 16.67, wait=19), window(4, 32.49, wait=17),
+                   window(5, 50, wait=44, gpu=25))
+        span, = check(self.prefix)["measurements"]
+        self.assertEqual(span["windows"], 4)
+        self.assertEqual(span["windows_ge_32_5_ms"], 2)
+        self.assertEqual(span["windows_wait_ge_60hz_refresh"], 3)
+        self.assertEqual(span["slow_windows_wait_ge_60hz_refresh"], 1)
+        self.assertEqual(span["ordinary_windows_wait_ge_60hz_refresh"], 2)
+        self.assertEqual((span["drawable_wait_max_ms"], span["gpu_max_ms"]), (19, 12))
+
+    def test_empty_capture_has_no_waits_or_maxima(self):
+        self.actions((.5, "done label:measure"), (5.5, "done label:endmeasure"))
+        empty = check(self.prefix)["capture"]
+        self.assertEqual(empty["windows_wait_ge_60hz_refresh"], 0)
+        self.assertEqual(empty["slow_windows_wait_ge_60hz_refresh"], 0)
+        self.assertEqual(empty["ordinary_windows_wait_ge_60hz_refresh"], 0)
+        self.assertIsNone(empty["drawable_wait_max_ms"])
+        self.assertIsNone(empty["gpu_max_ms"])
 
     def test_clean_spans_keep_inferred_starts_and_edge_peaks(self):
         self.actions((.2, "done label:measure"), (3, "done label:endmeasure"),

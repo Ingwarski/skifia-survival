@@ -5,6 +5,41 @@ using static Skifia.Prototypes.InventoryState;
 
 namespace Skifia.Prototypes
 {
+    // Consult the live device at handoff. The OS can release the lock on focus loss.
+    internal abstract class PlayCursor
+    {
+        sealed class Device : PlayCursor
+        {
+            protected override CursorLockMode State { get => Cursor.lockState; set => Cursor.lockState = value; }
+            protected override bool Visible { get => Cursor.visible; set => Cursor.visible = value; }
+        }
+
+        static readonly PlayCursor native = new Device();
+        internal static PlayCursor Live => Application.isBatchMode ? null : native;
+        protected abstract CursorLockMode State { get; set; }
+        protected abstract bool Visible { get; set; }
+
+        internal void Set(bool capture, InteractionFrames frames = null)
+        {
+            double start = frames?.Stamp() ?? 0;
+            var target = capture ? CursorLockMode.Locked : CursorLockMode.None;
+            if (State != target)
+            {
+                double write = frames?.Stamp() ?? 0;
+                State = target;
+                frames?.EndLock(write);
+            }
+            // Locked already hides the pointer. Check visibility only after unlocking.
+            if (!capture && !Visible)
+            {
+                double write = frames?.Stamp() ?? 0;
+                Visible = true;
+                frames?.EndVisibility(write);
+            }
+            frames?.EndCursor(start);
+        }
+    }
+
     // One free-play session. The beach, UI and next launch all see the same
     // snapshot. Never remove a prop before its pickup has reached disk.
     public sealed class InventorySession
@@ -13,6 +48,7 @@ namespace Skifia.Prototypes
         public InventoryState Items { get; private set; }
         public BuildSession Build { get; }
         internal readonly InteractionFrames Frames = new InteractionFrames();
+        internal PlayCursor Pointer = PlayCursor.Live;
         public bool Open { get; private set; }
         public bool ChestOpen { get; private set; }
         public int Target { get; private set; } = -1;
@@ -74,9 +110,8 @@ namespace Skifia.Prototypes
             Open = ChestOpen = false;
             Items.UseHome(false);
             if (beach) supplies.SetLid(false);
-            double cursorStart = Frames.Stamp();
             if (capture) OnClose?.Invoke();
-            Frames.Panel(false, cursorStart);
+            Frames.Panel(false);
         }
 
         internal void OpenHome()
@@ -94,13 +129,8 @@ namespace Skifia.Prototypes
             Highlight = -1;
             expires = 0;
             if (chest && !Items.HomeActive) supplies.SetLid(true);
-            double cursorStart = Frames.Stamp();
-            if (!Application.isBatchMode)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-            Frames.Panel(true, cursorStart);
+            Pointer?.Set(false, Frames);
+            Frames.Panel(true);
         }
 
         public void HighlightSlot(int slot)

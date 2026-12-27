@@ -10,8 +10,8 @@ namespace Skifia.Prototypes
     {
         struct Sample
         {
-            public int frame, collections;
-            public double start, interval, input, gui, cursor, save;
+            public int frame, collections, lockWrites, visibleWrites;
+            public double start, interval, input, gui, cursor, save, lockTime, visibleTime;
             public bool opened, closed, home, aimed, low;
             public Part? kind;
             public float distance;
@@ -57,7 +57,8 @@ namespace Skifia.Prototypes
             worst = Math.Max(worst, current.interval);
             bool late = current.interval >= 25;
             if (late) slow++;
-            if (!late && !current.aimed && !current.opened && !current.closed && current.save == 0) return;
+            if (!late && !current.aimed && !current.opened && !current.closed && current.save == 0 &&
+                current.lockWrites == 0 && current.visibleWrites == 0) return;
             if (count < samples.Length) samples[count++] = current;
             else overflow++;
         }
@@ -77,12 +78,31 @@ namespace Skifia.Prototypes
             if (active) current.save += (Stamp() - start) * 1000;
         }
 
-        internal void Panel(bool open, double cursorStart)
+        internal void EndLock(double start)
+        {
+            if (!active) return;
+            current.lockTime += (Stamp() - start) * 1000;
+            current.lockWrites++;
+        }
+
+        internal void EndVisibility(double start)
+        {
+            if (!active) return;
+            current.visibleTime += (Stamp() - start) * 1000;
+            current.visibleWrites++;
+        }
+
+        // Includes device reads and both setter spans. Never add them to cursor_ms.
+        internal void EndCursor(double start)
+        {
+            if (active) current.cursor += (Stamp() - start) * 1000;
+        }
+
+        internal void Panel(bool open)
         {
             if (!active) return;
             current.opened = open;
             current.closed = !open;
-            current.cursor = (Stamp() - cursorStart) * 1000;
         }
 
         internal void Aim(bool low, Part? kind, float distance, bool home, bool? door)
@@ -108,7 +128,7 @@ namespace Skifia.Prototypes
                     Debug.Log(FormattableString.Invariant($"UNITY_B_AIM frame={s.frame} crouched={s.low} piece={s.kind} distance={s.distance:F2} home={s.home} door={s.door}"));
                 string utc = epoch.AddSeconds(s.start).ToString("O", CultureInfo.InvariantCulture);
                 string panel = s.opened ? "open" : s.closed ? "close" : "none";
-                Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} panel={panel}"));
+                Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} lock_ms={s.lockTime:F2} visible_ms={s.visibleTime:F2} lock_writes={s.lockWrites} visible_writes={s.visibleWrites} panel={panel}"));
             }
             Debug.Log(FormattableString.Invariant($"UNITY_B_FRAMES updates={total} over25={slow} worst_ms={worst:F2} recorded={count} dropped={overflow}"));
             count = total = slow = overflow = 0;

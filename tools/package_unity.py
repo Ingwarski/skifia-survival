@@ -57,6 +57,21 @@ def inspect(app, *, sign_if_unsigned=False):
                 executable_sha256=digest(player), data_sha256=digest(data / "globalgamemanagers"))
 
 
+def valid_chest_cycles(frames):
+    # Each four-frame block includes a normal close followed by focus loss.
+    # The injected device starts each opening locked and requests a visible
+    # cursor whenever unlocked. Only the normal close may recapture.
+    if len(frames) != 48:
+        return False
+    for index, line in enumerate(frames):
+        expected = ("open", "close")[index % 2]
+        locks = int(index % 4 != 3)
+        if (not line.endswith(f" panel={expected}") or " save_ms=0.00 " not in line
+                or f" lock_writes={locks} " not in line or " visible_writes=0 " not in line):
+            return False
+    return True
+
+
 def main():
     scratch = Path(os.environ["RUNNER_TEMP"])
     folder = scratch / "build"
@@ -78,11 +93,10 @@ def main():
             required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
                         "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
                         "UNITY_B_CYCLES_OK pairs=24 cloth=6", "UNITY_B_FRAMES updates=48 ",
+                        "UNITY_B_CURSOR_OK captures=12",
                         "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
-            expected = ["open", "close"] * 24
-            transitions_ok = ([line.split(" panel=")[-1] for line in frames] == expected and
-                              all(" save_ms=0.00 " in line for line in frames))
+            transitions_ok = valid_chest_cycles(frames)
             if stage == "interact":
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
@@ -95,7 +109,7 @@ def main():
                     if "Exception:" in line or line.startswith("UNITY_"):
                         print(line[:250])
                 if not transitions_ok:
-                    print("Missing, reordered or write-producing chest transitions")
+                    print("Unexpected chest sequence, cursor writes or saves")
                 raise ValueError(f"Headless Unity inventory and construction test failed at {stage}")
             for item in required:
                 print(item)

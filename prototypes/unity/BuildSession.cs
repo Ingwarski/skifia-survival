@@ -177,8 +177,7 @@ namespace Skifia.Prototypes
                 Radial = true;
                 Hover = -1;
                 site.HideGhost();
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                bag.Pointer?.Set(false, bag.Frames);
                 return true;
             }
             if (Enabled && !Hammer && Press(KeyCode.R)) { Turn = (Turn + 1) % 4; errorUntil = 0f; }

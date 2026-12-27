@@ -135,6 +135,17 @@ class UnityTrialTests(unittest.TestCase):
                             package_unity.binary(app)
             self.assertEqual(package_unity.NAME, "Skifia-Unity-B.app")
 
+    def test_batch_cursor_capture_only_on_normal_close(self):
+        block = [f"UNITY_B_FRAME save_ms=0.00 lock_writes={lock} visible_writes=0 panel={panel}"
+                 for lock, panel in ((1, "open"), (1, "close"), (1, "open"), (0, "close"))]
+        frames = block * 12
+        self.assertTrue(package_unity.valid_chest_cycles(frames))
+        self.assertFalse(package_unity.valid_chest_cycles(frames[:-1]))
+        for old, new in (("lock_writes=0", "lock_writes=1"), ("visible_writes=0", "visible_writes=1"),
+                         ("save_ms=0.00", "save_ms=0.33"), ("panel=close", "panel=open")):
+            with self.subTest(old=old):
+                self.assertFalse(package_unity.valid_chest_cycles(frames[:-1] + [frames[-1].replace(old, new)]))
+
     def test_mac_identity_and_host_boundary(self):
         with TemporaryDirectory() as work, patch.dict("os.environ", {}, clear=True):
             base = Path(work)

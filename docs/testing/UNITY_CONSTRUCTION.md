@@ -68,6 +68,16 @@ In free play the first usable repaint prepares the panel text offscreen at the i
 python3 -B tools/check_b2_frames.py evidence/SESSION/b1 --first-chest
 ```
 
+### Metal presentation and cursor handoff
+
+On `9d7f685`, 10 of 11 slow one-second windows during the automated 24-pair block also had a wait of at least one refresh for the next Metal drawable. None of the other 36 windows did. Slow updates also occurred while standing still. A separate close spent 18.32 ms in the cursor path. These are separate leads. The two maxima in a Metal window can come from different frames.
+
+The Mac build enables [Unity's Metal display link](https://unity.com/releases/editor/whats-new/6000.3.11f1). GitHub checks the Editor setting before and after export. The headless player uses a simulated pointer to check 24 chest cycles, including 12 closes without recapture, on each launch. [Locking hides the pointer](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Cursor-visible.html). Free play changes the lock only when needed and restores visibility if still hidden after release.
+
+1. Launch without a display-link environment override. Look for `CAMetalDisplayLink created` in the player log. If missing, mark activation unconfirmed. Verify the same high detail, resolution, 60 Hz and `fps=60 vsync=1`.
+2. Compare the first-opening block above and an equally framed stationary control. Report complete windows reaching 32.5 ms, their overlap with waits of at least 1000/60 ms, and peak GPU time. In `--first-chest`, compare slow Unity updates with and without pointer writes. The F1 fields `lock_ms` and `visible_ms` measure setters within `cursor_ms`, which includes device reads. Older logs have only the combined time.
+3. Outside timing, check the visible pointer, drag, wheel, mouse close, **E**, **Tab**, **Esc**, radial menu and focus loss. Expect no recapture until resume after focus loss and no camera jump on recapture. Verify 30 FPS, pause and return to 60 FPS vSync. Keep the M1 thermal monitor active.
+
 ## Trial boundaries
 
 Every balcony needs a pillar underneath and an edge-connected path to a foundation. Each balcony along the shortest path reduces stability by 6 percentage points. Corners do not connect. Upgrades preserve the load path. The trial supports up to 64 pieces on this plot. Damage, repair, upkeep and decay come later.
