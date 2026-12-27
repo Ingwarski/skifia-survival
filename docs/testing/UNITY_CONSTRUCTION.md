@@ -54,6 +54,20 @@ python3 -B tools/check_b2_frames.py evidence/SESSION/b1 --require-measure
 
 GitHub checks chest cycles and reuse of HUD assets before and after restart. Only foreground play on the M1 measures native frame pacing.
 
+### First chest opening
+
+On `461ef9b` the standing player's first home chest cost 16.25 ms of GUI work. The next 23 opens had a median of 1.20 ms. The same Metal window peaked at 33.33 ms and included a separate 31.67 ms Unity update two frames before opening. Keep both observations in the comparison.
+
+In free play the first usable repaint prepares the panel text offscreen at the inventory scale, including both languages and both chest headings. Expect one `UNITY_B_PANEL_WARM` before interaction. The pass must leave the world, cursor, storage and selection untouched. GitHub verifies the text requests on fresh and restored sessions without a graphics device. Only the foreground player exercises Unity's actual font layout.
+
+1. Launch a fresh process on seed 1701 with the saved open doorway and 6 cloth in home storage. Enable **F1** before any panel opens. Confirm no panel flashes, high detail and 60 FPS vSync. Keep the same standing view through the doorway.
+2. Run the chest block first. Keep all 24 open/close pairs, including the first **E**. If using CGEvent, prepare an unposted key event before timing and buffer actual dispatch timestamps. Never send a practice press. Take verification screenshots outside the block. Pause afterwards to flush F1.
+3. With the matching `.player.log` alongside the trace, run the command below. Compare first-open GUI time, later median and preceding recorded update with the baseline. Aim for a first open within one 16.67 ms refresh and no Metal interval reaching 32.5 ms during opening. Repeat across fresh launches before claiming a fix. Verify the home and beach inventories, both languages and the unchanged save.
+
+```sh
+python3 -B tools/check_b2_frames.py evidence/SESSION/b1 --first-chest
+```
+
 ## Trial boundaries
 
 Every balcony needs a pillar underneath and an edge-connected path to a foundation. Each balcony along the shortest path reduces stability by 6 percentage points. Corners do not connect. Upgrades preserve the load path. The trial supports up to 64 pieces on this plot. Damage, repair, upkeep and decay come later.

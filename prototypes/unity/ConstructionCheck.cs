@@ -191,7 +191,6 @@ namespace Skifia.Prototypes
             }
             Check(!items.HomeActive && items.Count(Chest) == 0, "independent storage");
             CheckChestCycles(session);
-            IslandDisplay.CheckInventoryDisplay(items);
             Debug.Log("UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked");
             Debug.Log(restart ? "UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6" :
                 "UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1");

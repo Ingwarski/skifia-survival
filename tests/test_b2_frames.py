@@ -47,6 +47,45 @@ class B2FrameTests(unittest.TestCase):
     def actions(self, *entries):
         self.write(".actions", *[dict(utc=utc(t), epoch=t, event=name) for t, name in entries])
 
+    def chest_log(self):
+        lines = []
+        for i, (t, panel, gui) in enumerate(((5.1, "none", .39), (5.15, "open", 16.25),
+                                             (5.4, "close", 1), (5.7, "open", 1.3),
+                                             (6, "close", 1), (6.2, "open", 1.1),
+                                             (6.6, "close", 1), (7.2, "open", 9))):
+            frame = 10 + 2 * i
+            if panel == "open":
+                lines.append(f"UNITY_B_AIM frame={frame} crouched=False piece=Chest distance=2.15 home=True door=")
+            stamp = utc(t).replace("+00:00", "1230Z")
+            lines.append(f"UNITY_B_FRAME frame={frame} utc={stamp} update_ms=26.67 input_ms=2.38 "
+                         f"gui_ms={gui} cursor_ms=1.39 save_ms=0.00 gc=0 panel={panel}")
+        lines.append("UNITY_B_FRAMES updates=450 over25=8 worst_ms=26.67 recorded=8 dropped=0")
+        return "\n".join(lines)
+
+    def test_first_chest_separates_unity_cost_from_display_window(self):
+        self.write(".metal", *self.rows[:5], window(5, 33.33), *self.rows[6:])
+        self.prefix.with_suffix(".player.log").write_text(self.chest_log(), encoding="utf-8")
+        self.assertNotIn("first_chest", check(self.prefix))
+        result = check(self.prefix, first_chest=True)["first_chest"]
+        self.assertEqual(result["first_open"]["frame"], 12)
+        self.assertEqual(result["first_open"]["gui_ms"], 16.25)
+        self.assertEqual(result["previous_recorded_update"]["frame"], 10)
+        self.assertEqual(result["metal_window"]["max_ms"], 33.33)
+        self.assertEqual(result["later_opens"], 2)
+        self.assertAlmostEqual(result["later_gui_median_ms"], 1.2)
+
+    def test_first_chest_rejects_invalid_diagnostics(self):
+        log = self.chest_log()
+        for old, new in (("AIM frame=12", "AIM frame=13"), ("piece=Chest", "piece=Door"),
+                         ("crouched=False", "crouched=True"), ("home=True", "home=False"),
+                         ("panel=close", "panel=none"), ("gui_ms=16.25", "gui_ms=nan"),
+                         ("recorded=8", "recorded=9"), ("dropped=0", "dropped=1"),
+                         ("05.1001230Z", "invalid"), ("05.1", "04.1")):
+            with self.subTest(change=old):
+                self.prefix.with_suffix(".player.log").write_text(log.replace(old, new), encoding="utf-8")
+                with self.assertRaises((ValueError, KeyError)):
+                    check(self.prefix, first_chest=True)
+
     def test_captures_helpers_and_boundaries(self):
         result = check(self.prefix, SHA, require_measure=True)
         self.assertEqual((result["revision"], result["pid"]), (SHA, 12))

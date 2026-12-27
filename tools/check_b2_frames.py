@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+from statistics import median
 import sys
 
 if __package__:
@@ -121,7 +122,65 @@ def summary(rows):
                 windows_ge_49_5_ms=sum(w["max_ms"] >= 49.5 for w in rows))
 
 
-def check(prefix, revision=None, require_measure=False):
+def chest_timing(log, spans, trace):
+    """Match the first recorded panel to its aim. Metal reports a whole window."""
+    frames = []
+    standing_opens = set()
+    pending = None
+    buffered = 0
+    for line in log.read_text(encoding="utf-8").splitlines():
+        tag, _, fields = line.partition(" ")
+        if tag not in ("UNITY_B_AIM", "UNITY_B_FRAME", "UNITY_B_FRAMES"):
+            continue
+        parts = fields.split()
+        row = dict(part.split("=", 1) for part in parts)
+        require(len(row) == len(parts), "Duplicate diagnostic field")
+        if tag == "UNITY_B_AIM":
+            require(pending is None, "Unmatched aim")
+            pending = row
+        elif tag == "UNITY_B_FRAMES":
+            require(pending is None and int(row["recorded"]) == buffered and int(row["dropped"]) == 0,
+                    "Incomplete or dropped F1 records")
+            buffered = 0
+        else:
+            frame = int(row["frame"])
+            require(pending is None or pending["frame"] == row["frame"], "Aim and update disagree")
+            # .NET's round-trip UTC includes seven fractional digits. Python 3.9 accepts six.
+            utc = row["utc"]
+            require(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z", utc), "Invalid Unity UTC")
+            t = epoch(utc[:-2] + "Z")
+            require(not frames or (frame > frames[-1][1]["frame"] and t > frames[-1][0]),
+                    "Unordered Unity updates")
+            panel = row["panel"]
+            require(panel in ("open", "close", "none"), "Invalid panel event")
+            if pending and pending["home"] == "True":
+                require(panel == "open" and pending["piece"] == "Chest", "Aim without chest open")
+                if pending["crouched"] == "False":
+                    standing_opens.add(frame)
+            metrics = {key: number(float(row[key])) for key in
+                       ("update_ms", "input_ms", "gui_ms", "cursor_ms", "save_ms")}
+            frames.append((t, dict(frame=frame, utc=utc, panel=panel, gc=number(int(row["gc"])), **metrics)))
+            pending = None
+            buffered += 1
+    require(not buffered and pending is None, "Unflushed F1 records")
+    panels = [(t, r) for t, r in frames if r["panel"] != "none"]
+    require(panels and panels[0][1]["panel"] == "open", "Missing first open")
+    time, first = panels[0]
+    begin, end = next(((a, b) for a, b in spans if a <= time < b), (None, None))
+    require(begin is not None, "First open outside measurement")
+    transitions = [r for t, r in panels if t < end]
+    require([r["panel"] for r in transitions] == ["open", "close"] * (len(transitions) // 2),
+            "Incomplete chest cycle")
+    require(all(r["frame"] in standing_opens for r in transitions[::2]), "Expected standing home chest open")
+    later = [r["gui_ms"] for r in transitions[2::2]]
+    previous = next((r for t, r in reversed(frames) if begin <= t < time), None)
+    matching = [w for w in trace if begin <= w["start"] <= time < w["end"] <= end]
+    require(len(matching) == 1, "First open needs one complete Metal window")
+    return dict(first_open=first, previous_recorded_update=previous, later_opens=len(later),
+                later_gui_median_ms=median(later) if later else None, metal_window=matching[0])
+
+
+def check(prefix, revision=None, require_measure=False, *, first_chest=False):
     def path(suffix):
         return prefix.parent / (prefix.name + "." + suffix)
 
@@ -141,7 +200,7 @@ def check(prefix, revision=None, require_measure=False):
         finish, = records(path("finish"))
         require(type(finish["pid"]) is int and finish["pid"] == pid and epoch(finish["utc"]) >= labels[-1],
                 "Mismatched process finish")
-    require(spans or not require_measure, "Missing measurement")
+    require(spans or not (require_measure or first_chest), "Missing measurement")
     lo, hi = labels[0], labels[-1]
     trace = list(windows(path("metal"), pid, lo, hi, captures, starts))
 
@@ -161,7 +220,8 @@ def check(prefix, revision=None, require_measure=False):
         measurements.append(result)
     gaps = [dict(**w, events=[e for t, e in events if w["start"] <= t < w["end"]])
             for w in full if w["max_ms"] >= 49.5]
-    return dict(revision=revision, pid=pid, all=overall, measurements=measurements, gaps=gaps,
+    extra = {"first_chest": chest_timing(path("player.log"), spans, trace)} if first_chest else {}
+    return dict(**extra, revision=revision, pid=pid, all=overall, measurements=measurements, gaps=gaps,
                 capture=summary([w for w in full if w["capture"]]),
                 without_capture=summary([w for w in full if not w["capture"]]),
                 inferred_helper_start=summary([w for w in full if w["inferred_helper_start"]]),
@@ -173,9 +233,12 @@ def main():
     parser.add_argument("prefix", type=Path, help="Launch path without .appstart, .actions or .metal suffix")
     parser.add_argument("--revision", help="Expected full build SHA (defaults to adjacent inputs.json)")
     parser.add_argument("--require-measure", action="store_true", help="Require a capture-free measure/endmeasure pair")
+    parser.add_argument("--first-chest", action="store_true",
+                        help="Match the first standing chest cycle in .player.log to a measured Metal window")
     args = parser.parse_args()
     try:
-        print(json.dumps(check(args.prefix, args.revision, args.require_measure), allow_nan=False))
+        print(json.dumps(check(args.prefix, args.revision, args.require_measure,
+                               first_chest=args.first_chest), allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
         print(f"Invalid B2 evidence. {exc}", file=sys.stderr)
         return 1

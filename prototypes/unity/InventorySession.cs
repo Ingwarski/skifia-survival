@@ -255,6 +255,7 @@ namespace Skifia.Prototypes
             {
                 var resumed = Load(Path.Combine(folder, "inventory-probe.bin"));
                 var beach = new InventorySession(parent, world, Path.Combine(folder, "session.v2"));
+                IslandDisplay.CheckInventoryDisplay(beach);
                 if (!resumed.HasPack || resumed.Count(Chest - 1) != 10 || resumed.Count(Chest) != 3 ||
                     resumed.Selected != 5 || beach.locked || beach.Items.Count(Bag) != 5 ||
                     beach.Items.Selected != 1 || beach.Items.Count(Ground) != 0)
@@ -270,6 +271,7 @@ namespace Skifia.Prototypes
                 if (!SelfTest(folder)) throw new InvalidDataException("Partial transfer failed");
                 string path = Path.Combine(folder, "session.v2");
                 var session = new InventorySession(parent, world, path);
+                IslandDisplay.CheckInventoryDisplay(session);
                 var view = world.Walker.Camera;
                 Physics.SyncTransforms();
                 view.transform.rotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);

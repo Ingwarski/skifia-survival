@@ -40,8 +40,9 @@ namespace Skifia.Prototypes
 
         // The hosted player can check texture and text reuse without drawing
         // a frame or changing the player's inventory.
-        internal static void CheckInventoryDisplay(InventoryState items)
+        internal static void CheckInventoryDisplay(InventorySession session)
         {
+            var items = session.Items;
             var hud = new IslandDisplay();
             void Check(bool ok, string step)
             {
@@ -53,6 +54,25 @@ namespace Skifia.Prototypes
                 Check(hud.mark != null && hud.art.Prepared, "startup art");
                 var portrait = hud.art.Survivor(items);
                 var logo = hud.mark;
+                // Batch mode has no GUI skin. Record the exact requests the
+                // foreground pass would make at the M1 display scale.
+                var requests = new System.Collections.Generic.HashSet<(string, int, bool)>();
+                int selected = items.Selected;
+                hud.PreparePanel(session, 0, (text, size, bold) => Check(false, "zero size"));
+                Check(!hud.panelPrepared, "defer until sized");
+                hud.PreparePanel(session, PanelScale(2, 2880, 1800),
+                    (text, size, bold) => requests.Add((text, size, bold)));
+                hud.PreparePanel(session, 2, (text, size, bold) => Check(false, "repeated preparation"));
+                Check(hud.panelPrepared && hud.preparingText == null && hud.scale == 0 && hud.Ukrainian &&
+                    hud.pressedSlot == -1 && !hud.dragging && session.Items == items && selected == items.Selected &&
+                    !session.Open && !session.ChestOpen && !items.HomeActive, "noninteractive preparation");
+                Check(requests.Contains(("Інвентар", 60, true)) && requests.Contains(("Inventory", 60, true)) &&
+                    requests.Contains(("Домашня скриня", 34, true)) && requests.Contains(("Home chest", 34, true)) &&
+                    requests.Contains(("Скриня", 34, true)) && requests.Contains(("Beach chest", 34, true)) &&
+                    requests.Contains(("Сортувати", 30, true)) && requests.Contains(("Select an item", 36, false)) &&
+                    requests.Contains(("0123456789:", 32, false)) && requests.Contains(("0123456789", 30, true)) &&
+                    PanelScale(2, 1160, 1800) == 1 && PanelScale(2, 2880, 790) == 1, "scaled panel text");
+                Debug.Log("UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2");
                 var icons = new Texture2D[(int)ItemId.Pack + 1];
                 for (int i = 1; i < icons.Length; i++) icons[i] = hud.art.Icon((ItemId)i);
                 hud.PrepareInventoryDisplay(items);
@@ -179,8 +199,60 @@ namespace Skifia.Prototypes
             Write(prompt, tip, 16, Paper, TextAnchor.MiddleCenter, true);
         }
 
+        // The first inventory repaint used to compile the panel and populate
+        // several sizes of the dynamic font while the player was opening it.
+        // Traverse the same text paths once. This pass has no controls, texture
+        // draws, pointer events or changes to the live chest selection.
+        bool panelPrepared;
+        System.Action<string, int, bool> preparingText;
+
+        static float PanelScale(float basis, int pixelsX, int pixelsY) =>
+            Mathf.Min(basis, Mathf.Min(pixelsX / 1160f, pixelsY / 790f));
+
+        void MeasureLabel(string value, int pixels, bool bold)
+        {
+            label.fontSize = pixels;
+            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            content.text = value;
+            // Request layout even if the graphics backend culls the offscreen
+            // glyphs. No render target or retained copy of the panel is needed.
+            Vector2 bounds = label.CalcSize(content);
+            label.normal.textColor = Color.clear;
+            label.Draw(new Rect(-bounds.x - 64, -bounds.y - 64, bounds.x, bounds.y),
+                content, false, false, false, false);
+        }
+
+        void PreparePanel(InventorySession session, float panelScale, System.Action<string, int, bool> measure)
+        {
+            if (panelPrepared || panelScale <= 0 || session.Open) return;
+            float savedScale = scale;
+            bool language = Ukrainian;
+            try
+            {
+                scale = panelScale;
+                preparingText = measure;
+                for (int i = 0; i < 2; i++)
+                {
+                    Ukrainian = i == 0;
+                    InventoryPanel(session, 0);
+                }
+                // Other counts and times can be visible on the first real open.
+                measure("0123456789 /", Mathf.RoundToInt(15 * scale), false);
+                measure("0123456789", Mathf.RoundToInt(15 * scale), true);
+                measure("0123456789:", Mathf.RoundToInt(16 * scale), false);
+                panelPrepared = true;
+            }
+            finally
+            {
+                preparingText = null;
+                scale = savedScale;
+                Ukrainian = language;
+            }
+        }
+
         void Slot(InventorySession s, int index, float x, float y, bool interactive = true)
         {
+            if (preparingText != null) return;
             var rect = Area(x, y, 64, 64);
             var e = Event.current;
             bool over = interactive && rect.Contains(e.mousePosition);
@@ -237,7 +309,7 @@ namespace Skifia.Prototypes
 
         void Heading(float x, float y, string text, InventoryState items, int start, string[] labels)
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (preparingText == null && Event.current.type != EventType.Repaint) return;
             Write(Area(x, y, 225, 30), text, 17, Paper, TextAnchor.MiddleLeft, true);
             int used = Occupied(items, start, start + labels.Length - 1);
             Write(Area(x + 200, y, 86, 30), labels[used], 15, Mint, TextAnchor.MiddleRight);
@@ -258,27 +330,34 @@ namespace Skifia.Prototypes
         bool ActionKey(float x, float y, float w, string caption, bool primary = false)
         {
             var r = Area(x, y, w, 36);
-            bool hot = r.Contains(Event.current.mousePosition);
+            bool hot = preparingText == null && r.Contains(Event.current.mousePosition);
             Fill(r, hot ? Mint : primary ? Amber : Steel);
             Write(r, caption, 15, hot || primary ? Ink : Paper, TextAnchor.MiddleCenter, true);
-            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+            return preparingText == null && GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
         void InventoryPanel(InventorySession s, int tick)
         {
-            var e = Event.current;
-            hoverSlot = -1;
-            if (pressedSlot >= 0 && e.type == EventType.MouseDrag &&
-                (e.mousePosition - origin).sqrMagnitude >= 9f * scale * scale) dragging = true;
+            bool preparing = preparingText != null;
+            if (!preparing)
+            {
+                var e = Event.current;
+                hoverSlot = -1;
+                if (pressedSlot >= 0 && e.type == EventType.MouseDrag &&
+                    (e.mousePosition - origin).sqrMagnitude >= 9f * scale * scale) dragging = true;
+            }
             float x = (width - 1112) / 2, y = (height - 758) / 2;
             float left = x + 22, mid = x + 330, right = x + 808;
             Fill(Area(0, 0, width, height), Shade);
             Fill(Area(x, y, 1112, 758), Ink);
             Fill(Area(x, y, 1112, 3), Amber);
-            if (e.type == EventType.Repaint)
+            if (preparing || Event.current.type == EventType.Repaint)
             {
-                if (mark == null) mark = Trident();
-                GUI.DrawTexture(Area(x + 12, y + 9, 56, 56), mark);
+                if (!preparing)
+                {
+                    if (mark == null) mark = Trident();
+                    GUI.DrawTexture(Area(x + 12, y + 9, 56, 56), mark);
+                }
                 Write(Area(x + 72, y + 8, 460, 56), Text("Інвентар", "Inventory"), 30, Paper, TextAnchor.MiddleLeft, true);
                 Write(Area(x + 570, y + 12, 338, 48), InventoryClock(tick), 16, Quiet, TextAnchor.MiddleRight);
             }
@@ -289,7 +368,7 @@ namespace Skifia.Prototypes
 
             Write(Area(left, y + 92, 256, 32), Text("Спорядження", "Equipment"), 17, Paper, TextAnchor.MiddleLeft, true);
             Fill(Area(left, y + 134, 260, 310), Cell);
-            if (e.type == EventType.Repaint)
+            if (!preparing && Event.current.type == EventType.Repaint)
                 GUI.DrawTexture(Area(left + 55, y + 139, 150, 300), art.Survivor(s.Items));
             for (int i = 0; i < 7; i++)
             {
@@ -303,7 +382,7 @@ namespace Skifia.Prototypes
             if (ActionKey(mid + 308, y + 88, 106, Text("Сортувати", "Sort"))) s.SortCarried();
             Grid(s, Main, 24, 6, mid, y + 134);
             Heading(mid, y + 420, Text("Рюкзак", "Backpack"), s.Items, Bag, Storage);
-            if (s.Items.HasPack) Grid(s, Bag, 12, 6, mid, y + 456);
+            if (!preparing && s.Items.HasPack) Grid(s, Bag, 12, 6, mid, y + 456);
             else
             {
                 var empty = Area(mid, y + 456, 414, 134);
@@ -314,10 +393,12 @@ namespace Skifia.Prototypes
             Write(Area(mid, y + 597, 414, 28), Text("Пояс    /    1–6 або коліщатко", "Belt    /    1–6 or mouse wheel"),
                 16, Quiet, TextAnchor.MiddleLeft, true);
             Grid(s, Belt, 6, 6, mid, y + 630);
-            if (s.ChestOpen)
+            if (preparing || s.ChestOpen)
             {
-                Heading(right, y + 92, s.Items.HomeActive ? Text("Домашня скриня", "Home chest")
-                    : Text("Скриня", "Beach chest"), s.Items, Chest, Storage);
+                if (preparing || s.Items.HomeActive)
+                    Heading(right, y + 92, Text("Домашня скриня", "Home chest"), s.Items, Chest, Storage);
+                if (preparing || !s.Items.HomeActive)
+                    Heading(right, y + 92, Text("Скриня", "Beach chest"), s.Items, Chest, Storage);
                 Grid(s, Chest, 12, 4, right, y + 134);
             }
             else
@@ -330,17 +411,17 @@ namespace Skifia.Prototypes
             Fill(Area(right, y + 362, 278, 1), Steel);
             ItemDetail(s, right, y + 376);
             Fill(Area(x, y + 706, 1112, 1), Steel);
-            string message = e.type == EventType.Repaint ? Feedback(s) : null;
+            string message = !preparing && Event.current.type == EventType.Repaint ? Feedback(s) : null;
             Write(Area(left, y + 712, 1068, 38), message ??
                 Text("Перетягніть, щоб перемістити     ·     ПКМ   Розділити навпіл     ·     Shift + клік   Швидка дія",
                      "Drag to move or swap     ·     Right click to split in half     ·     Shift + click for quick action"),
                 16, message == null ? Quiet : Amber, TextAnchor.MiddleCenter, message != null);
-            Pointer(s);
+            if (!preparing) Pointer(s);
         }
 
         void ItemDetail(InventorySession s, float x, float y)
         {
-            int index = s.Highlight;
+            int index = preparingText != null ? -1 : s.Highlight;
             var item = s.Items.Item(index);
             int count = s.Items.Count(index);
             if (count == 0)

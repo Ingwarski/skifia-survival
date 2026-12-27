@@ -76,6 +76,7 @@ def main():
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
             required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
+                        "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
                         "UNITY_B_CYCLES_OK pairs=24 cloth=6", "UNITY_B_FRAMES updates=48 ",
                         "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]

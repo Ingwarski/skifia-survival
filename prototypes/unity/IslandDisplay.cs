@@ -63,7 +63,17 @@ namespace Skifia.Prototypes
                 thumb = new GUIStyle();
             }
             scale = BaseScale;
-            if (browsing) scale = Mathf.Min(scale, Mathf.Min(Screen.width / 1160f, Screen.height / 790f));
+            // Free play alone supplies a session. Wait for a usable GUI skin and
+            // viewport. Use the panel's pixel sizes even when the HUD is wider.
+            if (inventory != null && !panelPrepared && !inventory.Open &&
+                scale > 0 && Event.current.type == EventType.Repaint)
+            {
+                double start = Time.realtimeSinceStartupAsDouble;
+                PreparePanel(inventory, PanelScale(scale, Screen.width, Screen.height), MeasureLabel);
+                double elapsed = (Time.realtimeSinceStartupAsDouble - start) * 1000;
+                Debug.Log(FormattableString.Invariant($"UNITY_B_PANEL_WARM frame={Time.frameCount} ms={elapsed:F2}"));
+            }
+            if (browsing) scale = PanelScale(scale, Screen.width, Screen.height);
             if (scale <= 0f) return;
             width = Screen.width / scale;
             height = Screen.height / scale;
@@ -97,9 +107,9 @@ namespace Skifia.Prototypes
         private Rect Area(float x, float y, float w, float h) => new Rect(
             Mathf.Round(x * scale), Mathf.Round(y * scale), Mathf.Round(w * scale), Mathf.Round(h * scale));
 
-        private static void Fill(Rect rect, Color color)
+        private void Fill(Rect rect, Color color)
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (preparingText != null || Event.current.type != EventType.Repaint) return;
             Color saved = GUI.color;
             GUI.color = color;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
@@ -109,6 +119,11 @@ namespace Skifia.Prototypes
         private void Write(Rect rect, string value, int size, Color color,
             TextAnchor align = TextAnchor.MiddleLeft, bool bold = false)
         {
+            if (preparingText != null)
+            {
+                preparingText(value, Mathf.RoundToInt(size * scale), bold);
+                return;
+            }
             if (Event.current.type != EventType.Repaint) return;
             label.fontSize = Mathf.RoundToInt(size * scale);
             label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
