@@ -78,6 +78,16 @@ The Mac build enables [Unity's Metal display link](https://unity.com/releases/ed
 2. Compare the first-opening block above and an equally framed stationary control. Report complete windows reaching 32.5 ms, their overlap with waits of at least 1000/60 ms, and peak GPU time. In `--first-chest`, compare slow Unity updates with and without pointer writes. The F1 fields `lock_ms` and `visible_ms` measure setters within `cursor_ms`, which includes device reads. Older logs have only the combined time.
 3. Outside timing, check the visible pointer, drag, wheel, mouse close, **E**, **Tab**, **Esc**, radial menu and focus loss. Expect no recapture until resume after focus loss and no camera jump on recapture. Verify 30 FPS, pause and return to 60 FPS vSync. Keep the M1 thermal monitor active.
 
+### Movement and presentation
+
+On `bcd0339`, eight complete one-second Metal windows reached 33 ms before the chest cycles. Four overlapped screenshots. The main westward walk was clean. Only one of seven windows overlapping walking input reached 33 ms, during a position correction. The helper launches and captures make the cause uncertain.
+
+Reserve vegetation lists before walking. Skip empty or fully offscreen ground cover cells and distant non-shadow-casting grove cells outside the view, with room for wind. Keep the original shadows, detail distances, colliders, input and fixed timestep. GitHub checks the view bounds on turns and cell crossings, then tests the standing approach on fresh and restored construction data.
+
+1. Compare both revisions on AC after the [thermal and storage checks](RESOURCE_PLAN.md). Confirm high detail, matching resolution, MetalDisplayLink and 60 FPS vSync as above. Use the same disposable seed 1701 beach start, open doorway and six cloth in the chest. Stand facing west. Enable F1.
+2. Run `tools/b2_walk.py` through one already running controller with guarded walk, look and wait callbacks. Keep focus and heat checks active. Hold still for eight seconds, walk three forward and backward pairs of three seconds each way, then walk west and turn towards the doorway. Keep captures, helper launches and action log writes outside the timed sequence. Check the final standing pose and unchanged save afterwards.
+3. Run `python3 -B tools/check_b2_frames.py evidence/SESSION/b1 --movement`. For each phase report complete windows reaching 32.5 ms, skipped frames, and the maximum including boundary windows separately. Target zero skips and zero slow windows. Keep Metal presentation distinct from Unity update intervals. On the candidate, F1 reports steps, horizontal travel and vegetation CPU time (`grove_ms`) for slow updates. `UNITY_B_MOTION` covers the whole F1 session, including setup. A clean pass covers only this route.
+
 ## Trial boundaries
 
 Every balcony needs a pillar underneath and an edge-connected path to a foundation. Each balcony along the shortest path reduces stability by 6 percentage points. Corners do not connect. Upgrades preserve the load path. The trial supports up to 64 pieces on this plot. Damage, repair, upkeep and decay come later.

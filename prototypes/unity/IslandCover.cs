@@ -8,15 +8,21 @@ namespace Skifia.Prototypes
     public sealed partial class IslandCover
     {
         const int Side = 12, Samples = 432;
-        const float NearRange = 12f, FarRange = 23f;
+        const float NearRange = 12f, FarRange = 23f, RootRadius = 2.1f;
         // Allow for float rounding between the CPU and the vertex shader.
         const float NearLimit = NearRange + .01f, FarLimit = FarRange + .01f;
         enum Kind { Grass, Fern, Bloom, Pebbles, Wrack, Count }
 
         sealed class Batch
         {
-            public readonly List<Matrix4x4> Poses = new List<Matrix4x4>();
-            public readonly List<Vector4> Colors = new List<Vector4>();
+            public readonly List<Matrix4x4> Poses;
+            public readonly List<Vector4> Colors;
+
+            public Batch(int capacity)
+            {
+                Poses = new List<Matrix4x4>(capacity);
+                Colors = new List<Vector4>(capacity);
+            }
         }
 
         // The receiver consumes only the first count entries, before the arrays are reused.
@@ -49,9 +55,14 @@ namespace Skifia.Prototypes
         sealed class Cell
         {
             public readonly Batch[] Batches = new Batch[(int)Kind.Count];
+            public Bounds Envelope;
+            public bool Empty;
             public Cell()
             {
-                for (int i = 0; i < Batches.Length; i++) Batches[i] = new Batch();
+                // A sparse beach cell can be reused in a dense meadow. Avoid
+                // growing and copying both grass lists as the player walks.
+                for (int i = 0; i < Batches.Length; i++)
+                    Batches[i] = new Batch(i == (int)Kind.Grass ? Samples : 0);
             }
         }
 
@@ -138,6 +149,9 @@ namespace Skifia.Prototypes
                 float dz = Mathf.Max(0, Mathf.Abs(position.z + (pair.Key.y + .5f) * Side) - Side * .5f);
                 float d2 = dx * dx + dz * dz;
                 if (d2 >= FarLimit * FarLimit) continue;
+                // This broad test only skips entire cells outside the current
+                // view. All survivors keep the same per-root test and order.
+                if (pair.Value.Empty || !GeometryUtility.TestPlanesAABB(planes, pair.Value.Envelope)) continue;
                 for (int i = 0; i < visible.Length; i++)
                 {
                     Batch batch = pair.Value.Batches[i];
@@ -164,13 +178,14 @@ namespace Skifia.Prototypes
             // blade stretch and world-space gust. Checked on the generated meshes.
             var root = new Vector3(x, y, z);
             for (int i = 0; i < planes.Length; i++)
-                if (planes[i].GetDistanceToPoint(root) < -2.1f) return true;
+                if (planes[i].GetDistanceToPoint(root) < -RootRadius) return true;
             return false;
         }
 
         void Populate(Vector2Int id)
         {
             Cell cell = free.Count > 0 ? free.Pop() : new Cell();
+            cell.Empty = true;
             cells.Add(id, cell);
             foreach (Batch batch in cell.Batches)
             {
@@ -181,6 +196,7 @@ namespace Skifia.Prototypes
                 return;
 
             var rng = new IslandStream(1701 + id.x * 1543 + id.y * 7919);
+            float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
             for (int i = 0; i < Samples; i++)
             {
                 // Three independently jittered candidates per square metre limit
@@ -256,7 +272,15 @@ namespace Skifia.Prototypes
                 tint *= rng.Range(.72f, 1.18f);
                 tint.a = rng.Unit();
                 batch.Colors.Add(tint);
+                bottom = Mathf.Min(bottom, h);
+                top = Mathf.Max(top, h);
             }
+            if (bottom > top) return;
+            cell.Empty = false;
+            cell.Envelope.SetMinMax(new Vector3(id.x * Side, bottom, -(id.y + 1) * Side),
+                                    new Vector3((id.x + 1) * Side, top, -id.y * Side));
+            // Bounds.Expand adds to the diameter. Include a rounding margin at tile seams.
+            cell.Envelope.Expand(2f * (RootRadius + .01f));
         }
 
         static void Blade(PlantMesh mesh, Vector3 root, Vector3 side, Vector3 tip, float light, float tag)

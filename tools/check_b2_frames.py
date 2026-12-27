@@ -9,8 +9,10 @@ from statistics import median
 import sys
 
 if __package__:
+    from . import b2_walk
     from .check_island import unique_object
 else:
+    import b2_walk
     from check_island import unique_object
 
 
@@ -107,8 +109,14 @@ def windows(path, pid, lo, hi, captures, starts):
             require(type(n) is int and n > 0 and peak > 0 and peak <= ms <= n * peak + .001,
                     "Invalid on-glass metrics")
             presented = stats["Presented Frame Stats"]
+            skipped = stats.get("Skipped Frame Stats", {}).get("Frame Count")
+            require(skipped is None or (type(skipped) is int and skipped >= 0),
+                    "Invalid skipped frame count")
+            late = stats.get("On-Glass Present Lateness Stats", {}).get("Max (ms)")
             yield dict(start=a, end=b, start_utc=stats["Start Date"], end_utc=stats["End Date"],
                        intervals=n, ms=ms, max_ms=peak,
+                       skipped_frames=skipped,
+                       on_glass_lateness_max_ms=number(late) if late is not None else None,
                        gpu_max_ms=number(presented["On-GPU Walltime Stats"]["Max (ms)"]),
                        drawable_wait_max_ms=number(presented["Next Drawable Wait Walltime Stats"]["Max (ms)"]),
                        capture=any(x < b and y > a for x, y in captures),
@@ -117,6 +125,11 @@ def windows(path, pid, lo, hi, captures, starts):
 
 
 def summary(rows):
+    def complete_metric(key, aggregate):
+        # Older traces can omit either metric. A partial total or peak would understate the result.
+        values = [w.get(key) for w in rows]
+        return aggregate(values) if values and None not in values else None
+
     n = sum(w["intervals"] for w in rows)
     ms = sum(w["ms"] for w in rows)
     # Metal reports separate maxima. They can belong to different frames in the same window.
@@ -125,6 +138,8 @@ def summary(rows):
     return dict(windows=len(rows), intervals=n, on_glass_s=round(ms / 1000, 4),
                 fps=round(1000 * n / ms, 3) if rows else None,
                 longest_ms=max((w["max_ms"] for w in rows), default=None),
+                skipped_frames=complete_metric("skipped_frames", sum),
+                on_glass_lateness_max_ms=complete_metric("on_glass_lateness_max_ms", max),
                 gpu_max_ms=max((w["gpu_max_ms"] for w in rows), default=None),
                 drawable_wait_max_ms=max((w["drawable_wait_max_ms"] for w in rows), default=None),
                 windows_wait_ge_60hz_refresh=len(waits),
@@ -217,7 +232,7 @@ def chest_timing(log, spans, trace):
                 later_gui_median_ms=median(later) if later else None, metal_window=matching[0], **extra)
 
 
-def check(prefix, revision=None, require_measure=False, *, first_chest=False):
+def check(prefix, revision=None, require_measure=False, *, first_chest=False, movement=False):
     def path(suffix):
         return prefix.parent / (prefix.name + "." + suffix)
 
@@ -233,6 +248,13 @@ def check(prefix, revision=None, require_measure=False, *, first_chest=False):
     require(revision and re.fullmatch("[a-f0-9]{40}", revision) and start["revision"] == revision,
             "Supply a matching full Unity revision via inputs.json or --revision")
     labels, captures, starts, spans, events = actions(path("actions"), epoch(start["utc"]))
+    if movement:
+        require(not first_chest and len(spans) == len(b2_walk.PHASES), "Expected three movement spans")
+        left = next(i for i, (_, event) in enumerate(events) if event == "done label:measure")
+        right = max(i for i, (_, event) in enumerate(events) if event == "done label:endmeasure")
+        b2_walk.validate(list(records(path("actions")))[left:right + 1])
+        require(not any(a < spans[-1][1] + 2 and b > spans[0][0] - 2 for a, b in captures),
+                "Capture too close to movement")
     if path("finish").exists():
         finish, = records(path("finish"))
         require(type(finish["pid"]) is int and finish["pid"] == pid and epoch(finish["utc"]) >= labels[-1],
@@ -254,6 +276,10 @@ def check(prefix, revision=None, require_measure=False, *, first_chest=False):
         require(not any(a < end and b > begin for a, b in captures), "Capture during measurement")
         timed, result = period(begin, end)
         result["inferred_helper_windows"] = sum(w["inferred_helper_start"] for w in timed)
+        if movement:
+            result["phase"] = b2_walk.PHASES[len(measurements)][0]
+            result["slow_windows"] = [dict(w, events=[e for t, e in events if w["start"] <= t < w["end"]])
+                                      for w in timed if w["max_ms"] >= SLOW_WINDOW_MS]
         measurements.append(result)
     gaps = [dict(**w, events=[e for t, e in events if w["start"] <= t < w["end"]])
             for w in full if w["max_ms"] >= 49.5]
@@ -272,10 +298,12 @@ def main():
     parser.add_argument("--require-measure", action="store_true", help="Require a capture-free measure/endmeasure pair")
     parser.add_argument("--first-chest", action="store_true",
                         help="Match the first standing chest cycle in .player.log to a measured Metal window")
+    parser.add_argument("--movement", action="store_true",
+                        help="Check the uninterrupted idle, straight walk and doorway sequence")
     args = parser.parse_args()
     try:
         print(json.dumps(check(args.prefix, args.revision, args.require_measure,
-                               first_chest=args.first_chest), allow_nan=False))
+                               first_chest=args.first_chest, movement=args.movement), allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
         print(f"Invalid B2 evidence. {exc}", file=sys.stderr)
         return 1

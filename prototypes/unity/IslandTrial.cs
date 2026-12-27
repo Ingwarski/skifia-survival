@@ -256,7 +256,9 @@ namespace Skifia.Prototypes
             // Instanced draws must be submitted on every rendered frame, even in the menu.
             outing?.Sites.Draw();
             float seconds = Clock / (float)SharedReplay.TickHz;
+            double groveStart = frames?.Stamp() ?? 0;
             world.Grove.UpdateFocus(world.Walker.Position, seconds, View);
+            frames?.EndGrove(groveStart);
             coast.UpdateView(seconds);
         }
 
@@ -330,6 +332,7 @@ namespace Skifia.Prototypes
             world.Walker.Step(move, !browsing && Held(KeyCode.Space),
                 browsing ? world.Walker.Crouched : controls.Crouch(ctrl || Held(KeyCode.C)),
                 !browsing && controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
+            inventory?.Frames.Step(world.Walker.Speed);
             controls.Advance(world.Walker.Swimming);
             if (trial == null && launchMode == TrialControls.Mode.Free && controls.Tick % SharedReplay.TickHz == 0)
                 UpdatePlayPacing();

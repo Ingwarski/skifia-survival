@@ -148,6 +148,42 @@ namespace Skifia.Prototypes
             Debug.Log("UNITY_B_CYCLES_OK pairs=24 cloth=6");
         }
 
+        // Exercise the approach with the real controller and the solids from
+        // this launch. The batch player exits after the check. Never save a pose.
+        static void CheckApproach(InventorySession session)
+        {
+            var tool = session.Build;
+            var walker = tool.Walker;
+            var items = session.Items;
+            var spawn = walker.Position;
+            void Face(float yaw) =>
+                walker.Look(new Vector2(Mathf.DeltaAngle(walker.YawDeg, yaw), -walker.PitchDeg) * 10f);
+            void Travel(Vector2 axis, int ticks)
+            {
+                // The gap between input commands allows the walker to decelerate.
+                for (int i = 0; i < ticks + 12; ++i)
+                {
+                    walker.Step(i < ticks ? axis : Vector2.zero, false, false, false, null, false);
+                    tool.Stream(true);
+                    Check(tool.Near && !walker.Swimming, "beach plot stayed loaded");
+                }
+            }
+            Face(270);
+            Travel(Vector2.up, 180);
+            var end = walker.Position;
+            Check(spawn.x > 780f && end.x < 780f && Mathf.Abs(spawn.x - end.x - 10.5f) < .3f &&
+                Mathf.Abs(spawn.z - end.z) < .15f, "west walk across cover seam");
+            Face(204);
+            Travel(Vector2.right, 11);
+            Travel(Vector2.up, 28);
+            Face(180);
+            var eye = walker.Camera.transform.position;
+            var target = BuildSite.Origin(-1, 0) + Vector3.up * .34f;
+            Check(walker.Grounded && !walker.Crouched && session.Items == items && !session.Open &&
+                !tool.Aim(new Ray(eye, target - eye), false) && tool.OnChest, "standing approach to doorway");
+            Debug.Log("UNITY_B_WALK_OK west=180 right=11 forward=28 target=Chest");
+        }
+
         internal static void Run(InventorySession session, bool restart)
         {
             var tool = session.Build;
@@ -259,6 +295,7 @@ namespace Skifia.Prototypes
             Check(!items.HomeActive && items.Count(Chest) == 0, "independent storage");
             CheckCursor();
             CheckChestCycles(session);
+            CheckApproach(session);
             Debug.Log("UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked");
             Debug.Log(restart ? "UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6" :
                 "UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1");

@@ -10,8 +10,8 @@ namespace Skifia.Prototypes
     {
         struct Sample
         {
-            public int frame, collections, lockWrites, visibleWrites;
-            public double start, interval, input, gui, cursor, save, lockTime, visibleTime;
+            public int frame, collections, lockWrites, visibleWrites, steps;
+            public double start, interval, input, gui, cursor, save, lockTime, visibleTime, grove, travel;
             public bool opened, closed, home, aimed, low;
             public Part? kind;
             public float distance;
@@ -24,6 +24,8 @@ namespace Skifia.Prototypes
         DateTime epoch;
         double origin, worst;
         int count, total, slow, overflow;
+        int walking, walkingLate, noStep, catchUp;
+        double distance, peakGrove;
         bool active;
 
         internal double Stamp() => active ? Time.realtimeSinceStartupAsDouble : 0;
@@ -57,6 +59,15 @@ namespace Skifia.Prototypes
             worst = Math.Max(worst, current.interval);
             bool late = current.interval >= 25;
             if (late) slow++;
+            if (current.steps == 0) noStep++;
+            if (current.steps > 1) catchUp++;
+            if (current.travel > .001)
+            {
+                walking++;
+                if (late) walkingLate++;
+            }
+            distance += current.travel;
+            peakGrove = Math.Max(peakGrove, current.grove);
             if (!late && !current.aimed && !current.opened && !current.closed && current.save == 0 &&
                 current.lockWrites == 0 && current.visibleWrites == 0) return;
             if (count < samples.Length) samples[count++] = current;
@@ -66,6 +77,20 @@ namespace Skifia.Prototypes
         internal void EndInput()
         {
             if (active) current.input = (Stamp() - origin - current.start) * 1000;
+        }
+
+        // FixedUpdate runs before the next Update. Count the actual controller
+        // steps in that interval, including zero or multiple steps on a frame.
+        internal void Step(float speed)
+        {
+            if (!active) return;
+            current.steps++;
+            current.travel += speed * Movement.Dt;
+        }
+
+        internal void EndGrove(double start)
+        {
+            if (active) current.grove = (Stamp() - start) * 1000;
         }
 
         internal void EndGui(double start)
@@ -128,10 +153,13 @@ namespace Skifia.Prototypes
                     Debug.Log(FormattableString.Invariant($"UNITY_B_AIM frame={s.frame} crouched={s.low} piece={s.kind} distance={s.distance:F2} home={s.home} door={s.door}"));
                 string utc = epoch.AddSeconds(s.start).ToString("O", CultureInfo.InvariantCulture);
                 string panel = s.opened ? "open" : s.closed ? "close" : "none";
-                Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} lock_ms={s.lockTime:F2} visible_ms={s.visibleTime:F2} lock_writes={s.lockWrites} visible_writes={s.visibleWrites} panel={panel}"));
+                Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} lock_ms={s.lockTime:F2} visible_ms={s.visibleTime:F2} lock_writes={s.lockWrites} visible_writes={s.visibleWrites} steps={s.steps} travel_m={s.travel:F4} grove_ms={s.grove:F2} panel={panel}"));
             }
+            Debug.Log(FormattableString.Invariant($"UNITY_B_MOTION moving={walking} moving_over25={walkingLate} no_step={noStep} multiple_steps={catchUp} travel_m={distance:F2} grove_peak_ms={peakGrove:F2}"));
             Debug.Log(FormattableString.Invariant($"UNITY_B_FRAMES updates={total} over25={slow} worst_ms={worst:F2} recorded={count} dropped={overflow}"));
             count = total = slow = overflow = 0;
+            walking = walkingLate = noStep = catchUp = 0;
+            distance = peakGrove = 0;
             worst = 0;
         }
     }

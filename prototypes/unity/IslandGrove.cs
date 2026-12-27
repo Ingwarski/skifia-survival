@@ -23,7 +23,27 @@ namespace Skifia.Prototypes
             public int Tier;
             public readonly List<Matrix4x4> Close = new List<Matrix4x4>();
             public readonly List<Matrix4x4> Ordinary = new List<Matrix4x4>();
+            public Bounds DistantBounds;
             bool[] close;
+
+            public void Prepare()
+            {
+                if (Trees.Count == 0) return;
+                close = new bool[Trees.Count];
+                Close.Capacity = Ordinary.Capacity = Trees.Count;
+            }
+
+            public int TierAt(Vector2 here, int prior)
+            {
+                float d = (here - Centre).magnitude;
+                if (d >= Range + (prior > 0 ? Margin : 0f)) return 0;
+                if (d < Near + (prior == 3 ? Margin : 0f)) return 3;
+                return d < Detail + (prior >= 2 ? Margin : 0f) ? 2 : 1;
+            }
+
+            // Off-screen casters can still shadow the part of the island in view.
+            public bool Visible(int tier, Plane[] planes) =>
+                tier >= 2 || GeometryUtility.TestPlanesAABB(planes, DistantBounds);
 
             // Reserve woody forks for individual nearby trees. A 64 m cell
             // straddling the camera could otherwise promote a whole hillside.
@@ -32,7 +52,6 @@ namespace Skifia.Prototypes
                 Close.Clear();
                 Ordinary.Clear();
                 if (Tier != 3 || Trees.Count == 0) return;
-                if (close == null) close = new bool[Trees.Count];
                 for (int i = 0; i < Trees.Count; i++)
                 {
                     Matrix4x4 m = Trees[i];
@@ -45,6 +64,7 @@ namespace Skifia.Prototypes
 
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
         readonly List<Cell> active = new List<Cell>();
+        readonly Plane[] planes = new Plane[6];
         readonly Mesh detailed, middle, distant, rock, distantRock, hull;
         readonly IslandCover cover;
         readonly Material material;
@@ -66,6 +86,8 @@ namespace Skifia.Prototypes
             hull = Boulder(true);
             Place(root, land, pine, true);
             Place(root, land, boulder, false);
+            active.Capacity = cells.Count;
+            foreach (Cell cell in cells.Values) cell.Prepare();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             material = new Material(Resources.Load<Shader>("Grove")) { enableInstancing = true };
             ScannedRock.Bind(material);
@@ -75,8 +97,23 @@ namespace Skifia.Prototypes
             cover = new IslandCover(land);
         }
 
+        // A cylinder around the mesh encloses every yaw. Grove.shader can
+        // stretch the crown by .12 + .041 * dot(model.xz, seed - .5),
+        // shift its leader and bend it another .18 m in world space.
+        static Vector3 DistantExtent(Bounds bounds, bool tree)
+        {
+            Vector3 lo = bounds.min, hi = bounds.max;
+            float r = new Vector2(Mathf.Max(-lo.x, hi.x), Mathf.Max(-lo.z, hi.z)).magnitude;
+            float h = Mathf.Max(-lo.y, hi.y);
+            // abs(dot) <= sqrt(.5) * r. Stone warp is <= .12 local metres.
+            float width = tree ? r * (1.12f + .030f * r) + .45f : r + .13f;
+            float height = tree ? h + .11f * r + .58f : h + .10f;
+            return new Vector3(width, height, width);
+        }
+
         void Place(Transform root, IslandLandscape land, Vector4[] rows, bool tree)
         {
+            Vector3 extent = DistantExtent((tree ? distant : distantRock).bounds, tree);
             foreach (Vector4 row in rows)
             {
                 var key = new Vector2Int(Mathf.FloorToInt(row.x / Side), Mathf.FloorToInt(row.y / Side));
@@ -88,6 +125,9 @@ namespace Skifia.Prototypes
                 var position = new Vector3(row.x, land.HeightAt(row.x, -row.y), -row.y);
                 Quaternion rotation = Quaternion.AngleAxis(row.z, Vector3.up);
                 Vector3 scale = Vector3.one * (.01f * row.w);
+                var bounds = new Bounds(position, 2f * (extent * scale.x + Vector3.one * .20f));
+                if (cell.Trees.Count + cell.Stones.Count == 0) cell.DistantBounds = bounds;
+                else cell.DistantBounds.Encapsulate(bounds);
                 (tree ? cell.Trees : cell.Stones).Add(Matrix4x4.TRS(position, rotation, scale));
 
                 // Colliders stay resident even when a cell drops out of the draw list.
@@ -120,23 +160,20 @@ namespace Skifia.Prototypes
                 active.Clear();
                 foreach (Cell cell in cells.Values)
                 {
-                    float d = (here - cell.Centre).magnitude;
-                    if (d >= Range + (cell.Tier > 0 ? Margin : 0f))
-                    {
-                        cell.Tier = 0;
-                        continue;
-                    }
-                    if (d < Near + (cell.Tier == 3 ? Margin : 0f)) cell.Tier = 3;
-                    else cell.Tier = d < Detail + (cell.Tier >= 2 ? Margin : 0f) ? 2 : 1;
+                    cell.Tier = cell.TierAt(here, cell.Tier);
+                    if (cell.Tier == 0) continue;
                     cell.SelectPines(here);
                     active.Add(cell);
                 }
             }
             if (material == null) return;
+            // A turn in place changes the frustum even between LOD updates.
+            GeometryUtility.CalculateFrustumPlanes(camera, planes);
             material.SetFloat("_BreezeSeconds", seconds);
             var draw = new RenderParams(material) { receiveShadows = true };
             foreach (Cell cell in active)
             {
+                if (!cell.Visible(cell.Tier, planes)) continue;
                 bool close = cell.Tier >= 2;
                 draw.shadowCastingMode = close ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
                 if (cell.Close.Count > 0)
@@ -149,6 +186,96 @@ namespace Skifia.Prototypes
             }
             cover.UpdateFocus(camera, seconds);
         }
+
+#if UNITY_EDITOR
+        // Run without a graphics device. Use the seed's real transforms and
+        // private tier history so the probe cannot change gameplay hysteresis.
+        public void ProbeVisibility(Camera player)
+        {
+            // Independently bound each generated vertex at shader extremes.
+            // Both seed components are in [0,1] and |gust| <= 1.29.
+            Vector3 Envelope(Mesh mesh, bool pine)
+            {
+                float width = 0, height = 0;
+                foreach (Vector3 p in mesh.vertices)
+                {
+                    float r = new Vector2(p.x, p.z).magnitude;
+                    float dot = .5f * (Mathf.Abs(p.x) + Mathf.Abs(p.z));
+                    width = Mathf.Max(width, pine ? r * (1.12f + .041f * dot) + .31f * Mathf.Sqrt(2f) : r + .12f);
+                    height = Mathf.Max(height, Mathf.Abs(p.y) + (pine ? .05f * r + .082f * dot + .57f : .095f));
+                }
+                return new Vector3(width, height, width);
+            }
+
+            Vector3 tree = Envelope(distant, true), stone = Envelope(distantRock, false);
+            var tiers = new Dictionary<Cell, int>();
+            var previous = new HashSet<Cell>();
+            var view = new GameObject("Grove probe").AddComponent<Camera>();
+            view.enabled = false;
+            int views = 0, drawn = 0, skipped = 0, turns = 0, middleCasters = 0, nearCasters = 0;
+            void Inspect(Vector3 eye, float yaw, bool turn = false)
+            {
+                view.transform.SetPositionAndRotation(eye, Quaternion.Euler(0, yaw, 0));
+                var frustum = GeometryUtility.CalculateFrustumPlanes(view);
+                var here = new Vector2(eye.x, eye.z);
+                var current = new HashSet<Cell>();
+                foreach (Cell cell in cells.Values)
+                {
+                    tiers.TryGetValue(cell, out int prior);
+                    int tier = tiers[cell] = turn ? prior : cell.TierAt(here, prior);
+                    if (tier == 0) continue;
+                    bool show = cell.Visible(tier, frustum);
+                    if (show) { current.Add(cell); drawn++; }
+                    else skipped++;
+                    if (tier >= 2)
+                    {
+                        if (!show) throw new System.InvalidOperationException("Culled a grove shadow caster");
+                        if (!GeometryUtility.TestPlanesAABB(frustum, cell.DistantBounds))
+                        {
+                            if (tier == 2) middleCasters++;
+                            else nearCasters++;
+                        }
+                        continue;
+                    }
+                    void Check(Matrix4x4 pose, Vector3 extent, float gust)
+                    {
+                        Vector3 radius = extent * pose.m11 + Vector3.one * gust;
+                        var box = new Bounds(pose.GetColumn(3), 2f * radius);
+                        if (!cell.DistantBounds.Contains(box.min) || !cell.DistantBounds.Contains(box.max) ||
+                            (!show && GeometryUtility.TestPlanesAABB(frustum, box)))
+                            throw new System.InvalidOperationException("Lost a distant grove silhouette");
+                    }
+                    foreach (var pose in cell.Trees) Check(pose, tree, (.086f + .052f) * 1.29f);
+                    foreach (var pose in cell.Stones) Check(pose, stone, 0f);
+                }
+                if (turn && current.SetEquals(previous))
+                    throw new System.InvalidOperationException("Stale grove frustum on turn");
+                if (turn) turns++;
+                previous = current;
+                views++;
+            }
+
+            try
+            {
+                view.fieldOfView = player.fieldOfView;
+                view.nearClipPlane = player.nearClipPlane;
+                view.farClipPlane = player.farClipPlane;
+                view.aspect = 1.6f;
+                Vector3 beach = player.transform.position;
+                Inspect(beach, 270);
+                Inspect(beach, 90, true);
+                // Cross the 640 m cell edge by more than the 4 m focus step.
+                Inspect(new Vector3(637, 20, -1188), 0);
+                Inspect(new Vector3(643, 20, -1188), 0);
+                Inspect(new Vector3(643, 20, -1188), 180, true);
+                if (skipped == 0 || middleCasters == 0 || nearCasters == 0)
+                    throw new System.InvalidOperationException("Missing grove visibility coverage");
+                Debug.Log($"GROVE_VISIBILITY_OK views={views} turns={turns} kept={drawn} skipped={skipped} " +
+                    $"offscreen_middle={middleCasters} offscreen_near={nearCasters}");
+            }
+            finally { Object.DestroyImmediate(view.gameObject); }
+        }
+#endif
 
         static Color Shade(Color paint, float value) =>
             new Color(paint.r * value, paint.g * value, paint.b * value, paint.a);

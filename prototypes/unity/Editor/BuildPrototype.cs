@@ -203,6 +203,7 @@ namespace Skifia.Prototypes
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = new IslandWorld(new GameObject("Probe").transform);
+            world.Grove.ProbeVisibility(world.Walker.Camera);
             IslandProbe.Run(world.Land, world.Grove, world.Walker, world.Replay);
             IslandCover.Probe(world.Land);
 

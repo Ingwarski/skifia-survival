@@ -39,9 +39,9 @@
       "redistribution": "Credit author and project, link project and license, indicate changes.",
       "materials": ["Fissured bark", "Wind-animated needles"],
       "dimensions": "Trunk from −0.7 to 13.1 m, leader reaches 13.68 m before 80–120% uniform scale.",
-      "lod": "Partition 64 m cells within 80 m. Close trees enter at 32 m and leave at 42 m. Use 825, 441 and 150 sprays per tree in close, middle and distant tiers. The latter two extend to 130 and 840 m with 16 m margins. The first two tiers cast shadows.",
+      "lod": "Partition 64 m cells within 80 m. Close trees enter at 32 m and leave at 42 m. Use 825, 441 and 150 sprays per tree in close, middle and distant tiers. The latter two extend to 130 and 840 m with 16 m margins. The first two tiers cast shadows and remain submitted even outside the camera. Skip distant cells only when the entire wind-expanded bound lies outside the view.",
       "collision": "Resident upright trunk capsule with rounded ends, radius 0.22 m, total height 9.2 m and centre 3.9 m above the base before scaling. Foliage has no collider.",
-      "estimates": {"instances": 1800, "triangles_per_near_instance": 6108, "triangles_per_middle_instance": 2568, "triangles_per_far_instance": 360, "shared_vertices": [7518, 3235, 635], "uv_bytes_all_meshes": 91104, "sprig_bytes_with_mips": 1398100, "matrix_bytes": 115200, "partition_matrix_bytes_max": 115200, "partition_flags_max": 1800},
+      "estimates": {"instances": 1800, "triangles_per_near_instance": 6108, "triangles_per_middle_instance": 2568, "triangles_per_far_instance": 360, "shared_vertices": [7518, 3235, 635], "uv_bytes_all_meshes": 91104, "sprig_bytes_with_mips": 1398100, "matrix_bytes": 115200, "partition_matrix_bytes_max": 230400, "shared_bounds_bytes_per_cell": 24, "partition_flags_max": 1800},
       "measured_runtime_bytes": null
     },
     {
@@ -54,7 +54,7 @@
       "redistribution": "The project license covers original procedural content only. Scanned geometry and albedo retain the CC0 dedication listed in the scan register.",
       "materials": ["Layered stone", "Mineral flecks", "Lichen"],
       "dimensions": "Near mesh approximately 2.99 × 2.60 × 2.32 m before 70–130% uniform scaling.",
-      "lod": "Use the scan in the first two pine tiers, then the shared procedural shell through 840 m. Visual changes never modify the resident contact hull.",
+      "lod": "Use the scan in the first two pine tiers, then the shared procedural shell through 840 m. Distant rocks share the pine cell visibility test. Visual changes never modify the resident contact hull.",
       "collision": "Resident convex MeshColliders share a reduced mesh of 4 rings of 8 vertices and both poles.",
       "estimates": {"instances": 240, "triangles_per_near_instance": 4784, "triangles_per_far_instance": 224, "collision_input_vertices": 34, "matrix_bytes": 15360, "scan_input_bytes": 1132819},
       "measured_runtime_bytes": null
@@ -129,9 +129,9 @@
       "redistribution": "Credit author and project, link project and license, indicate changes.",
       "materials": ["Grass", "Fern", "Meadow blossoms", "Pebbles", "Tide debris"],
       "dimensions": "Six shared meshes including plants about 0.10–0.54 m high before scaling.",
-      "lod": "25 pooled 12 m cells, 432 candidates per cell. Short blades fade to 12 m. All cover fades out at 23 m and casts no shadows. The camera rejects fully faded and offscreen roots before instancing, allowing 2.1 m for tilted plants and wind. Six reusable buffers pair each transform with its original tint.",
+      "lod": "25 pooled 12 m cells, 432 candidates per cell. Short blades fade to 12 m. All cover fades out at 23 m and casts no shadows. The camera skips empty cells and cells entirely outside the view, then rejects fully faded and offscreen roots before instancing, allowing 2.1 m for tilted plants and wind. Six reusable buffers pair each transform with its original tint.",
       "collision": "Decorative only. Terrain contact stays unchanged.",
-      "estimates": {"triangles_per_mesh": [144, 72, 224, 126, 54, 18], "maximum_instances": 10800, "maximum_instance_bytes": 864000, "draw_buffer_bytes": 207360},
+      "estimates": {"triangles_per_mesh": [144, 72, 224, 126, 54, 18], "maximum_instances": 10800, "maximum_instance_bytes": 864000, "reserved_grass_bytes": 864000, "cell_bounds_bytes": 600, "draw_buffer_bytes": 207360},
       "measured_runtime_bytes": null
     },
     {

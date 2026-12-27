@@ -94,6 +94,7 @@ def main():
                         "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
                         "UNITY_B_CYCLES_OK pairs=24 cloth=6", "UNITY_B_FRAMES updates=48 ",
                         "UNITY_B_CURSOR_OK captures=12",
+                        "UNITY_B_WALK_OK west=180 right=11 forward=28 target=Chest",
                         "UNITY_BUILD_AIM_OK self=ignored stances=2 occlusion=solid reach=checked"]
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
             transitions_ok = valid_chest_cycles(frames)
