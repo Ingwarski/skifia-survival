@@ -12,7 +12,7 @@ Launch **Skifia-Unity-B.app** without arguments on seed 1701. Recovery is availa
 | --- | --- |
 | **J** / **Shift+J** | Place a sleeping bag / bed on clear, dry ground outside the building plot. Repeat to move that one spot. Placement is free in this trial. |
 | **1–6**, then **K** | Select a belt slot. Close panels, put building tools away and hold **K** for 1.5 seconds to trigger a test death. Release early to cancel. |
-| **Ctrl** / **Space** | Dive / surface. Keeping your eyes underwater for 20 continuous seconds causes drowning. Surfacing restores your breath. |
+| **Ctrl** / **Space** | Dive / surface. Keeping your eyes underwater for 40 continuous seconds causes drowning. Surfacing restores your breath. |
 | **1**, **2**, **3** after death | Choose a random spot on the starting beach, your sleeping bag or your bed if available. Each life starts with a new stone hatchet and torch. **Esc** pauses here. |
 | **G**, **↑** / **↓** | Open the map and scroll through death sites. Follow the bearing and distance to each drop and check the time remaining. **G** or **Esc** closes the map. Press **Esc** in the world to pause. |
 | **E** | Aim within 2.5 m and tap to collect either drop. Dive for loose items at depths of 2 m or more. |

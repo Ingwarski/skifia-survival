@@ -129,6 +129,7 @@ namespace Skifia.Prototypes
 
         void Show(bool chest)
         {
+            Recovery?.ClearInput();
             Build.Cancel();
             Open = true;
             ChestOpen = chest;
@@ -266,13 +267,13 @@ namespace Skifia.Prototypes
             if (Build.Radial) return Build.InputFrame(view, diagnose);
             if (Cursor.lockState != CursorLockMode.Locked)
             {
+                Recovery?.ClearInput();
                 pressed = Target = -1;
                 Build.ClearAim();
                 return false;
             }
             if (Input.GetKeyDown(KeyCode.Tab))
             {
-                Recovery?.ClearInput();
                 Show(false);
                 return true;
             }

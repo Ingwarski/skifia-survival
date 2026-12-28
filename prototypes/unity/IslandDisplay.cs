@@ -81,7 +81,7 @@ namespace Skifia.Prototypes
             if (scale <= 0f) return;
             width = Screen.width / scale;
             height = Screen.height / scale;
-            if (menuOpen) Menu(tick, guided, atStart, ended);
+            if (menuOpen) Menu(tick, guided, atStart, ended, recovery);
             else if (recovering) RecoveryPanel(inventory, recovery, walker);
             else if (browsing) InventoryPanel(inventory, tick);
             else if (picking) Construction(inventory.Build, inventory.Items);
@@ -229,7 +229,7 @@ namespace Skifia.Prototypes
             Write(Area(40, y, w + 2, h), value, size, color);
         }
 
-        private void Menu(int tick, bool guided, bool atStart, bool ended)
+        private void Menu(int tick, bool guided, bool atStart, bool ended, RecoverySession recovery)
         {
             if (mark == null) mark = Trident();
             float x = (width - 620) / 2, h = ended ? 196 : 600, y = (height - h) / 2;
@@ -241,7 +241,12 @@ namespace Skifia.Prototypes
             string title = ended
                 ? Text("Минуло 15 хвилин. Дайте Mac охолонути.", "15 minutes complete. Let the Mac cool.")
                 : Text("Пауза   /   Острів 1701", "Paused   /   Island 1701");
-            Write(Area(x + 110, y + 63, 480, 28), title, 19, Amber);
+            if (recovery?.SavePending == true)
+            {
+                if (Button(x + 108, y + 56, 480, Text("Час не збережено. Спробувати ще раз",
+                    "Timer not saved. Retry save"), true)) recovery.Suspend();
+            }
+            else Write(Area(x + 110, y + 63, 480, 28), title, 19, Amber);
             x += 32;
             if (!ended)
             {

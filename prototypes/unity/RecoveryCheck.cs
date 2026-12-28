@@ -70,7 +70,7 @@ namespace Skifia.Prototypes
                 Check(session.Publish(kit) && kit.Item(Belt + 1) == ItemId.Torch, "torch in hand");
                 Surface();
                 Dive();
-                for (int i = 1; i < 20 * SharedReplay.TickHz; i++) recovery.Step();
+                for (int i = 1; i < 40 * SharedReplay.TickHz; i++) recovery.Step();
                 Check(!session.Items.Dead && recovery.Air > 0, "breath before final tick");
                 recovery.Step();
                 Check(session.Items.Dead && session.Items.Deaths.Count == 1 && LoadTrial(path).Dead,
@@ -112,16 +112,55 @@ namespace Skifia.Prototypes
                 Check(session.Items.Deaths[0].RemainingTicks == 13 * Minute && !other.Water &&
                     other.HeldCount == 0 && other.RemainingTicks == 30 * Minute, "independent clocks");
                 Check(recovery.Respawn(3), "bed spawn");
-                recovery.Advance(13 * Minute);
+                // Simulate an unreadable write destination at expiry. Only the
+                // disposable batch snapshot is involved. Keep a second timer live.
+                byte[] beforeExpiry = File.ReadAllBytes(path);
+                try
+                {
+                    File.WriteAllBytes(path, new byte[] { 0 });
+                    recovery.Advance(13 * Minute);
+                    Check(recovery.SavePending && new FileInfo(path).Length == 1 &&
+                        session.Items.Deaths.Count == 1 && session.Items.Deaths[0].RemainingTicks == 17 * Minute,
+                        "expiry write refused");
+                }
+                finally { File.WriteAllBytes(path, beforeExpiry); }
+                recovery.Advance(5 * SharedReplay.TickHz);
                 var saved = LoadTrial(path);
-                Check(saved.Deaths.Count == 1 && saved.Deaths[0].Id == other.Id &&
-                    saved.Deaths[0].RemainingTicks == 17 * Minute, "expire only torch");
+                Check(!recovery.SavePending && saved.Deaths.Count == 1 && saved.Deaths[0].Id == other.Id &&
+                    saved.Deaths[0].RemainingTicks == 17 * Minute - 5 * SharedReplay.TickHz, "retry expiry save");
                 Beach();
                 walker.Respawn(At(other.Pack) + Vector3.up * .05f, 0, -85);
                 Move();
                 Check(Aim(other.Pack, false, true) && session.Items.Deaths.Count == 0, "collect land pack");
                 Check(recovery.Die() && recovery.Respawn(1), "beach respawn");
                 Debug.Log("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3");
+
+                // At the lowest seabed, spend several seconds aiming before
+                // pickup. Couple oxygen to every movement tick on the round trip.
+                var deep = new Vector3(93.75f, -1.3f, -93.75f);
+                walker.Respawn(deep, 0, -6);
+                session.Build.Stream(true);
+                Move();
+                Check(recovery.Die(), "deep water drop");
+                var bottom = session.Items.Deaths[session.Items.Deaths.Count - 1];
+                Check(bottom.Water && bottom.Loose.Y < -31.4f && bottom.Held == ItemId.StoneTool &&
+                    recovery.Respawn(2), "deep seabed");
+                walker.Respawn(deep, 0, -6);
+                session.Build.Stream(true);
+                for (int i = 0; i < 22 * SharedReplay.TickHz; i++)
+                {
+                    Move(true);
+                    recovery.Step();
+                }
+                Check(recovery.Underwater && Aim(bottom.Loose, true, true), "collect from deepest seabed");
+                for (int i = 0; i < 14 * SharedReplay.TickHz && recovery.Underwater; i++)
+                {
+                    walker.Step(Vector2.zero, true, false, false, null, false);
+                    recovery.Step();
+                }
+                Check(!session.Items.Dead && !recovery.Underwater && recovery.Air == 1f &&
+                    session.Items.Deaths[session.Items.Deaths.Count - 1].HeldCount == 0, "resurface with tool");
+                Debug.Log("UNITY_B3_DIVE_OK depth=31.5 tool=returned air=full retry=5");
             }
 
             Beach();

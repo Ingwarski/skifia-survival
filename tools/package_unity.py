@@ -105,6 +105,7 @@ def main():
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
             else:
                 required.append("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3")
+                required.append("UNITY_B3_DIVE_OK depth=31.5 tool=returned air=full retry=5")
                 required.append("UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6")
             if (run.returncode or not transitions_ok or any(item not in trace for item in required) or
                     "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or

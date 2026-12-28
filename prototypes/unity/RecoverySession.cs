@@ -7,7 +7,8 @@ namespace Skifia.Prototypes
     // deadlines cross the same file boundary as the player's new possessions.
     internal sealed class RecoverySession : IDisposable
     {
-        const int Hz = SharedReplay.TickHz, BreathTicks = 20 * Hz, AutoSave = 300 * Hz;
+        // Allow the return trip to the 31.5 m seabed plus time to aim and collect.
+        const int Hz = SharedReplay.TickHz, BreathTicks = 40 * Hz, AutoSave = 300 * Hz;
         readonly InventorySession owner;
         readonly RecoveryArt art;
         internal readonly RecoveryWorld Terrain;
@@ -44,7 +45,21 @@ namespace Skifia.Prototypes
             return false;
         }
 
-        internal void Saved() => unsaved = 0;
+        internal bool SavePending { get; private set; }
+
+        internal void Saved()
+        {
+            unsaved = retry = 0;
+            SavePending = false;
+        }
+
+        void Checkpoint()
+        {
+            if (Save(Items)) return;
+            SavePending = true;
+            retry = 5 * Hz;
+        }
+
         bool Save(InventoryState next)
         {
             if (owner.Publish(next)) return true;
@@ -61,7 +76,7 @@ namespace Skifia.Prototypes
         {
             ClearInput();
             MapOpen = false;
-            if (unsaved != 0) Save(Items);
+            if (unsaved != 0) Checkpoint();
         }
 
         internal void Draw(float seconds) => art.Draw(Items, World.Walker.Camera.transform.position, seconds);
@@ -78,13 +93,12 @@ namespace Skifia.Prototypes
                 {
                     Aiming = false;
                     Notice("Час на повернення речей минув", "A recovery deadline expired");
-                    if (!Save(Items)) retry = 5 * Hz;
+                    Checkpoint();
                     return;
                 }
             }
             retry = Math.Max(0, retry - ticks);
-            if (retry == 0 && (unsaved >= AutoSave || (unsaved != 0 && Items.Deaths.Count == 0)))
-                if (!Save(Items)) retry = 5 * Hz;
+            if (retry == 0 && (SavePending || unsaved >= AutoSave)) Checkpoint();
         }
 
         internal void Step()
