@@ -35,6 +35,9 @@ namespace Skifia.Prototypes
         {
             art.Dispose();
             InventoryArt.Release(mark);
+            InventoryArt.Release(islandChart);
+            islandChart = null;
+            newestPin = null;
             mark = null;
         }
 
@@ -185,6 +188,7 @@ namespace Skifia.Prototypes
             Fill(title, Shade);
             Write(title, NameOf(s.Items.Item(belt)), 15, Paper, TextAnchor.MiddleCenter, true);
 
+            if (s.Recovery != null && RecoveryPrompt(s)) return;
             string tip = Feedback(s);
             if (tip == null && s.Target >= Chest)
             {
@@ -363,6 +367,7 @@ namespace Skifia.Prototypes
             }
             if (ActionKey(x + 930, y + 18, 160, Text("Закрити    Esc", "Close    Esc"))) { s.Close(); return; }
             Fill(Area(x, y + 72, 1112, 1), Steel);
+            if (!preparing && s.Recovery?.Underwater == true) AirMeter(s.Recovery, x + 330, y + 21);
             Fill(Area(mid - 24, y + 96, 1, 568), Steel);
             Fill(Area(right - 32, y + 96, 1, 568), Steel);
 

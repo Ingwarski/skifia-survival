@@ -1,0 +1,139 @@
+using System;
+using System.IO;
+using UnityEngine;
+using static Skifia.Prototypes.InventoryState;
+
+namespace Skifia.Prototypes
+{
+    // Exported Mac player, two separate processes. Only the batch sandbox is
+    // touched. Jump to test positions and advance fixed ticks without a wall wait.
+    internal static class RecoveryCheck
+    {
+        const int Minute = SharedReplay.TickHz * 60;
+        static void Check(bool ok, string label)
+        {
+            if (!ok) throw new InvalidOperationException("Recovery probe: " + label);
+        }
+
+        static Vector3 At(RecoveryPoint p) => new Vector3(p.X, p.Y, p.Z);
+
+        internal static void Run(Transform parent, IslandWorld world, InventorySession previous,
+            string folder, bool restart)
+        {
+            string legacy = Path.Combine(folder, "session.v2");
+            string path = Path.ChangeExtension(legacy, ".v3");
+            byte[] original = File.ReadAllBytes(legacy);
+            previous.SetActive(false);
+            var session = new InventorySession(parent, world, path);
+            var recovery = session.Recovery;
+            var walker = world.Walker;
+            Check(recovery != null && session.Items.Plan.Pieces.Count == 8, "load B2 construction");
+            var terrain = recovery.Terrain;
+            Check(terrain.Harbour(out Vector3 sea), "clear water south of jetty");
+
+            void Move(bool dive = false) =>
+                walker.Step(Vector2.zero, false, false, false, null, false, dive);
+            void Beach()
+            {
+                walker.Respawn(new Vector3(786, world.Land.HeightAt(786, -1280) + .05f, -1280), 0, -6);
+                session.Build.Stream(true);
+                for (int i = 0; i < 15; i++) Move();
+                Check(walker.Grounded && !walker.Swimming && session.Build.Near, "dry start");
+            }
+            void Surface()
+            {
+                walker.Respawn(sea, 0, -6);
+                session.Build.Stream(true);
+                Move();
+                Check(walker.Swimming && !recovery.Underwater && !session.Build.Near, "surface");
+            }
+            void Dive()
+            {
+                for (int i = 0; i < 100; i++) Move(true);
+                Check(recovery.Underwater, "dive");
+            }
+            bool Aim(RecoveryPoint point, bool loose, bool take)
+            {
+                var view = walker.Camera;
+                view.transform.rotation = Quaternion.LookRotation(
+                    At(point) + Vector3.up * (loose ? .1f : .24f) - view.transform.position, Vector3.right);
+                return recovery.Target(view, take);
+            }
+
+            if (!restart)
+            {
+                Beach();
+                Check(recovery.SetRest(false) && recovery.SetRest(true), "place roll and bed");
+                var kit = session.Items.Copy();
+                Check(kit.HasPack && kit.Count(Bag) == 5 && kit.Move(Chest + 1, Gear, 1) == 1, "gear");
+                kit.Selected = 1;
+                Check(session.Publish(kit) && kit.Item(Belt + 1) == ItemId.Torch, "torch in hand");
+                Surface();
+                Dive();
+                for (int i = 1; i < 20 * SharedReplay.TickHz; i++) recovery.Step();
+                Check(!session.Items.Dead && recovery.Air > 0, "breath before final tick");
+                recovery.Step();
+                Check(session.Items.Dead && session.Items.Deaths.Count == 1 && LoadTrial(path).Dead,
+                    "save on drowning");
+                var drop = session.Items.Deaths[0];
+                Check(drop.Water && drop.Pack.Y == 0 && drop.Loose.Y < -4f &&
+                    drop.Held == ItemId.Torch && drop.HeldCount == 1 && drop.Count(ItemId.Torch) == 0 &&
+                    drop.Count(ItemId.Cap) == 1 && drop.Count(ItemId.Pack) == 1 && drop.Count(ItemId.Scrap) == 5,
+                    "split water drops");
+                Check(recovery.Respawn(2) && session.Items.Count(Belt + 1) == 1, "roll spawn");
+                recovery.Advance(12 * Minute);
+                Surface();
+                Check(Aim(drop.Pack, false, true) && session.Items.HasPack && session.Items.Item(Gear) == ItemId.Cap,
+                    "retrieve floating pack");
+                Check(session.Items.Deaths[0].PackCount == 0 && !Aim(drop.Loose, true, true), "torch out of reach");
+                recovery.Suspend();
+                var saved = LoadTrial(path);
+                Check(saved.Deaths[0].RemainingTicks == 18 * Minute && saved.Deaths[0].Held == ItemId.Torch,
+                    "water deadline");
+                Debug.Log("UNITY_B3_HARBOUR_OK drowned=1 pack=returned torch=seabed minutes=18");
+            }
+            else
+            {
+                var first = session.Items.Deaths[0];
+                Check(session.Items.Deaths.Count == 1 && session.Items.Roll.HasValue && session.Items.Bed.HasValue &&
+                    first.RemainingTicks == 18 * Minute && first.PackCount == 0 && first.Held == ItemId.Torch,
+                    "restart without offline time");
+                Surface();
+                Dive();
+                Aim(first.Loose, true, false);
+                Check(recovery.Aiming && recovery.Loose && recovery.TargetId == first.Id &&
+                    session.Items.Copy().Recover(first.Id, true) == 1, "sunken torch reachable");
+                recovery.Advance(5 * Minute);
+                Beach();
+                var kit = session.Items.Copy();
+                kit.Selected = 5;
+                Check(kit.Count(Belt + 5) == 0 && session.Publish(kit) && recovery.Die(), "empty hand land death");
+                var other = session.Items.Deaths[1];
+                Check(session.Items.Deaths[0].RemainingTicks == 13 * Minute && !other.Water &&
+                    other.HeldCount == 0 && other.RemainingTicks == 30 * Minute, "independent clocks");
+                Check(recovery.Respawn(3), "bed spawn");
+                recovery.Advance(13 * Minute);
+                var saved = LoadTrial(path);
+                Check(saved.Deaths.Count == 1 && saved.Deaths[0].Id == other.Id &&
+                    saved.Deaths[0].RemainingTicks == 17 * Minute, "expire only torch");
+                Beach();
+                walker.Respawn(At(other.Pack) + Vector3.up * .05f, 0, -85);
+                Move();
+                Check(Aim(other.Pack, false, true) && session.Items.Deaths.Count == 0, "collect land pack");
+                Check(recovery.Die() && recovery.Respawn(1), "beach respawn");
+                Debug.Log("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3");
+            }
+
+            Beach();
+            var home = session.Items.Copy();
+            home.UseHome(true);
+            Check(home.Count(Chest) == 6 && home.Item(Chest) == ItemId.Cloth &&
+                home.Plan.Pieces.Count == 8 && home.Plan.Pieces[5].Open, "storage unchanged");
+            Check(Convert.ToBase64String(File.ReadAllBytes(legacy)) == Convert.ToBase64String(original),
+                "legacy snapshot changed");
+            recovery.Dispose();
+            session.Build.Dispose();
+            Debug.Log("UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact");
+        }
+    }
+}

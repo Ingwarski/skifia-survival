@@ -56,8 +56,9 @@ namespace Skifia.Prototypes
             }
             if (standalone && mode == TrialControls.Mode.Free)
             {
-                string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v2");
+                string file = System.IO.Path.Combine(Application.persistentDataPath, "InventoryTrial", "seed-1701.v3");
                 inventory = new InventorySession(transform, world, file) { OnClose = Capture };
+                if (inventory.Recovery != null) inventory.Recovery.OnRespawn = controls.ResetStance;
                 hud.PrepareBuildDisplay();
                 hud.PrepareInventoryDisplay(inventory.Items);
             }
@@ -190,7 +191,11 @@ namespace Skifia.Prototypes
                 StopMeasurement("interrupted");
                 return;
             }
-            if (value) inventory?.Close(false);
+            if (value)
+            {
+                inventory?.Recovery?.Suspend();
+                inventory?.Close(false);
+            }
             controls.Pause(value);
             bool stopped = controls.Paused;
             Time.timeScale = stopped ? 0f : 1f;
@@ -259,6 +264,8 @@ namespace Skifia.Prototypes
             double groveStart = frames?.Stamp() ?? 0;
             world.Grove.UpdateFocus(world.Walker.Position, seconds, View);
             frames?.EndGrove(groveStart);
+            if (!controls.Guided && trial == null && outing == null)
+                inventory?.Recovery?.Draw(seconds);
             coast.UpdateView(seconds);
         }
 
@@ -325,14 +332,19 @@ namespace Skifia.Prototypes
                 if (outing.Ended) Pause(true);
                 return;
             }
-            bool browsing = inventory != null && (inventory.Open || inventory.Build.Radial);
+            var recovery = trial == null && !controls.Guided ? inventory?.Recovery : null;
+            bool browsing = inventory != null && (inventory.Open || inventory.Build.Radial || recovery?.MapOpen == true);
             bool ctrl = !browsing && (Held(KeyCode.LeftControl) || Held(KeyCode.RightControl));
             var move = browsing ? Vector2.zero : new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
             SharedReplay.Frame? guide = controls.Guided ? world.Replay.Sample(controls.GuideTick) : null;
-            world.Walker.Step(move, !browsing && Held(KeyCode.Space),
-                browsing ? world.Walker.Crouched : controls.Crouch(ctrl || Held(KeyCode.C)),
-                !browsing && controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
-            inventory?.Frames.Step(world.Walker.Speed);
+            if (inventory?.Items.Dead != true)
+            {
+                world.Walker.Step(move, !browsing && Held(KeyCode.Space),
+                    browsing ? world.Walker.Crouched : controls.Crouch(ctrl || Held(KeyCode.C)),
+                    !browsing && controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
+                inventory?.Frames.Step(world.Walker.Speed);
+            }
+            recovery?.Step();
             controls.Advance(world.Walker.Swimming);
             if (trial == null && launchMode == TrialControls.Mode.Free && controls.Tick % SharedReplay.TickHz == 0)
                 UpdatePlayPacing();
@@ -364,8 +376,11 @@ namespace Skifia.Prototypes
             if (controls.Ended) Pause(true);
         }
 
+        void OnApplicationQuit() => inventory?.Recovery?.Suspend();
+
         void OnDestroy()
         {
+            inventory?.Recovery?.Dispose();
             inventory?.Frames.Flush();
             inventory?.Build.Dispose();
             hud.DisposeBuildDisplay();

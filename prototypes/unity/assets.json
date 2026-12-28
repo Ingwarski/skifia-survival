@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "sky_register": "../sky/manifest.json",
   "alpine_register": "../alpine/manifest.json",
   "scan_register": "../scans/manifest.json",
@@ -147,6 +147,24 @@
       "lod": "One interface texture without mipmaps. No world geometry.",
       "collision": "None",
       "estimates": {"rgba8_base_bytes_at_128": 65536},
+      "measured_runtime_bytes": null
+    }
+  ],
+  "prototype_b_assets": [
+    {
+      "id": "recovery_and_rest",
+      "stage": "B3",
+      "status": "prototype",
+      "author": "Ingwarski, Скіфія",
+      "provenance": "Original procedural rucksack, stone hatchet, spent torch, split wood, shale, linen, scrap, bundled clothing, quilted sleeping bag and plank cot. The palette follows the project's beach props and inventory icons. No imported geometry or textures.",
+      "files": ["RecoveryArt.cs"],
+      "license": "CC-BY-4.0",
+      "redistribution": "Credit author and project, link project and license, indicate changes.",
+      "materials": ["One URP Lit material with a shared mipmapped 256 × 256 RGBA32 atlas of canvas, wood, cord, stone and metal"],
+      "dimensions": "Metres, width × depth × height. Pack about 0.54 × 0.39 × 0.56. Loose items up to 0.64 long. Bag 0.81 × 1.94 × 0.21. Cot 0.93 × 1.94 × 0.65. Sleeping gear lies along world Z.",
+      "lod": "One mesh per design. Submit each present pack and resting place within 48 m and loose items within 24 m. Omit all others. Tilt grounded props with the terrain. Only water packs bob, driven by the active clock. Skip graphics on null devices.",
+      "collision": "None. RecoveryWorld tests surfaces, occlusion and reach separately. The floating pose leaves the saved surface target fixed.",
+      "estimates": {"shared_meshes": 10, "shared_vertices": 8240, "triangles_per_mesh": [972, 360, 420, 300, 180, 300, 96, 300, 1032, 420], "mesh_bytes_with_uint16_indices": 289960, "atlas_bytes_with_mips": 349524, "additional_lights": 0},
       "measured_runtime_bytes": null
     }
   ]

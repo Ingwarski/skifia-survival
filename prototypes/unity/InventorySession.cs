@@ -47,6 +47,7 @@ namespace Skifia.Prototypes
         public enum Result { None, Moved, Split, Sorted, Blocked, PackFull, SaveFailed, LoadFailed }
         public InventoryState Items { get; private set; }
         public BuildSession Build { get; }
+        internal RecoverySession Recovery { get; }
         internal readonly InteractionFrames Frames = new InteractionFrames();
         internal PlayCursor Pointer = PlayCursor.Live;
         public bool Open { get; private set; }
@@ -86,6 +87,8 @@ namespace Skifia.Prototypes
             supplies = new BeachSupplies(parent, world);
             supplies.Refresh(Items, false);
             Build = new BuildSession(this, parent, world);
+            if (!locked && Path.GetExtension(file) == ".v3")
+                Recovery = new RecoverySession(this, parent, world);
         }
 
         static bool StorageError(Exception ex) => ex is IOException || ex is InvalidDataException ||
@@ -94,7 +97,11 @@ namespace Skifia.Prototypes
         public void SetActive(bool value)
         {
             if (active == value) return;
-            if (!value) Close(false);
+            if (!value)
+            {
+                Recovery?.Suspend();
+                Close(false);
+            }
             supplies.SetActive(value);
             Build.Stream(value);
             active = value;
@@ -158,6 +165,7 @@ namespace Skifia.Prototypes
             }
             finally { Frames.EndSave(saveStart); }
             Items = next;
+            Recovery?.Saved();
             supplies.Refresh(Items, ChestOpen && !Items.HomeActive);
             return true;
         }
@@ -247,6 +255,8 @@ namespace Skifia.Prototypes
         // cannot also affect the camera, start a timed run or open Pause.
         public bool InputFrame(Camera view, bool diagnose)
         {
+            if (Recovery != null && (Items.Dead || Recovery.MapOpen))
+                return Recovery.ModalInput();
             if (Open)
             {
                 if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape) ||
@@ -260,10 +270,25 @@ namespace Skifia.Prototypes
                 Build.ClearAim();
                 return false;
             }
-            if (Input.GetKeyDown(KeyCode.Tab)) { Show(false); return true; }
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                Recovery?.ClearInput();
+                Show(false);
+                return true;
+            }
             Build.Stream(true);
+            if (Recovery != null)
+            {
+                bool consumed = Recovery.InputFrame(view);
+                if (consumed || Recovery.Aiming)
+                {
+                    pressed = Target = -1;
+                    Build.ClearAim();
+                    if (consumed) return true;
+                }
+            }
             if (Build.InputFrame(view, diagnose)) { pressed = Target = -1; return true; }
-            if (Build.Enabled || Build.OnDoor || Build.OnChest) pressed = Target = -1;
+            if (Build.Enabled || Build.OnDoor || Build.OnChest || Recovery?.Aiming == true) pressed = Target = -1;
             else Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
             if (Open) return true;
             int shortcut = -1;
@@ -292,6 +317,7 @@ namespace Skifia.Prototypes
                     throw new InvalidDataException("Player restart lost inventory");
                 Debug.Log("UNITY_INVENTORY_RESTART_OK scrap=10 chest=3");
                 ConstructionCheck.Run(beach, true);
+                RecoveryCheck.Run(parent, world, beach, folder, true);
                 return;
             }
             if (relaunch && Directory.Exists(folder)) throw new IOException("Expected a fresh test directory");
@@ -350,6 +376,7 @@ namespace Skifia.Prototypes
                     throw new InvalidDataException("Inventory reload failed");
                 Debug.Log("UNITY_INVENTORY_OK targets=4 partial=2 remainder=3 restored=1");
                 ConstructionCheck.Run(session, false);
+                RecoveryCheck.Run(parent, world, session, folder, false);
             }
             finally { if (!relaunch) Directory.Delete(folder, true); }
         }

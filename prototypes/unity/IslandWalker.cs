@@ -7,7 +7,7 @@ namespace Skifia.Prototypes
     {
         private const float Snap = 0.28f;
         private Vector3 fraction;
-        private readonly Movement motion = new Movement();
+        private Movement motion = new Movement();
         private readonly IslandLandscape land;
         private readonly CharacterController body;
         // At most one result can be the player's own collider.
@@ -54,6 +54,23 @@ namespace Skifia.Prototypes
 
         private void ApplyView() =>
             Camera.transform.localRotation = Quaternion.Euler(-PitchDeg, YawDeg, 0f);
+
+        public void Respawn(Vector3 feet, float yaw, float pitch)
+        {
+            // Discard the old controller contacts and pending jump, stride and
+            // dive velocity. The caller has already checked standing clearance.
+            body.enabled = false;
+            body.transform.position = feet;
+            fraction = Vector3.zero;
+            Grounded = false;
+            Speed = 0f;
+            motion = new Movement();
+            motion.Aim(yaw, pitch);
+            ApplyStance();
+            ApplyView();
+            body.enabled = true;
+            Physics.SyncTransforms();
+        }
 
         public void Look(Vector2 delta)
         {

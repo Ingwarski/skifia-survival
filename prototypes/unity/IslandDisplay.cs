@@ -46,6 +46,8 @@ namespace Skifia.Prototypes
                 inventory.ObserveScroll(Event.current.delta.y);
             bool browsing = inventory != null && inventory.Open && !paused && !ended;
             bool picking = inventory != null && inventory.Build.Radial && !paused && !ended;
+            var recovery = inventory?.Recovery;
+            bool recovering = recovery != null && (inventory.Items.Dead || recovery.MapOpen);
             if (!browsing) pressedSlot = -1;
             bool leavingInventory = wasBrowsing && !browsing;
             wasBrowsing = browsing;
@@ -55,8 +57,10 @@ namespace Skifia.Prototypes
                 GUIUtility.hotControl = GUIUtility.keyboardControl = 0;
             }
             menuOpen = paused || ended;
+            if (!menuOpen && recovery?.MapOpen == true) ScrollRecoveryMap();
+            else if (recovery?.MapOpen != true) firstSite = 0;
             if (menuOpen || Hidden || !Diagnostics) stats = null;
-            if (!menuOpen && !browsing && ((Hidden && !picking) || Event.current.type != EventType.Repaint)) return;
+            if (!menuOpen && !browsing && ((Hidden && !picking && !recovering) || Event.current.type != EventType.Repaint)) return;
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false };
@@ -73,18 +77,20 @@ namespace Skifia.Prototypes
                 double elapsed = (Time.realtimeSinceStartupAsDouble - start) * 1000;
                 Debug.Log(FormattableString.Invariant($"UNITY_B_PANEL_WARM frame={Time.frameCount} ms={elapsed:F2}"));
             }
-            if (browsing) scale = PanelScale(scale, Screen.width, Screen.height);
+            if (browsing || (!menuOpen && recovery?.MapOpen == true)) scale = PanelScale(scale, Screen.width, Screen.height);
             if (scale <= 0f) return;
             width = Screen.width / scale;
             height = Screen.height / scale;
             if (menuOpen) Menu(tick, guided, atStart, ended);
+            else if (recovering) RecoveryPanel(inventory, recovery, walker);
             else if (browsing) InventoryPanel(inventory, tick);
             else if (picking) Construction(inventory.Build, inventory.Items);
             else
             {
                 Hud(walker, biome, tick, cells, guided, atStart, inventory);
                 if (inventory != null) QuickBar(inventory);
-                if (inventory != null) Construction(inventory.Build, inventory.Items);
+                if (inventory != null && recovery?.Aiming != true) Construction(inventory.Build, inventory.Items);
+                if (recovery != null) RecoveryHud(recovery, inventory.Build.Enabled);
                 if (preview.HasValue) LightHint(preview.Value);
             }
         }
@@ -133,20 +139,26 @@ namespace Skifia.Prototypes
             label.Draw(rect, content, false, false, false, false);
         }
 
-        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart, InventorySession inventory)
+        private string CurrentBearing(IslandWalker player)
         {
-            bool withItems = inventory != null;
             int language = Ukrainian ? 0 : 1;
-            int yaw = Mathf.RoundToInt(player.YawDeg) % 360;
+            int yaw = (Mathf.RoundToInt(player.YawDeg) + 360) % 360;
             int heading = 360 * language + yaw;
             if (heading != previousHeading)
             {
                 compass = $"{Points[language][((yaw + 22) / 45) % 8]}    {yaw:000}°";
                 previousHeading = heading;
             }
+            return compass;
+        }
+
+        private void Hud(IslandWalker player, int biome, int tick, int cells, bool guided, bool atStart, InventorySession inventory)
+        {
+            bool withItems = inventory != null;
+            int language = Ukrainian ? 0 : 1;
             Fill(Area(width / 2 - 74, 22, 148, 32), Shade);
             Fill(Area(width / 2 - 1, 50, 2, 7), Amber);
-            Write(Area(width / 2 - 74, 21, 148, 32), compass, 17, Paper, TextAnchor.MiddleCenter, true);
+            Write(Area(width / 2 - 74, 21, 148, 32), CurrentBearing(player), 17, Paper, TextAnchor.MiddleCenter, true);
             Fill(Area(width / 2 - 3, height / 2 - 3, 6, 6), Shade);
             Fill(Area(width / 2 - 2, height / 2 - 2, 4, 4), Paper);
 

@@ -193,7 +193,7 @@ internal static class BuildProbe
     }
 
     // An independent B1 fixture with the torch selected and wood already picked up.
-    static byte[] Legacy()
+    internal static byte[] Legacy()
     {
         var data = new byte[168];
         new byte[] { 83, 75, 73, 66, 1, 165, 6, 1, 3, 18 }.CopyTo(data, 0);
@@ -204,7 +204,7 @@ internal static class BuildProbe
         return data;
     }
 
-    static void Seal(byte[] data)
+    internal static void Seal(byte[] data)
     {
         using var hash = SHA256.Create();
         hash.ComputeHash(data, 0, data.Length - 32).CopyTo(data, data.Length - 32);
@@ -212,7 +212,7 @@ internal static class BuildProbe
 
     static void Migration(string folder)
     {
-        string path = Path.Combine(folder, "seed-1701.v2");
+        string path = Path.Combine(folder, "seed-1701.v3");
         string old = Path.ChangeExtension(path, ".v1");
         byte[] legacy = Legacy();
         File.WriteAllBytes(old, legacy);
@@ -221,9 +221,9 @@ internal static class BuildProbe
             s.Selected == 1 && s.Plan.Pieces.Count == 0, "import legacy in memory");
         Expect(s.Place(new Piece(Part.Foundation, 0, 0)), BuildError.None, "first migrated edit");
         s.Save(path);
-        Check(LoadTrial(path).Count(Main) == 17 && File.ReadAllBytes(old).SequenceEqual(legacy), "v2 takes priority");
+        Check(LoadTrial(path).Count(Main) == 17 && File.ReadAllBytes(old).SequenceEqual(legacy), "v3 takes priority");
         byte[] good = File.ReadAllBytes(path);
-        Check(good[4] == 2 && good[160] == 1, "new format and piece count");
+        Check(good[4] == 3 && good[160] == 1, "new format and piece count");
         void Reject(int offset, byte value, string label)
         {
             byte[] invalid = (byte[])good.Clone();
@@ -232,7 +232,7 @@ internal static class BuildProbe
             File.WriteAllBytes(path, invalid);
             try { LoadTrial(path); }
             catch (InvalidDataException) { return; }
-            throw new InvalidOperationException("Accepted invalid v2 or fell back to v1: " + label);
+            throw new InvalidOperationException("Accepted invalid v3 or fell back to v1: " + label);
         }
         Reject(161, (byte)Part.Balcony, "deck without support");
         Reject(162, 2, "outside plot");
@@ -240,7 +240,7 @@ internal static class BuildProbe
         Reject(165, (byte)Grade.Wood, "unpaid upgrade");
         Reject(166, 1, "open foundation");
         Reject(160, 0, "extra data after plan");
-        Check(File.ReadAllBytes(old).SequenceEqual(legacy), "original v1 preserved on v2 failure");
+        Check(File.ReadAllBytes(old).SequenceEqual(legacy), "original v1 preserved on v3 failure");
     }
 
     public static void Run(string folder)

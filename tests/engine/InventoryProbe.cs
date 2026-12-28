@@ -128,7 +128,7 @@ internal static class InventoryProbe
             "scrap after restart");
     }
 
-    static int[] Totals(InventoryState state)
+    internal static int[] Totals(InventoryState state)
     {
         var totals = new int[(int)ItemId.Pack + 1];
         for (int i = 0; i < End; i++)
@@ -176,7 +176,7 @@ internal static class InventoryProbe
         Check(moved > 100, "random sequence did not exercise enough transfers");
     }
 
-    static void MustReject(Action action, string label)
+    internal static void MustReject(Action action, string label)
     {
         try { action(); }
         catch (InvalidDataException) { return; }
@@ -254,6 +254,7 @@ internal static class InventoryProbe
             Conservation(Path.Combine(folder, "sequence.bin"));
             Persistence(Path.Combine(folder, "snapshot.bin"));
             BuildProbe.Run(folder);
+            RecoveryProbe.Run(folder);
             Console.WriteLine("CSHARP_INVENTORY_OK");
         }
         finally { Directory.Delete(folder, true); }

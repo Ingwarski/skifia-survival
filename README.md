@@ -14,7 +14,7 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B2 adds construction and structural stability to the inventory trial. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B3 extends inventory and construction with death, respawn and timed recovery. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -48,6 +48,12 @@ Aim down at the beach supplies. Tap **E** to take a bundle or open the chest, ho
 [Construction and structural stability](docs/testing/UNITY_CONSTRUCTION.md) · [Будівництво та стійкість споруд](docs/testing/UNITY_CONSTRUCTION_UK.md)
 
 Collect wood on the beach. Press **B** and follow the bearing to the plot. Right-click to choose a piece, **R** to rotate, left-click to place. Try a foundation, then a balcony on a neighbouring cell. Add a pillar beneath it to make the placement valid. Use **V** for the hammer, **X** to dismantle and **B** to put tools away.
+
+## Prototype B3 · Unity 6 URP
+
+[Death and recovery](docs/testing/UNITY_RECOVERY.md) · [Смерть і повернення речей](docs/testing/UNITY_RECOVERY_UK.md)
+
+In free play, place a sleeping bag with **J** or a bed with **Shift+J** on clear, dry ground. Select the torch and hold **K** for **1.5 seconds** while swimming to test a death in water. Respawn with **1** on a random beach, **2** at the bag or **3** at the bed. Press **G** to find the marker. Aim and tap **E** to collect the floating pack, then dive for the torch. Each death has its own **30 active minutes** across 15-minute sessions.
 
 ## Test island · 1701
 

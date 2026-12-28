@@ -39,6 +39,8 @@ class UnityTrialTests(unittest.TestCase):
             for script in ("IslandTrial", "IslandWorld", "IslandWalker", "IslandRendering", "CoverProbe",
                            "BuildSession", "BuildSite", "BuildPlan", "BuildArt", "BuildDisplay", "ConstructionCheck",
                            "InteractionFrames", "InventoryDisplay", "InventoryArt",
+                           "RecoveryState", "RecoverySession", "RecoveryCheck", "RecoveryDisplay",
+                           "RecoveryWorld", "RecoveryArt",
                            "Editor/IslandProbe", "Editor/BuildPrototype"):
                 self.assertTrue((project / f"Assets/{script}.cs").is_file())
             shaders = {p.stem for p in data.parent.glob("*.shader")}

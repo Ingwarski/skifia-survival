@@ -114,6 +114,12 @@ namespace Skifia.Prototypes
         public bool Crouch(bool held) => toggleLow ? low : held;
         public bool Sprint(bool held) => toggleFast ? fast : held;
 
+        public void ResetStance()
+        {
+            low = fast = false;
+            AtStart = false;
+        }
+
         public void Advance(bool swimming)
         {
             if (Paused) return;

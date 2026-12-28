@@ -91,6 +91,7 @@ def main():
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
             required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
+                        "UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact",
                         "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
                         "UNITY_B_CYCLES_OK pairs=24 cloth=6", "UNITY_B_FRAMES updates=48 ",
                         "UNITY_B_CURSOR_OK captures=12",
@@ -99,9 +100,11 @@ def main():
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
             transitions_ok = valid_chest_cycles(frames)
             if stage == "interact":
+                required.append("UNITY_B3_HARBOUR_OK drowned=1 pack=returned torch=seabed minutes=18")
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
             else:
+                required.append("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3")
                 required.append("UNITY_BUILD_RESTART_OK pieces=8 door=open cloth=6")
             if (run.returncode or not transitions_ok or any(item not in trace for item in required) or
                     "UNITY_B_READY seed=1701 tiles=64 trees=1800 rocks=240" not in trace or
@@ -111,7 +114,7 @@ def main():
                         print(line[:250])
                 if not transitions_ok:
                     print("Unexpected chest sequence, cursor writes or saves")
-                raise ValueError(f"Headless Unity inventory and construction test failed at {stage}")
+                raise ValueError(f"Headless Unity interaction or recovery test failed at {stage}")
             for item in required:
                 print(item)
     print("UNITY_MAC_SMOKE_OK", json.dumps(report, sort_keys=True))

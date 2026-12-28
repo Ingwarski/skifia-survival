@@ -12,7 +12,7 @@ namespace Skifia.Prototypes
         Cap = 7, Mask = 8, Jacket = 9, Gloves = 10, Trousers = 11, Boots = 12, Pack = 13
     }
 
-    public sealed class InventoryState
+    public sealed partial class InventoryState
     {
         public const int Main = 0, Belt = 24, Gear = 30, Bag = 37, Chest = 49, Ground = 61, End = 64;
         // The first 64 slots keep their original indices, including the beach
@@ -23,7 +23,11 @@ namespace Skifia.Prototypes
         public bool HomeActive { get; private set; }
         int selected;
 
-        InventoryState(BuildPlan plan) => Plan = plan;
+        InventoryState(BuildPlan plan)
+        {
+            Plan = plan;
+            Deaths = deaths.AsReadOnly();
+        }
 
         public InventoryState() : this(new BuildPlan())
         {
@@ -44,6 +48,7 @@ namespace Skifia.Prototypes
         {
             var copy = new InventoryState(Plan.Copy()) { Selected = Selected, HomeActive = HomeActive };
             slots.CopyTo(copy.slots, 0);
+            CopyRecovery(copy);
             return copy;
         }
 
@@ -114,7 +119,7 @@ namespace Skifia.Prototypes
 
         public int Move(int from, int to, int count)
         {
-            if (!Available(from) || !Available(to) || from == to || count <= 0) return 0;
+            if (Dead || !Available(from) || !Available(to) || from == to || count <= 0) return 0;
             int a = Physical(from), b = Physical(to);
             var source = slots[a];
             var target = slots[b];
@@ -246,6 +251,7 @@ namespace Skifia.Prototypes
 
         public BuildError Place(Piece piece)
         {
+            if (Dead) return BuildError.WrongTarget;
             var next = Plan.Copy();
             var error = next.Place(piece);
             return error == BuildError.None ? Install(next, piece) : error;
@@ -253,12 +259,13 @@ namespace Skifia.Prototypes
 
         public BuildError Upgrade(int index)
         {
+            if (Dead) return BuildError.WrongTarget;
             var next = Plan.Copy();
             var error = next.Upgrade(index);
             return error == BuildError.None ? Install(next, next.Pieces[index]) : error;
         }
 
-        public BuildError Toggle(int index) => Plan.Toggle(index);
+        public BuildError Toggle(int index) => Dead ? BuildError.WrongTarget : Plan.Toggle(index);
 
         // Each upgrade retains its previous investment. All metal is credited
         // implicitly when the piece is removed from the plan.
@@ -269,7 +276,9 @@ namespace Skifia.Prototypes
             return (wood, piece.Tier >= Grade.Stone ? Cost(piece.Kind, Grade.Stone) : 0);
         }
 
-        bool Refund((ItemId id, int count)[] target, ItemId id, int amount)
+        // Construction refunds and recovery use the same carried destinations.
+        // Merge before taking empty slots and return the amount that did not fit.
+        int Stow((ItemId id, int count)[] target, ItemId id, int amount)
         {
             for (int pass = 0; pass < 2 && amount > 0; pass++)
                 for (int i = Main; i < Chest && amount > 0; i++)
@@ -279,11 +288,12 @@ namespace Skifia.Prototypes
                     target[i] = (id, target[i].count + n);
                     amount -= n;
                 }
-            return amount == 0;
+            return amount;
         }
 
         public BuildError Remove(int index)
         {
+            if (Dead) return BuildError.WrongTarget;
             var next = Plan.Copy();
             var error = next.Remove(index);
             if (error != BuildError.None) return error;
@@ -295,8 +305,8 @@ namespace Skifia.Prototypes
             var investment = Materials(piece);
             var returned = new (ItemId id, int count)[AllSlots];
             slots.CopyTo(returned, 0);
-            if (!Refund(returned, ItemId.Wood, investment.wood) ||
-                !Refund(returned, ItemId.Stone, investment.stone))
+            if (Stow(returned, ItemId.Wood, investment.wood) != 0 ||
+                Stow(returned, ItemId.Stone, investment.stone) != 0)
                 return BuildError.NoRoom;
             returned.CopyTo(slots, 0);
             if (piece.Kind == Part.Chest) HomeActive = false;
@@ -309,7 +319,7 @@ namespace Skifia.Prototypes
         void Validate()
         {
             var initial = new InventoryState();
-            var delta = new int[(int)ItemId.Pack + 1];
+            var delta = new long[(int)ItemId.Pack + 1];
             bool home = HasHomeChest();
             for (int i = 0; i < AllSlots; i++)
             {
@@ -319,7 +329,7 @@ namespace Skifia.Prototypes
                     throw new InvalidDataException($"Invalid stack at slot {i}");
                 bool fits = i >= End ? home : i < Ground ? Available(i) && Fits(i, id) :
                     id == initial.Item(i) && count <= initial.Count(i);
-                if (count != 0 && !fits)
+                if (count != 0 && (!fits || (Dead && i < Chest)))
                     throw new InvalidDataException($"Misplaced item at slot {i}");
                 delta[(int)id] += count;
                 delta[(int)initial.slots[i].id] -= initial.slots[i].count;
@@ -332,20 +342,31 @@ namespace Skifia.Prototypes
                 delta[(int)ItemId.Wood] += material.wood;
                 delta[(int)ItemId.Stone] += material.stone;
             }
-            foreach (int difference in delta)
+            ValidateRecovery(delta);
+            foreach (long difference in delta)
                 if (difference != 0) throw new InvalidDataException("Inventory totals changed");
         }
 
         // SKIB, schema byte, little-endian seed, selected belt index, then (id, count) per slot.
         // Schema 2 appends the 12 home slots and the structural plan before the digest.
+        // Schema 3 appends recovery data after the plan. Existing offsets stay stable.
         const int Seed = 1701, LegacyPayload = 8 + 2 * End, PlanOffset = 8 + 2 * AllSlots, Digest = 32;
-        const int MaxPayload = PlanOffset + BuildPlan.MaxBytes;
+        const int MaxPayload = PlanOffset + BuildPlan.MaxBytes + MaxRecoveryBytes;
         static readonly byte[] Header = { (byte)'S', (byte)'K', (byte)'I', (byte)'B', 2, Seed & 255, Seed >> 8 };
 
-        // Import B1 in memory on first use. A damaged current save must never
+        static bool IsVersion(string path, int version) =>
+            string.Equals(Path.GetExtension(path), ".v" + version, StringComparison.OrdinalIgnoreCase);
+
+        // Import B2 / B1 in memory on first use. A damaged current save must never
         // silently restart the trial or restore an old set of building supplies.
         public static InventoryState LoadTrial(string path)
         {
+            if (IsVersion(path, 3))
+            {
+                try { return ReadSnapshot(path, 3); }
+                catch (FileNotFoundException) { path = Path.ChangeExtension(path, ".v2"); }
+                catch (DirectoryNotFoundException) { return new InventoryState(); }
+            }
             try { return ReadSnapshot(path, 2); }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { return new InventoryState(); }
@@ -365,11 +386,18 @@ namespace Skifia.Prototypes
         {
             byte[] bytes;
             using (var input = new BinaryReader(File.OpenRead(path)))
-                bytes = input.ReadBytes(MaxPayload + Digest + 1);
+            {
+                long size = input.BaseStream.Length;
+                if (size > MaxPayload + Digest)
+                    throw new InvalidDataException("Oversized inventory snapshot");
+                bytes = input.ReadBytes((int)size);
+                if (bytes.Length != size || input.BaseStream.Position != input.BaseStream.Length)
+                    throw new InvalidDataException("Inventory snapshot changed while loading");
+            }
             int payload = bytes.Length - Digest;
             if (payload < LegacyPayload || payload > MaxPayload) throw new InvalidDataException("Wrong snapshot size");
             int version = bytes[4];
-            if ((expectedVersion != 0 && version != expectedVersion) || (version != 1 && version != 2))
+            if ((expectedVersion != 0 && version != expectedVersion) || version < 1 || version > 3)
                 throw new InvalidDataException("Unsupported snapshot version");
             if (version == 1 ? payload != LegacyPayload : payload <= PlanOffset)
                 throw new InvalidDataException("Wrong snapshot size for version");
@@ -380,16 +408,17 @@ namespace Skifia.Prototypes
             for (int i = 0; i < Digest; i++)
                 if (bytes[payload + i] != hash[i]) throw new InvalidDataException("Inventory checksum mismatch");
             if (bytes[7] >= Gear - Belt) throw new InvalidDataException("Invalid belt selection");
-            BuildPlan restored;
-            if (version == 2)
+            InventoryState state;
+            if (version >= 2)
             {
                 using var plan = new MemoryStream(bytes, PlanOffset, payload - PlanOffset, false);
                 using var reader = new BinaryReader(plan);
-                restored = BuildPlan.Read(reader);
-                if (plan.Position != plan.Length) throw new InvalidDataException("Trailing construction data");
+                state = new InventoryState(BuildPlan.Read(reader));
+                if (version == 3) state.ReadRecovery(reader);
+                if (plan.Position != plan.Length) throw new InvalidDataException("Trailing snapshot data");
             }
-            else restored = new BuildPlan();
-            var state = new InventoryState(restored) { Selected = bytes[7] };
+            else state = new InventoryState();
+            state.Selected = bytes[7];
             int count = version == 1 ? End : AllSlots;
             for (int i = 0; i < count; i++) state.slots[i] = ((ItemId)bytes[8 + 2 * i], bytes[9 + 2 * i]);
             state.Validate();
@@ -400,12 +429,15 @@ namespace Skifia.Prototypes
         {
             Validate();
             path = Path.GetFullPath(path);
-            if (string.Equals(Path.GetFileName(path), "seed-1701.v1", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("The B1 inventory save is read only");
+            bool recovery = IsVersion(path, 3) || deathSequence > 0 || Roll.HasValue || Bed.HasValue;
+            if (IsVersion(path, 1) || (IsVersion(path, 2) && (recovery ||
+                string.Equals(Path.GetFileName(path), "seed-1701.v2", StringComparison.OrdinalIgnoreCase))))
+                throw new InvalidDataException("Legacy trial saves are read only");
+            int version = recovery ? 3 : 2;
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new ArgumentException("Expected a save file"));
             bool replacing = File.Exists(path);
-            if (replacing) ReadSnapshot(path, 2); // Never rotate a corrupt or different schema into the backup.
-            using var payload = new MemoryStream(MaxPayload);
+            if (replacing) ReadSnapshot(path, version); // Never rotate a corrupt or different schema into the backup.
+            using var payload = new MemoryStream();
             using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, true))
             {
                 writer.Write(Header);
@@ -416,8 +448,10 @@ namespace Skifia.Prototypes
                     writer.Write((byte)slot.count);
                 }
                 Plan.Write(writer);
+                if (recovery) WriteRecovery(writer);
             }
             byte[] bytes = payload.ToArray();
+            bytes[4] = (byte)version;
             using var sha = SHA256.Create();
             var hash = sha.ComputeHash(bytes);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -429,6 +463,7 @@ namespace Skifia.Prototypes
                     file.Write(hash, 0, hash.Length);
                     file.Flush(true);
                 }
+                ReadSnapshot(temporary, version);
                 if (replacing) File.Replace(temporary, path, path + ".bak");
                 else File.Move(temporary, path);
             }
