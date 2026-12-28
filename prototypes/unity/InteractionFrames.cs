@@ -19,7 +19,7 @@ namespace Skifia.Prototypes
             public bool? door;
             public int choice;
             public string respawn;
-            public double latency;
+            public double latency, workerMs;
             public bool diagnosticsChanged;
         }
 
@@ -86,12 +86,13 @@ namespace Skifia.Prototypes
             if (active) current.input = (Stamp() - origin - current.start) * 1000;
         }
 
-        internal void Respawn(int choice, string phase, double latency)
+        internal void Respawn(int choice, string phase, double latency, double workerMs = 0)
         {
             if (!active) return;
             current.choice = choice;
             current.respawn = phase;
             current.latency = latency;
+            current.workerMs = workerMs;
         }
 
         // FixedUpdate runs before the next Update. Count the actual controller
@@ -168,7 +169,7 @@ namespace Skifia.Prototypes
                     Debug.Log(FormattableString.Invariant($"UNITY_B_AIM frame={s.frame} crouched={s.low} piece={s.kind} distance={s.distance:F2} home={s.home} door={s.door}"));
                 string utc = epoch.AddSeconds(s.start).ToString("O", CultureInfo.InvariantCulture);
                 if (s.diagnosticsChanged || s.respawn != null)
-                    Debug.Log(FormattableString.Invariant($"UNITY_B3_TRANSITION frame={s.frame} utc={utc} f1={s.diagnosticsChanged} choice={s.choice} phase={s.respawn ?? "none"} request_to_result_ms={s.latency:F2}"));
+                    Debug.Log(FormattableString.Invariant($"UNITY_B3_TRANSITION frame={s.frame} utc={utc} f1={s.diagnosticsChanged} choice={s.choice} phase={s.respawn ?? "none"} request_to_result_ms={s.latency:F2} worker_ms={s.workerMs:F2}"));
                 string panel = s.opened ? "open" : s.closed ? "close" : "none";
                 Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} lock_ms={s.lockTime:F2} visible_ms={s.visibleTime:F2} lock_writes={s.lockWrites} visible_writes={s.visibleWrites} steps={s.steps} travel_m={s.travel:F4} grove_ms={s.grove:F2} panel={panel}"));
             }

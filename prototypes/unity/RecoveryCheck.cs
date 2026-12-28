@@ -157,12 +157,9 @@ namespace Skifia.Prototypes
                 var saved = LoadTrial(path);
                 Check(!recovery.SavePending && saved.Deaths.Count == 1 && saved.Deaths[0].Id == other.Id &&
                     saved.Deaths[0].RemainingTicks == 17 * Minute - 5 * SharedReplay.TickHz, "retry expiry save");
-                // Reopen storage to clear the inventory's real-time error flash
-                // during this single-frame probe. Only the seabed item expired.
-                session.OpenHome();
-                Check(recovery.Message(false) == $"Time’s up · #{first.Id} · Seabed · Torch ×1" &&
+                Check(session.Notice != InventorySession.Result.SaveFailed &&
+                    recovery.Message(false) == $"Time’s up · #{first.Id} · Seabed · Torch ×1" &&
                     recovery.Message(true) == $"Час минув · #{first.Id} · Дно · Смолоскип ×1", "expired torch only");
-                session.Close(false);
                 Beach();
                 walker.Respawn(At(other.Pack) + Vector3.up * .05f, 0, -85);
                 Move();

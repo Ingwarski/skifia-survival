@@ -50,7 +50,7 @@ On seed 1701, use the same detail, display, power and cooling conditions for bot
 2. Restart at the respawn choice. Press **1** first with diagnostics off. Wait at least five seconds before **F1**. Repeat with **F1** first. Record the actual beach coordinates since the destination varies.
 3. Check the first transition separately from four subsequent deaths. Compare the worst presentation interval, counts of windows reaching 32.5 and 49.5 ms, and the first playable frame. A repeatable 66.7 ms gap remains a failure. Check for an input delay as well as a smoother display.
 
-The first repaint prepares text for diagnostics and a restored player's HUD. The game saves the new life on a worker and keeps the choice screen active until the write succeeds. Timers continue. A failed write leaves the character dead and allows another choice. Pause and quit drain the write. Match the buffered `UNITY_B3_TRANSITION` entries to `UNITY_B_FRAME` by frame and to Metal by UTC. Request-to-result time includes polling. Only the device can verify presentation.
+The first repaint prepares text for diagnostics and a restored player's HUD. The game saves the new life on a worker and keeps the choice screen active until the write succeeds. Timers continue. A failed write leaves the character dead and allows another choice. Pause and quit drain the write. Match the buffered `UNITY_B3_TRANSITION` entries to `UNITY_B_FRAME` by frame and to Metal by UTC. Request-to-result time includes polling. `worker_ms` measures the save itself on a successful write. Only the device can verify presentation.
 
 ## What persists
 

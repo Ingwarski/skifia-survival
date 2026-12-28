@@ -23,7 +23,7 @@ namespace Skifia.Prototypes
         string uk, en;
         readonly Queue<(string uk, string en)> expiries = new Queue<(string, string)>();
         int expiryTicks;
-        Task<InventoryState> respawnWrite;
+        Task<(InventoryState state, double writeMs)> respawnWrite;
         Vector3 destination;
         int spawnChoice, spawnTicks;
         double requestedAt;
@@ -204,7 +204,7 @@ namespace Skifia.Prototypes
         internal bool FinishRespawn(bool suspend = false)
         {
             if (!Spawning || (!suspend && !respawnWrite.IsCompleted)) return false;
-            bool saved = owner.CommitRespawn(respawnWrite, spawnTicks);
+            bool saved = owner.CommitRespawn(respawnWrite, spawnTicks, out double writeMs);
             respawnWrite = null;
             if (saved && Items.Deaths.Count > 0) unsaved = spawnTicks;
             if (checkpointDue)
@@ -213,7 +213,7 @@ namespace Skifia.Prototypes
                 Checkpoint();
             }
             owner.Frames.Respawn(spawnChoice, saved ? "committed" : "failed",
-                (Time.realtimeSinceStartupAsDouble - requestedAt) * 1000);
+                (Time.realtimeSinceStartupAsDouble - requestedAt) * 1000, writeMs);
             if (!saved) return Notice(SaveErrorUk, SaveErrorEn);
             World.Walker.Respawn(destination, 245f, -6f);
             owner.Build.Stream(true);

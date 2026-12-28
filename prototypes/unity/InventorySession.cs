@@ -178,28 +178,31 @@ namespace Skifia.Prototypes
         void Commit(InventoryState next)
         {
             Items = next;
+            if (result == Result.SaveFailed) expires = 0;
             Recovery?.Saved();
             supplies.Refresh(Items, ChestOpen && !Items.HomeActive);
         }
 
         // The worker owns a detached snapshot. Only the main thread touches the
         // live clock, the player, scene objects or Unity's diagnostic APIs.
-        internal Task<InventoryState> WriteRespawn()
+        internal Task<(InventoryState state, double writeMs)> WriteRespawn()
         {
             var next = Items.Copy();
             if (locked || !next.Respawn()) throw new InvalidOperationException("Invalid respawn");
             string path = file;
             return Task.Run(() =>
             {
+                var timer = System.Diagnostics.Stopwatch.StartNew();
                 next.Save(path);
-                return next;
+                return (next, timer.Elapsed.TotalMilliseconds);
             });
         }
 
-        internal bool CommitRespawn(Task<InventoryState> write, int elapsed)
+        internal bool CommitRespawn(Task<(InventoryState state, double writeMs)> write, int elapsed, out double writeMs)
         {
             InventoryState next;
-            try { next = write.GetAwaiter().GetResult(); }
+            writeMs = 0;
+            try { (next, writeMs) = write.GetAwaiter().GetResult(); }
             catch (Exception ex) when (StorageError(ex)) { return SaveFailed(ex); }
             next.AdvanceRecovery(elapsed);
             Commit(next);
