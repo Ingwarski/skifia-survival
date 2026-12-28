@@ -244,6 +244,27 @@ namespace Skifia.Prototypes
                 measure("0123456789 /", Mathf.RoundToInt(15 * scale), false);
                 measure("0123456789", Mathf.RoundToInt(15 * scale), true);
                 measure("0123456789:", Mathf.RoundToInt(16 * scale), false);
+                // The belt and diagnostics use the full HUD scale, even when
+                // the inventory panel had to shrink to fit the window.
+                scale = savedScale > 0 ? savedScale : panelScale;
+                for (int i = 0; i < 2; i++)
+                {
+                    Ukrainian = i == 0;
+                    var walker = session.Build.Walker;
+                    measure(StatsText(0, "—", walker.Position, 0, session), Mathf.RoundToInt(15 * scale), false);
+                    measure("0123456789.-", Mathf.RoundToInt(15 * scale), false);
+                    if (!session.Items.Dead) continue;
+                    // Loading a pending choice skips the first normal HUD draw.
+                    // Exercise its text paths only, without spawning or opening UI.
+                    Hud(walker, 1, 0, 0, false, false, session);
+                    measure("0123456789°", Mathf.RoundToInt(17 * scale), true);
+                    measure("0123456789.-", Mathf.RoundToInt(19 * scale), false);
+                    measure(NameOf(ItemId.StoneTool), Mathf.RoundToInt(15 * scale), true);
+                    foreach (string key in Keys) measure(key, Mathf.RoundToInt(13 * scale), true);
+                    measure(Text("B   Будувати", "B   Build"), Mathf.RoundToInt(15 * scale), true);
+                    measure(SiteDirection(session.Build), Mathf.RoundToInt(14 * scale), false);
+                    RecoveryHud(session.Recovery, false);
+                }
                 panelPrepared = true;
             }
             finally
@@ -252,6 +273,29 @@ namespace Skifia.Prototypes
                 scale = savedScale;
                 Ukrainian = language;
             }
+        }
+
+        internal static void CheckRespawnText(InventorySession session)
+        {
+            var hud = new IslandDisplay { scale = 2, Ukrainian = false };
+            var items = session.Items;
+            int remaining = items.Deaths[0].RemainingTicks;
+            var requests = new System.Collections.Generic.HashSet<(string, int, bool)>();
+            hud.PreparePanel(session, 1, (text, size, bold) => requests.Add((text, size, bold)));
+            bool ok = requests.Contains(("Inventory", 30, true)) && requests.Contains(("6", 26, true)) &&
+                requests.Contains(("Кам’яна сокира", 30, true)) && requests.Contains(("Stone hatchet", 30, true)) &&
+                requests.Contains(("G    Recovery map", 30, false)) && requests.Contains(("0123456789.-", 38, false)) &&
+                requests.Contains(("0123456789°", 34, true));
+            foreach (bool uk in new[] { true, false })
+            {
+                hud.Ukrainian = uk;
+                ok &= requests.Contains((hud.StatsText(0, "—", session.Build.Walker.Position, 0, session), 30, false));
+            }
+            if (!ok || !hud.panelPrepared || hud.preparingText != null || hud.scale != 2 || hud.Diagnostics ||
+                hud.stats != null || session.Open || session.Items != items || !items.Dead ||
+                items.Deaths[0].RemainingTicks != remaining || session.Recovery.Spawning)
+                throw new System.InvalidOperationException("Pending respawn HUD preparation");
+            Debug.Log("UNITY_B3_HUD_OK pending=1 languages=2 panel=1 hud=2 diagnostics=off");
         }
 
         void Slot(InventorySession s, int index, float x, float y, bool interactive = true)
@@ -416,7 +460,9 @@ namespace Skifia.Prototypes
             Fill(Area(right, y + 362, 278, 1), Steel);
             ItemDetail(s, right, y + 376);
             Fill(Area(x, y + 706, 1112, 1), Steel);
-            string message = !preparing && Event.current.type == EventType.Repaint ? Feedback(s) : null;
+            string message = null;
+            if (!preparing && Event.current.type == EventType.Repaint)
+                message = (s.Recovery?.SavePending == true ? null : Feedback(s)) ?? s.Recovery?.Message(Ukrainian);
             Write(Area(left, y + 712, 1068, 38), message ??
                 Text("Перетягніть, щоб перемістити     ·     ПКМ   Розділити навпіл     ·     Shift + клік   Швидка дія",
                      "Drag to move or swap     ·     Right click to split in half     ·     Shift + click for quick action"),

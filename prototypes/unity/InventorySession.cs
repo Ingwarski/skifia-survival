@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using static Skifia.Prototypes.InventoryState;
 
@@ -155,19 +156,53 @@ namespace Skifia.Prototypes
 
         internal bool Publish(InventoryState next)
         {
-            if (locked) return false;
+            if (locked || Recovery?.Spawning == true) return false;
             double saveStart = Frames.Stamp();
             try { next.Save(file); }
             catch (Exception ex) when (StorageError(ex))
             {
-                Debug.LogWarning("Inventory save failed: " + ex.GetType().Name);
-                Notify(Result.SaveFailed);
-                return false;
+                return SaveFailed(ex);
             }
             finally { Frames.EndSave(saveStart); }
+            Commit(next);
+            return true;
+        }
+
+        bool SaveFailed(Exception ex)
+        {
+            Debug.LogWarning("Inventory save failed: " + ex.GetType().Name);
+            Notify(Result.SaveFailed);
+            return false;
+        }
+
+        void Commit(InventoryState next)
+        {
             Items = next;
             Recovery?.Saved();
             supplies.Refresh(Items, ChestOpen && !Items.HomeActive);
+        }
+
+        // The worker owns a detached snapshot. Only the main thread touches the
+        // live clock, the player, scene objects or Unity's diagnostic APIs.
+        internal Task<InventoryState> WriteRespawn()
+        {
+            var next = Items.Copy();
+            if (locked || !next.Respawn()) throw new InvalidOperationException("Invalid respawn");
+            string path = file;
+            return Task.Run(() =>
+            {
+                next.Save(path);
+                return next;
+            });
+        }
+
+        internal bool CommitRespawn(Task<InventoryState> write, int elapsed)
+        {
+            InventoryState next;
+            try { next = write.GetAwaiter().GetResult(); }
+            catch (Exception ex) when (StorageError(ex)) { return SaveFailed(ex); }
+            next.AdvanceRecovery(elapsed);
+            Commit(next);
             return true;
         }
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Skifia.Prototypes
@@ -19,6 +21,14 @@ namespace Skifia.Prototypes
         float started, noticeUntil;
         bool holding;
         string uk, en;
+        readonly Queue<(string uk, string en)> expiries = new Queue<(string, string)>();
+        int expiryTicks;
+        Task<InventoryState> respawnWrite;
+        Vector3 destination;
+        int spawnChoice, spawnTicks;
+        double requestedAt;
+        bool checkpointDue;
+        internal bool Spawning => respawnWrite != null;
 
         internal bool MapOpen { get; private set; }
         internal bool Aiming { get; private set; }
@@ -36,7 +46,17 @@ namespace Skifia.Prototypes
             art = new RecoveryArt(parent, world);
         }
 
-        internal string Message(bool ukrainian) => Time.time < noticeUntil ? (ukrainian ? uk : en) : null;
+        internal string Message(bool ukrainian)
+        {
+            if (SavePending) return ukrainian ? SaveErrorUk : SaveErrorEn;
+            if (Spawning && Time.realtimeSinceStartupAsDouble - requestedAt > .25)
+                return ukrainian ? "Зберігаємо місце відродження…" : "Saving respawn…";
+            if (Time.time < noticeUntil) return ukrainian ? uk : en;
+            if (expiries.Count == 0) return null;
+            var site = expiries.Peek();
+            return ukrainian ? site.uk : site.en;
+        }
+
         bool Notice(string ukrainian, string english)
         {
             uk = ukrainian;
@@ -55,15 +75,23 @@ namespace Skifia.Prototypes
 
         void Checkpoint()
         {
+            if (Spawning)
+            {
+                checkpointDue = true;
+                return;
+            }
             if (Save(Items)) return;
             SavePending = true;
+            noticeUntil = 0; // SavePending owns the warning until a successful retry.
             retry = 5 * Hz;
         }
 
+        const string SaveErrorUk = "Не вдалося зберегти. Перевірте вільне місце.";
+        const string SaveErrorEn = "Save failed. Check free disk space.";
         bool Save(InventoryState next)
         {
             if (owner.Publish(next)) return true;
-            return Notice("Не вдалося зберегти. Перевірте вільне місце.", "Save failed. Check free disk space.");
+            return Notice(SaveErrorUk, SaveErrorEn);
         }
 
         internal void ClearInput()
@@ -74,6 +102,8 @@ namespace Skifia.Prototypes
 
         internal void Suspend()
         {
+            // Drain the only writer before saving the current clock or quitting.
+            if (Spawning) FinishRespawn(true);
             ClearInput();
             MapOpen = false;
             if (unsaved != 0) Checkpoint();
@@ -86,13 +116,28 @@ namespace Skifia.Prototypes
         internal void Advance(int ticks)
         {
             if (ticks <= 0) return;
+            if (Spawning) spawnTicks += ticks;
+            // Give each site its own four active seconds, even when several
+            // deadlines coincide. Don't spend them behind a warning or action.
+            if (expiries.Count > 0 && !SavePending && Time.time >= noticeUntil && !holding && !Spawning &&
+                owner.Notice != InventorySession.Result.SaveFailed &&
+                !owner.Build.Radial && (!owner.Open || owner.Notice == InventorySession.Result.None) &&
+                (expiryTicks += ticks) >= 4 * Hz)
+            {
+                expiries.Dequeue();
+                expiryTicks = 0;
+            }
             if (Items.Deaths.Count > 0)
             {
                 unsaved += ticks;
+                // Snapshot the same ordered prefix that AdvanceRecovery removes.
+                // Only the still-unclaimed drops belong in the notification.
+                var sites = Items.Deaths;
+                for (int i = 0; i < sites.Count && sites[i].RemainingTicks <= ticks; i++)
+                    expiries.Enqueue((IslandDisplay.ExpiryLabel(sites[i], true), IslandDisplay.ExpiryLabel(sites[i], false)));
                 if (Items.AdvanceRecovery(ticks))
                 {
                     Aiming = false;
-                    Notice("Час на повернення речей минув", "A recovery deadline expired");
                     Checkpoint();
                     return;
                 }
@@ -138,18 +183,42 @@ namespace Skifia.Prototypes
             return true;
         }
 
-        internal bool Respawn(int choice)
+        internal bool RequestRespawn(int choice)
         {
-            if (!Items.Dead || choice < 1 || choice > 3) return false;
+            if (!Items.Dead || Spawning || choice < 1 || choice > 3) return false;
             RecoveryPoint? rest = choice == 3 ? Items.Bed : choice == 2 ? Items.Roll : null;
             if ((choice != 1 && !rest.HasValue) || !Terrain.Spawn(rest, out var feet, Items))
                 return Notice("Місце недоступне. Виберіть інше.", "Spawn unavailable. Choose another.");
-            var next = Items.Copy();
-            if (!next.Respawn() || !Save(next)) return false;
-            World.Walker.Respawn(feet, 245f, -6f);
+            destination = feet;
+            spawnChoice = choice;
+            requestedAt = Time.realtimeSinceStartupAsDouble;
+            spawnTicks = 0;
+            respawnWrite = owner.WriteRespawn();
+            owner.Frames.Respawn(choice, "requested", 0);
+            return true;
+        }
+
+        // Poll during play. Only suspension/exit and the headless probe wait.
+        // Until the atomic replace succeeds, the original dead state remains
+        // authoritative. Its timers and notices keep running during the write.
+        internal bool FinishRespawn(bool suspend = false)
+        {
+            if (!Spawning || (!suspend && !respawnWrite.IsCompleted)) return false;
+            bool saved = owner.CommitRespawn(respawnWrite, spawnTicks);
+            respawnWrite = null;
+            if (saved && Items.Deaths.Count > 0) unsaved = spawnTicks;
+            if (checkpointDue)
+            {
+                checkpointDue = false;
+                Checkpoint();
+            }
+            owner.Frames.Respawn(spawnChoice, saved ? "committed" : "failed",
+                (Time.realtimeSinceStartupAsDouble - requestedAt) * 1000);
+            if (!saved) return Notice(SaveErrorUk, SaveErrorEn);
+            World.Walker.Respawn(destination, 245f, -6f);
             owner.Build.Stream(true);
             OnRespawn?.Invoke();
-            owner.OnClose?.Invoke();
+            if (!suspend) owner.OnClose?.Invoke();
             noticeUntil = 0;
             return true;
         }
@@ -182,9 +251,10 @@ namespace Skifia.Prototypes
             if (Items.Dead)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) return false; // normal pause
-                if (Input.GetKeyDown(KeyCode.Alpha1)) Respawn(1);
-                else if (Input.GetKeyDown(KeyCode.Alpha2)) Respawn(2);
-                else if (Input.GetKeyDown(KeyCode.Alpha3)) Respawn(3);
+                if (Spawning) FinishRespawn();
+                else if (Input.GetKeyDown(KeyCode.Alpha1)) RequestRespawn(1);
+                else if (Input.GetKeyDown(KeyCode.Alpha2)) RequestRespawn(2);
+                else if (Input.GetKeyDown(KeyCode.Alpha3)) RequestRespawn(3);
             }
             else if (Input.GetKeyDown(KeyCode.G) || Input.GetKeyDown(KeyCode.Escape))
             {

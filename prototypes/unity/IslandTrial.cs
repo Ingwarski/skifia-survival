@@ -234,13 +234,16 @@ namespace Skifia.Prototypes
                 return;
             }
             controls.SetToggles(hud.ToggleCrouch, hud.ToggleSprint);
-            if (Down(KeyCode.F1)) hud.Diagnostics = !hud.Diagnostics;
+            bool toggleDiagnostics = Down(KeyCode.F1);
+            if (toggleDiagnostics) hud.Diagnostics = !hud.Diagnostics;
             if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
             if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             bool free = pendingLaps == 0 && !controls.Paused && trial == null && outing == null;
             bool interactive = free && !controls.Guided && inventory != null;
             var frames = inventory?.Frames;
-            frames?.Begin(interactive && hud.Diagnostics);
+            bool respawn = interactive && inventory.Items.Dead &&
+                (inventory.Recovery.Spawning || Down(KeyCode.Alpha1) || Down(KeyCode.Alpha2) || Down(KeyCode.Alpha3));
+            frames?.Begin(interactive && (hud.Diagnostics || toggleDiagnostics || respawn), toggleDiagnostics);
             bool browsing = interactive && inventory.InputFrame(View, hud.Diagnostics);
             frames?.EndInput();
             if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
@@ -358,8 +361,13 @@ namespace Skifia.Prototypes
                 trial.Sample(controls.GuideTick, world.Walker, "run");
             }
             coast.Listen(world.Walker, Biome);
-            if (controls.Tick == 30 && world.Walker.Grounded)
-                Debug.Log($"UNITY_B_READY seed=1701 tiles={world.Land.TileCount} trees={world.Grove.PineCount} rocks={world.Grove.BoulderCount} driver={SystemInfo.graphicsDeviceType}");
+            // A restored choice deliberately skips walking and cannot report
+            // ground contact. Distinguish it from the grounded startup check.
+            if (controls.Tick == 30 && (world.Walker.Grounded || inventory?.Items.Dead == true))
+            {
+                string state = inventory?.Items.Dead == true ? "pending_respawn" : "grounded";
+                Debug.Log($"UNITY_B_READY seed=1701 tiles={world.Land.TileCount} trees={world.Grove.PineCount} rocks={world.Grove.BoulderCount} driver={SystemInfo.graphicsDeviceType} state={state}");
+            }
             if (Application.isBatchMode && controls.Tick == 60)
             {
                 try

@@ -4,8 +4,9 @@ using UnityEngine;
 
 namespace Skifia.Prototypes
 {
-    // F1 samples free play only. A Unity Update interval is not a presentation
-    // interval. Compare these UTC timestamps with the independent Metal trace.
+    // F1 samples free play. Also retain respawn requests and completions so
+    // the first transition can be compared with F1 disabled. An Update
+    // interval and a Metal presentation interval are different measurements.
     internal sealed class InteractionFrames
     {
         struct Sample
@@ -16,6 +17,10 @@ namespace Skifia.Prototypes
             public Part? kind;
             public float distance;
             public bool? door;
+            public int choice;
+            public string respawn;
+            public double latency;
+            public bool diagnosticsChanged;
         }
 
         // Bound memory even if every frame is slow. Keep counting after saturation.
@@ -30,7 +35,7 @@ namespace Skifia.Prototypes
 
         internal double Stamp() => active ? Time.realtimeSinceStartupAsDouble : 0;
 
-        internal void Begin(bool enabled)
+        internal void Begin(bool enabled, bool diagnosticsChanged = false)
         {
             if (!enabled)
             {
@@ -47,7 +52,8 @@ namespace Skifia.Prototypes
             double now = Time.realtimeSinceStartupAsDouble;
             int gc = GC.CollectionCount(0);
             if (active) Finish(now, gc);
-            current = new Sample { frame = Time.frameCount, start = now - origin, collections = gc };
+            current = new Sample { frame = Time.frameCount, start = now - origin, collections = gc,
+                diagnosticsChanged = diagnosticsChanged };
             active = true;
         }
 
@@ -68,7 +74,8 @@ namespace Skifia.Prototypes
             }
             distance += current.travel;
             peakGrove = Math.Max(peakGrove, current.grove);
-            if (!late && !current.aimed && !current.opened && !current.closed && current.save == 0 &&
+            if (!late && !current.diagnosticsChanged && current.respawn == null &&
+                !current.aimed && !current.opened && !current.closed && current.save == 0 &&
                 current.lockWrites == 0 && current.visibleWrites == 0) return;
             if (count < samples.Length) samples[count++] = current;
             else overflow++;
@@ -77,6 +84,14 @@ namespace Skifia.Prototypes
         internal void EndInput()
         {
             if (active) current.input = (Stamp() - origin - current.start) * 1000;
+        }
+
+        internal void Respawn(int choice, string phase, double latency)
+        {
+            if (!active) return;
+            current.choice = choice;
+            current.respawn = phase;
+            current.latency = latency;
         }
 
         // FixedUpdate runs before the next Update. Count the actual controller
@@ -152,6 +167,8 @@ namespace Skifia.Prototypes
                 if (s.aimed)
                     Debug.Log(FormattableString.Invariant($"UNITY_B_AIM frame={s.frame} crouched={s.low} piece={s.kind} distance={s.distance:F2} home={s.home} door={s.door}"));
                 string utc = epoch.AddSeconds(s.start).ToString("O", CultureInfo.InvariantCulture);
+                if (s.diagnosticsChanged || s.respawn != null)
+                    Debug.Log(FormattableString.Invariant($"UNITY_B3_TRANSITION frame={s.frame} utc={utc} f1={s.diagnosticsChanged} choice={s.choice} phase={s.respawn ?? "none"} request_to_result_ms={s.latency:F2}"));
                 string panel = s.opened ? "open" : s.closed ? "close" : "none";
                 Debug.Log(FormattableString.Invariant($"UNITY_B_FRAME frame={s.frame} utc={utc} update_ms={s.interval:F2} input_ms={s.input:F2} gui_ms={s.gui:F2} cursor_ms={s.cursor:F2} save_ms={s.save:F2} gc={s.collections} lock_ms={s.lockTime:F2} visible_ms={s.visibleTime:F2} lock_writes={s.lockWrites} visible_writes={s.visibleWrites} steps={s.steps} travel_m={s.travel:F4} grove_ms={s.grove:F2} panel={panel}"));
             }

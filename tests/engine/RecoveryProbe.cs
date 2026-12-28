@@ -76,6 +76,7 @@ internal static class RecoveryProbe
             s.Recover(id, false) == 0, "collect floating backpack once after 12 minutes");
         s = Restart(s, path);
         var torch = s.Deaths.Single();
+        Check(s.Item(Bag) == ItemId.Wood && s.Count(Bag) == 7, "floating pack retained its wood stack");
         for (int i = 0; i < Bag - Gear; i++)
             Check(s.Item(Gear + i) == (ItemId)((int)ItemId.Cap + i), "recovered equipment " + i);
         Check(torch.Id == id && torch.PackCount == 0 && torch.Held == ItemId.Torch &&
@@ -100,6 +101,122 @@ internal static class RecoveryProbe
         Check(last.Id == second.Id && last.RemainingTicks == 17 * Minute &&
             s.Recover(last.Id, false) == 24 && s.Deaths.Count == 0, "17 minutes on second backpack only");
         Balance(Restart(s, path), 2, expiredTorches: 1);
+    }
+
+    static void Backpack(string path)
+    {
+        // Five cloth in a non-default slot, more cloth on the body and in
+        // hand, two wood stacks at opposite ends and empty slots in between.
+        var kit = new InventoryState { Selected = 2 };
+        Check(kit.Move(Chest + 7, Bag - 1, 1) == 1 && kit.Move(Chest + 6, Bag - 2, 1) == 1 &&
+            kit.Move(Chest + 11, Bag + 5, 5) == 5 && kit.Move(Ground + 2, Main, 2) == 2 &&
+            kit.Move(Ground + 2, Belt + 2, 1) == 1 && kit.Move(Ground, Bag, 4) == 4 &&
+            kit.Move(Ground, Chest - 1, 1) == 1, "pack layout setup");
+        foreach (bool water in new[] { false, true })
+        {
+            var s = kit.Copy();
+            Check(s.Die(water ? Surface : Land, water ? Bottom : Nearby, water, true), "death with pack");
+            s = Restart(s.Copy(), path);
+            var d = s.Deaths.Single();
+            Check(d.Count(ItemId.Cloth) == 7 && d.Held == ItemId.Cloth && d.HeldCount == 1 &&
+                d.PackCount == 16 && s.Respawn(), "one accounting entry per unit");
+            var branch = s.Copy();
+            Check(branch.Recover(d.Id, water) == (water ? 1 : 16), "first pickup");
+            Check(s.Deaths.Single().PackCount == 16 && !s.HasPack, "original snapshot isolated");
+            branch = Restart(branch, path);
+            Check(branch.Recover(d.Id, !water) == (water ? 16 : 1) && branch.Deaths.Count == 0,
+                "second pickup after restart");
+            branch = Restart(branch, path);
+            for (int i = Bag - 2; i < Chest; i++)
+                Check(branch.Item(i) == kit.Item(i) && branch.Count(i) == kit.Count(i),
+                    "boots, equipped pack and original backpack slot " + i);
+            Balance(branch, 1);
+        }
+
+        // A layout in the middle of a list must not consume the next record.
+        var pending = kit.Copy();
+        Check(pending.Die(Land, Nearby, false, true) && pending.Respawn() &&
+            pending.Die(Surface, Bottom, true, true), "two pending sites");
+        pending = Restart(pending, path);
+        Check(pending.Deaths.Count == 2 && pending.Deaths[1].Water && pending.Respawn() &&
+            pending.Recover(1, false) == 16 && pending.Count(Bag + 5) == 5, "independent layouts and deadlines");
+        Balance(pending, 2);
+    }
+
+    static void FullBackpack(string path)
+    {
+        var s = new InventoryState { Selected = 1 };
+        Check(s.Move(Chest + 7, Bag - 1, 1) == 1, "wear empty backpack");
+        for (int i = Bag; i < Chest; i++) Check(s.Move(Ground, i, 1) == 1, "one wood per slot");
+        Check(s.Die(Land, Nearby, false, true) && s.Respawn(), "death with full backpack");
+        for (int i = Main; i < Gear; i++)
+            if (i != Belt && i != Belt + 1)
+                Check(s.Move(i < 12 ? Ground + 1 : i < 22 ? Chest + 10 : Ground + 2, i, 1) == 1,
+                    "fill main and belt " + i);
+        Check(!s.AdvanceRecovery(121) && s.Recover(1, false) == 13 && s.Recover(1, false) == 0,
+            "wear pack and recover only contents when body is full");
+        s = Restart(s, path);
+        var d = s.Deaths.Single();
+        Check(d.RemainingTicks == RecoveryTicks - 121 && d.PackCount == 1 && d.HeldCount == 1 &&
+            d.Count(ItemId.StoneTool) == 1, "overflow remains on original deadline");
+        for (int i = Bag; i < Chest; i++)
+            Check(s.Item(i) == ItemId.Wood && s.Count(i) == 1, "split stack in full backpack " + i);
+        Check(s.Move(0, 1, 1) == 1 && s.Move(2, 1, 1) == 1 &&
+            s.Recover(1, false) == 1 && s.Recover(1, true) == 1 && s.Deaths.Count == 0, "finish partial pickup");
+        Balance(Restart(s, path), 1);
+    }
+
+    static void BackpackFormat(string path)
+    {
+        var s = new InventoryState { Selected = 1 };
+        Check(s.Move(Chest + 7, Bag - 1, 1) == 1 && s.Move(Chest + 11, Bag, 5) == 5 &&
+            s.Die(Land, Nearby, false, true), "record for layout checks");
+        s.Save(path);
+        byte[] good = File.ReadAllBytes(path);
+        const int record = 161 + 4 + 1 + 13 * 4 + 4, worn = record + 35, layout = record + 49;
+        Check(good[4] == 3 && good[worn] == 0xc0 && good.Length == layout + 24 + 32, "extended v3 record");
+
+        // The previous v3 format knew the totals but not which slots were in
+        // the equipped pack. Preserve it in the backup and recover exactly once.
+        byte[] legacy = good[..(layout + 32)];
+        legacy[worn] = 0x40;
+        BuildProbe.Seal(legacy);
+        File.WriteAllBytes(path, legacy);
+        var old = LoadTrial(path);
+        Check(old.Dead && old.Respawn() && old.Recover(1, false) == 7 && old.HasPack &&
+            old.Recover(1, true) == 1 && old.Deaths.Count == 0, "aggregate-only v3 fallback");
+        Balance(Restart(old, path), 1);
+        Check(File.ReadAllBytes(path + ".bak").SequenceEqual(legacy), "legacy backup intact");
+
+        void Reject(string label, Action<byte[]> edit)
+        {
+            var invalid = (byte[])good.Clone();
+            edit(invalid);
+            BuildProbe.Seal(invalid);
+            File.WriteAllBytes(path, invalid);
+            InventoryProbe.MustReject(() => LoadTrial(path), label);
+        }
+        Reject("layout without equipped pack", b => b[worn] = 0x80);
+        Reject("trailing layout without flag", b => b[worn] = 0x40);
+        Reject("nested pack", b => { b[layout] = (byte)ItemId.Pack; b[layout + 1] = 1; });
+        Reject("invalid layout item", b => b[layout] = 255);
+        Reject("nonempty layout slot with no units", b => b[layout + 1] = 0);
+        Reject("empty layout slot with units", b => b[layout + 3] = 1);
+        Reject("split slots exceed totals", b => { b[layout + 2] = (byte)ItemId.Cloth; b[layout + 3] = 1; });
+        Reject("overfull slot", b => b[layout + 1] = 11);
+        Reject("too many units outside backpack", b =>
+        {
+            // Keep total units balanced by accounting for 30 previous
+            // respawns, each supplying a tool and a now-expired torch.
+            b[161] = 31;
+            b[166 + 4] = 30;
+            b[record + 36] = 31;
+        });
+        File.WriteAllBytes(path, good);
+        Check(s.Respawn() && s.Die(Surface, Bottom, true, true), "second death without pack");
+        s.Save(path);
+        good = File.ReadAllBytes(path);
+        Reject("two records claim one layout", b => b[worn + 49 + 24] |= 0x80);
     }
 
     static void Hands(string path)
@@ -248,6 +365,9 @@ internal static class RecoveryProbe
     public static void Run(string folder)
     {
         Harbour(Path.Combine(folder, "harbour.v3"));
+        Backpack(Path.Combine(folder, "pack.v3"));
+        FullBackpack(Path.Combine(folder, "full-pack.v3"));
+        BackpackFormat(Path.Combine(folder, "pack-format.v3"));
         Hands(Path.Combine(folder, "hands.v3"));
         Overflow(Path.Combine(folder, "overflow.v3"));
         Migration(Path.Combine(folder, "migration"));

@@ -44,6 +44,8 @@ namespace Skifia.Prototypes
         readonly long deadline;
         readonly int[] units;
         internal readonly int Worn;
+        // These slots are a subset of units. A pre-layout v3 record only has totals.
+        internal readonly IReadOnlyList<(ItemId id, int count)> BagSlots;
         public readonly int Id, HeldCount, PackCount;
         public readonly bool Water;
         public readonly RecoveryPoint Pack, Loose;
@@ -52,7 +54,8 @@ namespace Skifia.Prototypes
         public int Count(ItemId id) => id > ItemId.Empty && id <= ItemId.Pack ? units[(int)id] : 0;
 
         internal DeathRecord(RecoveryClock clock, int id, int ticks, bool water,
-            RecoveryPoint pack, RecoveryPoint loose, ItemId held, int heldCount, int worn, int[] contents)
+            RecoveryPoint pack, RecoveryPoint loose, ItemId held, int heldCount, int worn, int[] contents,
+            IReadOnlyList<(ItemId id, int count)> bagSlots)
         {
             this.clock = clock;
             deadline = clock.Ticks + ticks;
@@ -63,12 +66,13 @@ namespace Skifia.Prototypes
             Held = held;
             HeldCount = heldCount;
             Worn = worn;
+            BagSlots = bagSlots;
             units = (int[])contents.Clone();
             foreach (int count in units) PackCount += count;
         }
 
         internal DeathRecord Copy(RecoveryClock target) =>
-            new DeathRecord(target, Id, RemainingTicks, Water, Pack, Loose, Held, HeldCount, Worn, units);
+            new DeathRecord(target, Id, RemainingTicks, Water, Pack, Loose, Held, HeldCount, Worn, units, BagSlots);
 
         internal int[] Contents() => (int[])units.Clone();
     }
@@ -111,8 +115,15 @@ namespace Skifia.Prototypes
                 if (i >= Gear && i < Bag) worn |= 1 << (i - Gear);
             }
 
+            IReadOnlyList<(ItemId id, int count)> layout = null;
+            if (HasPack)
+            {
+                var bag = new (ItemId, int)[Chest - Bag];
+                Array.Copy(slots, Bag, bag, 0, bag.Length);
+                layout = Array.AsReadOnly(bag);
+            }
             var death = new DeathRecord(clock, deathSequence + 1, RecoveryTicks, water,
-                pack, loose, held.id, held.count, worn, units);
+                pack, loose, held.id, held.count, worn, units, layout);
             if (death.PackCount + death.HeldCount > 0)
             {
                 if (deaths.Count >= MaxDeaths) return false;
@@ -142,10 +153,11 @@ namespace Skifia.Prototypes
             if (index < 0) return 0;
             var death = deaths[index];
             var units = death.Contents();
+            var layout = death.BagSlots;
             int worn = death.Worn, held = death.HeldCount;
             if (loose)
             {
-                held = Stow(slots, death.Held, held);
+                held = StowRecovered(death.Held, held);
             }
             else
             {
@@ -160,16 +172,36 @@ namespace Skifia.Prototypes
                     units[(int)item]--;
                     worn &= ~bit;
                 }
+                // This trial has exactly one wearable pack. Its twelve slots
+                // become available together, including gaps and split stacks.
+                if (layout != null)
+                {
+                    for (int i = 0; i < layout.Count; i++)
+                    {
+                        var stack = layout[i];
+                        slots[Bag + i] = stack;
+                        units[(int)stack.id] -= stack.count;
+                    }
+                    layout = null;
+                }
                 for (int i = 1; i <= Kinds; i++)
-                    units[i] = Stow(slots, (ItemId)i, units[i]);
+                    units[i] = StowRecovered((ItemId)i, units[i]);
             }
 
             var left = new DeathRecord(clock, id, death.RemainingTicks, death.Water, death.Pack, death.Loose,
-                held == 0 ? ItemId.Empty : death.Held, held, worn, units);
+                held == 0 ? ItemId.Empty : death.Held, held, worn, units, layout);
             int moved = death.PackCount + death.HeldCount - left.PackCount - left.HeldCount;
             if (left.PackCount + left.HeldCount == 0) deaths.RemoveAt(index);
             else if (moved > 0) deaths[index] = left;
             return moved;
+        }
+
+        // Keep an independent stack from the body or hand out of the restored
+        // backpack whenever the main inventory or belt still has room.
+        int StowRecovered(ItemId item, int count)
+        {
+            int left = Stow(slots, item, count, Main, Gear);
+            return left > 0 && HasPack ? Stow(slots, item, left, Bag, Chest) : left;
         }
 
         public bool AdvanceRecovery(int ticks)
@@ -220,11 +252,29 @@ namespace Skifia.Prototypes
                     (d.HeldCount == 0) != (d.Held == ItemId.Empty) || d.Worn >= 1 << (Bag - Gear))
                     throw new InvalidDataException("Invalid held or worn item");
                 delta[(int)d.Held] += d.HeldCount;
+                bool bag = (d.Worn & (1 << (PackSlot - Gear))) != 0;
+                int[] outside = null;
+                if (d.BagSlots != null)
+                {
+                    if (!bag || d.BagSlots.Count != Chest - Bag)
+                        throw new InvalidDataException("Backpack slots without a worn backpack");
+                    outside = d.Contents();
+                    foreach (var stack in d.BagSlots)
+                    {
+                        if (stack.id < ItemId.Empty || stack.id >= ItemId.Pack ||
+                            stack.count < 0 || stack.count > Limit(stack.id) ||
+                            (stack.count == 0) != (stack.id == ItemId.Empty))
+                            throw new InvalidDataException("Invalid backpack stack");
+                        if ((outside[(int)stack.id] -= stack.count) < 0)
+                            throw new InvalidDataException("Backpack exceeds recovery totals");
+                    }
+                }
                 int required = d.HeldCount == 0 ? 0 : 1;
                 for (int i = 1; i <= Kinds; i++)
                 {
                     int count = d.Count((ItemId)i);
                     delta[i] += count;
+                    if (outside != null) count = outside[i];
                     int slot = i - (int)ItemId.Cap;
                     if (slot >= 0 && (d.Worn & (1 << slot)) != 0)
                     {
@@ -234,16 +284,18 @@ namespace Skifia.Prototypes
                     int limit = Limit((ItemId)i);
                     required += (count + limit - 1) / limit;
                 }
-                bool bag = (d.Worn & (1 << (PackSlot - Gear))) != 0;
-                if (required > Gear + (bag ? Chest - Bag : 0))
+                // Older aggregate-only records cannot distinguish bag slots.
+                if (required > Gear + (bag && outside == null ? Chest - Bag : 0))
                     throw new InvalidDataException("Recovery contents exceed carrying capacity");
             }
         }
 
         // SKIB v3 after the plan: death sequence, flags, optional points,
-        // expired totals by ItemId, record count, then fixed-size records.
-        const int RecordBytes = 36 + Kinds;
-        const int MaxRecoveryBytes = 4 + 1 + 24 + 4 * Kinds + 4 + MaxDeaths * RecordBytes;
+        // expired totals by ItemId, record count, then records. Bit 7 of
+        // Worn appends twelve (id, count) pairs to that record. At most
+        // one outstanding death can own the trial's single equipped pack.
+        const int RecordBytes = 36 + Kinds, LayoutFlag = 0x80, LayoutBytes = 2 * (Chest - Bag);
+        const int MaxRecoveryBytes = 4 + 1 + 24 + 4 * Kinds + 4 + MaxDeaths * RecordBytes + LayoutBytes;
 
         void WriteRecovery(BinaryWriter writer)
         {
@@ -262,8 +314,14 @@ namespace Skifia.Prototypes
                 d.Loose.Write(writer);
                 writer.Write((byte)d.Held);
                 writer.Write((byte)d.HeldCount);
-                writer.Write((byte)d.Worn);
+                writer.Write((byte)(d.Worn | (d.BagSlots == null ? 0 : LayoutFlag)));
                 for (int i = 1; i <= Kinds; i++) writer.Write((byte)d.Count((ItemId)i));
+                if (d.BagSlots != null)
+                    foreach (var stack in d.BagSlots)
+                    {
+                        writer.Write((byte)stack.id);
+                        writer.Write((byte)stack.count);
+                    }
             }
         }
 
@@ -279,9 +337,11 @@ namespace Skifia.Prototypes
                 if ((flags & 4) != 0) Bed = RecoveryPoint.Read(reader);
                 for (int i = 1; i <= Kinds; i++) expired[i] = reader.ReadInt32();
                 int count = reader.ReadInt32();
-                if (count < 0 || count > MaxDeaths || count > deathSequence ||
-                    reader.BaseStream.Length - reader.BaseStream.Position != count * RecordBytes)
+                if (count < 0 || count > MaxDeaths || count > deathSequence)
                     throw new InvalidDataException("Invalid number of deaths");
+                long extra = reader.BaseStream.Length - reader.BaseStream.Position - count * RecordBytes;
+                if (extra != 0 && extra != LayoutBytes)
+                    throw new InvalidDataException("Invalid recovery record size");
                 var units = new int[Kinds + 1];
                 for (int n = 0; n < count; n++)
                 {
@@ -292,7 +352,18 @@ namespace Skifia.Prototypes
                     var held = (ItemId)reader.ReadByte();
                     int amount = reader.ReadByte(), worn = reader.ReadByte();
                     for (int i = 1; i <= Kinds; i++) units[i] = reader.ReadByte();
-                    deaths.Add(new DeathRecord(clock, id, ticks, water != 0, pack, loose, held, amount, worn, units));
+                    IReadOnlyList<(ItemId id, int count)> layout = null;
+                    if ((worn & LayoutFlag) != 0)
+                    {
+                        if (extra != LayoutBytes) throw new InvalidDataException("Unexpected backpack layout");
+                        extra = 0;
+                        worn &= ~LayoutFlag;
+                        var bag = new (ItemId, int)[Chest - Bag];
+                        for (int i = 0; i < bag.Length; i++)
+                            bag[i] = ((ItemId)reader.ReadByte(), reader.ReadByte());
+                        layout = Array.AsReadOnly(bag);
+                    }
+                    deaths.Add(new DeathRecord(clock, id, ticks, water != 0, pack, loose, held, amount, worn, units, layout));
                 }
             }
             catch (EndOfStreamException ex)

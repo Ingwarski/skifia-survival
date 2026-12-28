@@ -178,7 +178,7 @@ namespace Skifia.Prototypes
             }
 
             string hint = null;
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (preparingText == null && Cursor.lockState != CursorLockMode.Locked)
                 hint = Text("Клацніть лівою кнопкою миші, щоб озирнутися", "Left click to look around");
             else if (guided)
                 hint = Text("Маршрут   /   Миша   Огляд     T   Керувати рухом", "Guided route   /   Mouse   Look     T   Take control");
@@ -201,15 +201,12 @@ namespace Skifia.Prototypes
             }
             Badge(bottom - 37, region, 19, Paper);
 
-            if (!Diagnostics) return;
+            if (!Diagnostics || preparingText != null) return;
             double now = Time.realtimeSinceStartupAsDouble;
             if (stats == null || now - sampleTime >= 0.5)
             {
                 string rate = stats == null ? "—" : Math.Round((Time.frameCount - sampleFrame) / (now - sampleTime)).ToString();
-                stats = $"{tick / 3600:00}:{tick / 60 % 60:00}    {rate} FPS\nX {p.x:F1}   Z {p.z:F1}\n" +
-                    Text("Ділянок", "Cells") + $" {cells}";
-                if (withItems)
-                    stats += "\n" + Text("Колесо", "Wheel") + $"   {inventory.WheelEvents} / {inventory.WheelFrames} / {inventory.WheelSaved}";
+                stats = StatsText(tick, rate, p, cells, inventory);
                 sampleFrame = Time.frameCount;
                 sampleTime = now;
             }
@@ -218,8 +215,22 @@ namespace Skifia.Prototypes
             Write(Area(40, 24, 196, panelHeight - 4), stats, 15, Paper);
         }
 
+        string StatsText(int tick, string rate, Vector3 p, int cells, InventorySession inventory)
+        {
+            string text = $"{tick / 3600:00}:{tick / 60 % 60:00}    {rate} FPS\nX {p.x:F1}   Z {p.z:F1}\n" +
+                Text("Ділянок", "Cells") + $" {cells}";
+            if (inventory != null)
+                text += "\n" + Text("Колесо", "Wheel") + $"   {inventory.WheelEvents} / {inventory.WheelFrames} / {inventory.WheelSaved}";
+            return text;
+        }
+
         private void Badge(float y, string value, int size, Color color)
         {
+            if (preparingText != null)
+            {
+                preparingText(value, Mathf.RoundToInt(size * scale), false);
+                return;
+            }
             content.text = value;
             label.fontSize = Mathf.RoundToInt(size * scale);
             label.fontStyle = FontStyle.Normal;

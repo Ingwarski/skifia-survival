@@ -278,10 +278,10 @@ namespace Skifia.Prototypes
 
         // Construction refunds and recovery use the same carried destinations.
         // Merge before taking empty slots and return the amount that did not fit.
-        int Stow((ItemId id, int count)[] target, ItemId id, int amount)
+        int Stow((ItemId id, int count)[] target, ItemId id, int amount, int start = Main, int end = Chest)
         {
             for (int pass = 0; pass < 2 && amount > 0; pass++)
-                for (int i = Main; i < Chest && amount > 0; i++)
+                for (int i = start; i < end && amount > 0; i++)
                 {
                     if (!Carried(i) || target[i].id != (pass == 0 ? id : ItemId.Empty)) continue;
                     int n = Math.Min(amount, Limit(id) - target[i].count);

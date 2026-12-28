@@ -10,6 +10,24 @@ namespace Skifia.Prototypes
         int firstSite, chartCount;
         DeathRecord newestPin;
 
+        internal static string ExpiryLabel(DeathRecord d, bool uk)
+        {
+            string where = uk ? "Суходіл" : "Land";
+            if (d.Water)
+            {
+                if (d.PackCount == 0) where = uk ? "Дно" : "Seabed";
+                else if (d.HeldCount == 0) where = uk ? "Поверхня води" : "Surface";
+                else where = uk ? "Вода" : "Water";
+            }
+            string lost = d.PackCount > 0 ? (uk ? "Рюкзак" : "Pack") + " ×" + d.PackCount : "";
+            if (d.HeldCount > 0)
+            {
+                if (d.PackCount > 0) lost += " + ";
+                lost += Names[uk ? 0 : 1][(int)d.Held] + " ×" + d.HeldCount;
+            }
+            return (uk ? "Час минув" : "Time’s up") + $" · #{d.Id} · {where} · {lost}";
+        }
+
         void AirMeter(RecoverySession recovery, float x, float y)
         {
             Color colour = recovery.Air <= .25f ? Amber : Mint;
@@ -37,8 +55,9 @@ namespace Skifia.Prototypes
         bool RecoveryPrompt(InventorySession session)
         {
             var recovery = session.Recovery;
+            if (!recovery.SavePending && session.Notice == InventorySession.Result.SaveFailed) return false;
             string text = recovery.Message(Ukrainian);
-            bool holding = recovery.DeathHold > 0;
+            bool holding = !recovery.SavePending && recovery.DeathHold > 0;
             if (holding) text = Text("Відпустіть K, щоб скасувати тестову смерть", "Release K to cancel test death");
             else if (string.IsNullOrEmpty(text) && recovery.Aiming)
             {
