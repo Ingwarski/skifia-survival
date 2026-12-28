@@ -184,8 +184,12 @@ namespace Skifia.Prototypes
                     }
                     layout = null;
                 }
+                // Keep body stacks separate if they all fit. When space is
+                // tight, allow matching bag stacks to absorb overflow before
+                // spending the last empty slot on the wrong item.
+                int end = HasPack && FitsOnBody(units) ? Gear : Chest;
                 for (int i = 1; i <= Kinds; i++)
-                    units[i] = StowRecovered((ItemId)i, units[i]);
+                    units[i] = Stow(slots, (ItemId)i, units[i], Main, end);
             }
 
             var left = new DeathRecord(clock, id, death.RemainingTicks, death.Water, death.Pack, death.Loose,
@@ -196,8 +200,15 @@ namespace Skifia.Prototypes
             return moved;
         }
 
-        // Keep an independent stack from the body or hand out of the restored
-        // backpack whenever the main inventory or belt still has room.
+        bool FitsOnBody(int[] units)
+        {
+            var room = new (ItemId id, int count)[Gear];
+            Array.Copy(slots, room, Gear);
+            for (int i = 1; i <= Kinds; i++)
+                if (Stow(room, (ItemId)i, units[i], Main, Gear) != 0) return false;
+            return true;
+        }
+
         int StowRecovered(ItemId item, int count)
         {
             int left = Stow(slots, item, count, Main, Gear);

@@ -19,11 +19,15 @@ Launch **Skifia-Unity-B.app** without arguments on seed 1701. Recovery is availa
 
 Only the item or stack in your active hand drops separately. With an empty slot or a building tool active, everything goes into the pack. The recovery pack holds everything else you carried, including worn gear, other belt items and your equipped backpack with its contents. On land, look for both drops on reachable ground. When swimming or wading with your feet more than 0.15 m underwater, the pack floats and the held item sinks.
 
+For new deaths, re-equipping your backpack restores the items in their original slots, including split stacks. Items from your body or hand go to the main inventory or belt first when they fit. With limited space, matching stacks can merge in the backpack. Uncollected items stay at the site under the original deadline.
+
+When a deadline expires, the notice shows the same site number as the map, the location and only what was left. For example, **Time’s up · #1 · Seabed · Torch ×1** means the pack was already safe. Each site gets four active seconds. Save errors take priority.
+
 ## Harbour check on the M1
 
 Use a disposable save. Check [space and cooling](ENGINE_EVALUATION_PROTOCOL.md#eval-02) before each launch and follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03). Use **F1** for coordinates and **F2** for language. Equip boots and a backpack from the [beach chest](UNITY_INVENTORY.md), put cloth inside and leave supplies in storage. Place a sleeping bag ashore near the harbour.
 
-Measure from the first death using active game time. Count travel and time in menus that keep the game running. Record actual seconds alongside these expected checkpoints.
+Put five cloth in backpack slot 5 and five scrap in slot 1. Check both slots after pickup and again after restart. Measure from the first death using active game time. Count travel and time in menus that keep the game running. Record actual seconds alongside these expected checkpoints.
 
 | Elapsed | Action and expected result |
 | --- | --- |
@@ -38,9 +42,21 @@ Measure from the first death using active game time. Count travel and time in me
 - Take 5 scrap from the beach chest. Die on land holding the torch. Respawn, take the other 8 scrap and split wood and stone to fill every free inventory and belt slot. Leave the backpack in the chest. Try taking the pack. Only 2 scrap should fit, leaving 3 and the old hatchet under the original deadline. Restart, free space and collect the remainder once.
 - Quit before choosing a respawn point. Expect the same choice on reopening. Test all destinations, pause and loss of focus. Record revision, settings, item counts, timer readings, frame timing, memory and heat.
 
+## Isolate the first long frame
+
+On seed 1701, use the same detail, display, power and cooling conditions for both revisions. Record Metal presentation intervals from before the first key. Keep captures outside the measured intervals. Use a fresh process and the same disposable save for each comparison.
+
+1. Start alive. Test **F1** as the first key. On a separate launch press an unbound key first, wait at least five seconds, then press **F1**.
+2. Restart at the respawn choice. Press **1** first with diagnostics off. Wait at least five seconds before **F1**. Repeat with **F1** first. Record the actual beach coordinates since the destination varies.
+3. Check the first transition separately from four subsequent deaths. Compare the worst presentation interval, counts of windows reaching 32.5 and 49.5 ms, and the first playable frame. A repeatable 66.7 ms gap remains a failure. Check for an input delay as well as a smoother display.
+
+The first repaint prepares text for diagnostics and a restored player's HUD. The game saves the new life on a worker and keeps the choice screen active until the write succeeds. Timers continue. A failed write leaves the character dead and allows another choice. Pause and quit drain the write. Match the buffered `UNITY_B3_TRANSITION` entries to `UNITY_B_FRAME` by frame and to Metal by UTC. Request-to-result time includes polling. Only the device can verify presentation.
+
 ## What persists
 
 B3 writes `Application.persistentDataPath/InventoryTrial/seed-1701.v3`. On first use it reads an existing `seed-1701.v2` or, if absent, `seed-1701.v1`, leaving both untouched. Check inventory and buildings after migration. Saves include recovery sites, remaining times, respawn points and any pending respawn. A living player restarts on the beach. Placement, death, respawn, pickup and expiry trigger a save. Pending timer changes save on pause, normal exit or after 5 active minutes without a save.
+
+Older v3 sites retain their counts. Their original slot positions were never recorded. A new death with an equipped backpack adds 24 bytes for slot data. Earlier builds cannot read that extended record. Use separate disposable copies when comparing builds.
 
 ## Trial art
 

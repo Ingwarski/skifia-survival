@@ -148,6 +148,16 @@ internal static class RecoveryProbe
         var s = new InventoryState { Selected = 1 };
         Check(s.Move(Chest + 7, Bag - 1, 1) == 1, "wear empty backpack");
         for (int i = Bag; i < Chest; i++) Check(s.Move(Ground, i, 1) == 1, "one wood per slot");
+        var tight = s.Copy();
+        Check(tight.Move(Ground, Main, 1) == 1 && tight.Move(Chest, Main + 1, 5) == 5 &&
+            tight.Die(Land, Nearby, false, true) && tight.Respawn(), "two types compete for last slot");
+        for (int i = Main; i < Gear - 2; i++)
+            if (i != Belt && i != Belt + 1)
+                Check(tight.Move(i < 12 ? Ground + 1 : i < 22 ? Chest + 10 : Ground + 2, i, 1) == 1,
+                    "leave room for tool and scrap");
+        Check(tight.Recover(1, false) == 20 && tight.Count(Bag) == 2 &&
+            tight.Deaths.Single().PackCount == 0, "merge wood to leave the final slot for scrap");
+        Balance(Restart(tight, path), 1);
         Check(s.Die(Land, Nearby, false, true) && s.Respawn(), "death with full backpack");
         for (int i = Main; i < Gear; i++)
             if (i != Belt && i != Belt + 1)

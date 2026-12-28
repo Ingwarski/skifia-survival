@@ -50,7 +50,7 @@ namespace Skifia.Prototypes
         {
             if (SavePending) return ukrainian ? SaveErrorUk : SaveErrorEn;
             if (Spawning && Time.realtimeSinceStartupAsDouble - requestedAt > .25)
-                return ukrainian ? "Зберігаємо місце відродження…" : "Saving respawn…";
+                return ukrainian ? "Зберігаємо стан гри…" : "Saving respawn…";
             if (Time.time < noticeUntil) return ukrainian ? uk : en;
             if (expiries.Count == 0) return null;
             var site = expiries.Peek();
@@ -106,7 +106,7 @@ namespace Skifia.Prototypes
             if (Spawning) FinishRespawn(true);
             ClearInput();
             MapOpen = false;
-            if (unsaved != 0) Checkpoint();
+            if (unsaved != 0 || SavePending) Checkpoint();
         }
 
         internal void Draw(float seconds) => art.Draw(Items, World.Walker.Camera.transform.position, seconds);
