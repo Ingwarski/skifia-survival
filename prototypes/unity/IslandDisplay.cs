@@ -213,6 +213,7 @@ namespace Skifia.Prototypes
             float panelHeight = withItems ? 104 : 82;
             Fill(Area(28, 22, 216, panelHeight), Shade);
             Write(Area(40, 24, 196, panelHeight - 4), stats, 15, Paper);
+            inventory?.Frames.StatsDrawn(now);
         }
 
         string StatsText(int tick, string rate, Vector3 p, int cells, InventorySession inventory)

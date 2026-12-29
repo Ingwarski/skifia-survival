@@ -238,6 +238,13 @@ internal static class MovementProbe
             Check(TrialControls.Launch(new[]{detail, conflict}, true) == TrialControls.Mode.Invalid, "Isolated detail views");
         Check(TrialControls.Launch(new[]{"--skifia-other"}, true) == TrialControls.Mode.Invalid, "Unknown option");
         Check(TrialControls.Launch(Array.Empty<string>(), true) == TrialControls.Mode.Free, "Ordinary launch");
+        const string keys = "--skifia-unity-keys";
+        Check(TrialControls.Launch(new[]{keys}, true) == TrialControls.Mode.Free, "Free-play input comparison");
+        foreach (var conflict in new[]{keys, "--skifia-views", "--skifia-hour-vsync", "--skifia-other"})
+        {
+            Check(TrialControls.Launch(new[]{keys, conflict}, true) == TrialControls.Mode.Invalid, "No combined control");
+            Check(TrialControls.Launch(new[]{conflict, keys}, true) == TrialControls.Mode.Invalid, "No reversed control");
+        }
     }
 
     public static void Main()

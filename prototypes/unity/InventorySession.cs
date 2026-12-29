@@ -344,6 +344,7 @@ namespace Skifia.Prototypes
         {
             string sandbox = Environment.GetEnvironmentVariable("SKIFIA_BATCH_TRIAL");
             bool relaunch = !string.IsNullOrEmpty(sandbox);
+            if (relaunch && Application.platform == RuntimePlatform.OSXPlayer) DiagnosticKeys.CheckPlayer();
             string folder = relaunch ? sandbox : Path.Combine(Path.GetTempPath(), "skifia-b-" + Guid.NewGuid().ToString("N"));
             if (relaunch && File.Exists(Path.Combine(folder, "inventory-probe.bin")))
             {

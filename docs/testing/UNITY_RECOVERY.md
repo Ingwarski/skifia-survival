@@ -42,13 +42,18 @@ Put five cloth in backpack slot 5 and five scrap in slot 1. Check both slots aft
 - Take 5 scrap from the beach chest. Die on land holding the torch. Respawn, take the other 8 scrap and split wood and stone to fill every free inventory and belt slot. Leave the backpack in the chest. Try taking the pack. Only 2 scrap should fit, leaving 3 and the old hatchet under the original deadline. Restart, free space and collect the remainder once.
 - Quit before choosing a respawn point. Expect the same choice on reopening. Test all destinations, pause and loss of focus. Record revision, settings, item counts, timer readings, frame timing, memory and heat.
 
-## Isolate the first long frame
+## Isolate the first F1 delay on the M1
 
-On seed 1701, use the same detail, display, power and cooling conditions for both revisions. Record Metal presentation intervals from before the first key. Keep captures outside the measured intervals. Use a fresh process and the same disposable save for each comparison.
+On `38172e2`, the first **F1** press in 5 of 5 launches coincided with a Metal interval of at least 66 ms. In 4 of 4 later toggles, the peak was 16.7 ms. At the respawn choice, the first **F1** measured 66.7 ms while the stats stayed hidden, before beach selection. An isolated first beach respawn measured 16.7 ms. These timings establish correlation only.
 
-1. Start alive. Test **F1** as the first key. On a separate launch press an unbound key first, wait at least five seconds, then press **F1**.
-2. Restart at the respawn choice. Press **1** first with diagnostics off. Wait at least five seconds before **F1**. Repeat with **F1** first. Record the actual beach coordinates since the destination varies.
-3. Check the first transition separately from four subsequent deaths. Compare the worst presentation interval, counts of windows reaching 32.5 and 49.5 ms, and the first playable frame. A repeatable 66.7 ms gap remains a failure. Check for an input delay as well as a smoother display.
+Compare the candidate's default input path with `--skifia-unity-keys` on the same build. In focused standalone free play, the default handles unmodified **F1** and **F2** locally within the Mac app, with Unity as fallback. The switch forces Unity input. Unmodified **I** toggles the same diagnostics in B3 free play.
+
+Before each launch, check [peak space](ENGINE_EVALUATION_PROTOCOL.md#eval-02), green memory pressure and 5 continuous minutes at `nominal`. Follow the [stop rules](ENGINE_EVALUATION_PROTOCOL.md#eval-03). Restore the same disposable save for each pair on seed 1701. Keep high detail, AC power, MetalDisplayLink and 60 FPS vSync on the same 60 Hz display.
+
+1. Record Metal before input. Test physical keys and CGEvent separately. Warm up the helper without sending keys, then timestamp each actual dispatch in UTC. Keep screenshots outside measurement windows.
+2. Start alive in a fresh process for each sequence. Try **F1** first, an unbound key then **F1**, **F2** then **F1**, and **I** then **F1**. Leave at least 5 seconds between inputs. Check that **I** shows stats and **F1** then hides them. Repeat four toggles and check for missed or double actions.
+3. Restart at the respawn choice. Try **1** first with diagnostics off, then **F1**. Reverse the order on a fresh launch. Allow at least 5 seconds between keys in both runs. Record beach coordinates. Score the first respawn separately from the next four death and respawn cycles.
+4. Align `UNITY_B3_DIAGNOSTICS` with `UNITY_B_FRAME` by frame and Metal by UTC. Separate key arrival, the gap since the previous update and the first stats draw. Mark a hidden panel as undrawn. Check the first playable frame, input delay, peak interval and counts of windows reaching 32.5 and 49.5 ms. A repeatable 66.7 ms gap or a delayed response fails the check.
 
 The first repaint prepares text for diagnostics and a restored player's HUD. The game saves the new life on a worker and keeps the choice screen active until the write succeeds. Timers continue. A failed write leaves the character dead and allows another choice. Pause and quit drain the write. Match the buffered `UNITY_B3_TRANSITION` entries to `UNITY_B_FRAME` by frame and to Metal by UTC. Request-to-result time includes polling. `worker_ms` measures the save itself on a successful write. Only the device can verify presentation.
 

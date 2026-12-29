@@ -7,15 +7,22 @@ namespace Skifia.Prototypes
         // Standalone benchmark arguments are mutually exclusive. Headless
         // package checks and the Editor must never start an attended replay.
         public enum Mode { Free, Views, DetailViews, Smoke, Hour, HourVSync, Thermal, ThermalVSync, Invalid }
+        public const string UnityKeys = "--skifia-unity-keys";
 
         public static Mode Launch(string[] args, bool player)
         {
             Mode selected = Mode.Free;
             if (!player) return selected;
+            bool unityKeys = false;
             foreach (string arg in args)
             {
                 if (!arg.StartsWith("--skifia-", System.StringComparison.Ordinal)) continue;
-                if (selected != Mode.Free) return Mode.Invalid;
+                if (selected != Mode.Free || unityKeys) return Mode.Invalid;
+                if (arg == UnityKeys)
+                {
+                    unityKeys = true;
+                    continue;
+                }
                 selected = arg switch
                 {
                     "--skifia-views" => Mode.Views,

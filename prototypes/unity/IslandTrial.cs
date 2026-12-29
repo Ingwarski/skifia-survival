@@ -7,6 +7,7 @@ namespace Skifia.Prototypes
     {
         readonly TrialControls controls = new TrialControls();
         readonly IslandDisplay hud = new IslandDisplay();
+        readonly DiagnosticKeys diagnostics = new DiagnosticKeys();
         InventorySession inventory;
         RouteLog trial;
         FieldRun outing;
@@ -71,6 +72,8 @@ namespace Skifia.Prototypes
         void Start()
         {
             if (inventory == null) return;
+            diagnostics.Start(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), TrialControls.UnityKeys) >= 0);
+            inventory.Frames.Prime();
             inventory.Build.Site.WarmDraws(View);
             Debug.Log($"UNITY_B_WARM submitted=3 frame={Time.frameCount}");
         }
@@ -211,6 +214,7 @@ namespace Skifia.Prototypes
 
         void OnApplicationFocus(bool focused)
         {
+            diagnostics.Focus(focused);
             if (review != null)
             {
                 if (!focused) Application.Quit(1);
@@ -234,16 +238,16 @@ namespace Skifia.Prototypes
                 return;
             }
             controls.SetToggles(hud.ToggleCrouch, hud.ToggleSprint);
-            bool toggleDiagnostics = Down(KeyCode.F1);
-            if (toggleDiagnostics) hud.Diagnostics = !hud.Diagnostics;
-            if (Down(KeyCode.F2)) hud.Ukrainian = !hud.Ukrainian;
-            if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             bool free = pendingLaps == 0 && !controls.Paused && trial == null && outing == null;
             bool interactive = free && !controls.Guided && inventory != null;
             var frames = inventory?.Frames;
+            var keys = diagnostics.Read(interactive);
+            if (keys.Toggle) hud.Diagnostics = !hud.Diagnostics;
+            if (keys.f2) hud.Ukrainian = !hud.Ukrainian;
+            if (Down(KeyCode.H)) hud.Hidden = !hud.Hidden;
             bool respawn = interactive && inventory.Items.Dead &&
                 (inventory.Recovery.Spawning || Down(KeyCode.Alpha1) || Down(KeyCode.Alpha2) || Down(KeyCode.Alpha3));
-            frames?.Begin(interactive && (hud.Diagnostics || toggleDiagnostics || respawn), toggleDiagnostics);
+            frames?.PlayUpdate(interactive, hud.Diagnostics, respawn, keys);
             bool browsing = interactive && inventory.InputFrame(View, hud.Diagnostics);
             frames?.EndInput();
             if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
@@ -388,6 +392,7 @@ namespace Skifia.Prototypes
 
         void OnDestroy()
         {
+            diagnostics.Focus(false);
             inventory?.Recovery?.Dispose();
             inventory?.Frames.Flush();
             inventory?.Build.Dispose();

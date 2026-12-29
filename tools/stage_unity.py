@@ -2,7 +2,10 @@
 import argparse
 import json
 from pathlib import Path
+import plistlib
 import shutil
+import subprocess
+import sys
 
 if __package__:
     from .check_island import PLAN, load_plan, read_bindings
@@ -37,6 +40,23 @@ def copy(source, destination):
     shutil.copyfile(source, destination)
 
 
+def stage_mac_keys(assets):
+    """Build only the Apple Silicon player plug-in, outside the checkout."""
+    name = "SkifiaDiagnostics"
+    bundle = assets / "Plugins" / (name + ".bundle")
+    binary = bundle / "Contents/MacOS" / name
+    binary.parent.mkdir(parents=True)
+    (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleExecutable": name, "CFBundleName": name, "CFBundlePackageType": "BNDL",
+        "CFBundleIdentifier": "com.ingwarski.skifia.diagnostics", "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.0", "CFBundleInfoDictionaryVersion": "6.0",
+    }))
+    subprocess.run(["xcrun", "clang", "-arch", "arm64", "-mmacosx-version-min=11.0",
+                    "-O2", "-fobjc-arc", "-fblocks", "-bundle", "-framework", "AppKit",
+                    SOURCE / "Mac" / (name + ".m"), "-o", binary], check=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", bundle], check=True)
+
+
 def stage(destination):
     # load_plan validates content hashes, terrain, routes, ranges and provenance.
     data = read_bindings(load_plan()["bindings"])
@@ -45,6 +65,8 @@ def stage(destination):
         raise ValueError("Use a new staging directory")
     destination.mkdir(parents=True)
     assets = destination / "Assets"
+    if sys.platform == "darwin":
+        stage_mac_keys(assets)
     for name in CONFIG:
         copy(SOURCE / name, destination / name)
     if not (SOURCE / "Resources/Sunlight.hlsl").is_file():

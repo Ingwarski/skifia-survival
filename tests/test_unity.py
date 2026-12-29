@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import plistlib
 import re
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -14,10 +16,23 @@ FIXTURE = stage_unity.PLAN.parent
 
 
 class UnityTrialTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "AppKit runner")
+    def test_mac_diagnostics_edges(self):
+        with TemporaryDirectory() as scratch:
+            probe = Path(scratch) / "keys"
+            subprocess.run(["xcrun", "clang", "-fobjc-arc", "-fblocks", "-framework", "AppKit",
+                            Path(__file__).parent / "engine/MacDiagnosticsTest.m", "-o", probe], check=True)
+            subprocess.run([probe], check=True, timeout=10)
+
     def test_staged_island(self):
         with TemporaryDirectory() as scratch:
             project = Path(scratch) / "UnityTrial"
             stage_unity.stage(project)
+            if sys.platform == "darwin":
+                bundle = project / "Assets/Plugins/SkifiaDiagnostics.bundle"
+                subprocess.run(["codesign", "--verify", "--strict", bundle], check=True)
+                subprocess.run(["lipo", bundle / "Contents/MacOS/SkifiaDiagnostics",
+                                "-verify_arch", "arm64"], check=True)
             with self.assertRaisesRegex(ValueError, "new staging"):
                 stage_unity.stage(project)
             data = project / "Assets/Resources/Island"

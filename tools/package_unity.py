@@ -91,6 +91,7 @@ def main():
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
             required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
+                        "UNITY_B3_DIAGNOSTICS_OK bundle=1 idle=1 merged=1 alternate=1 deferred=1",
                         "UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact",
                         "UNITY_B3_BAG_OK slot=5 cloth=5 scrap=5",
                         "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
