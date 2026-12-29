@@ -30,10 +30,12 @@ namespace Skifia.Prototypes
             }
         }
 
-        bool native;
+        bool native, player, focused = true;
 
         internal void Start(bool forceUnity)
         {
+            player = true;
+            focused = Application.isFocused;
             native = !forceUnity && Application.platform == RuntimePlatform.OSXPlayer;
             if (native)
             {
@@ -41,7 +43,7 @@ namespace Skifia.Prototypes
                 {
                     // Resolve both entry points before play. No synthetic keys.
                     SkifiaDiagnosticsPoll(out _, out _);
-                    Focus(Application.isFocused);
+                    Focus(focused);
                 }
                 catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException ||
                                            ex is BadImageFormatException)
@@ -55,6 +57,7 @@ namespace Skifia.Prototypes
 
         internal void Focus(bool active)
         {
+            focused = active;
             if (native) SkifiaDiagnosticsFocus(active ? 1 : 0);
         }
 
@@ -66,10 +69,15 @@ namespace Skifia.Prototypes
 
         internal Edges Read(bool interactive)
         {
+            if (player && !focused) return new Edges(false, false, false, -1, -1);
             double first = -1, second = -1;
             if (native) SkifiaDiagnosticsPoll(out first, out second);
-            bool letter = interactive && Input.GetKeyDown(KeyCode.I) && !Modified();
-            return new Edges(Input.GetKeyDown(KeyCode.F1), Input.GetKeyDown(KeyCode.F2), letter, first, second);
+            bool f1 = Input.GetKeyDown(KeyCode.F1), f2 = Input.GetKeyDown(KeyCode.F2);
+            bool letter = interactive && Input.GetKeyDown(KeyCode.I);
+            // AppKit filtered modifiers at key-down. Only filter the Unity
+            // edges here, since the modifier state may have changed by polling.
+            if (player && (f1 || f2 || letter) && Modified()) f1 = f2 = letter = false;
+            return new Edges(f1, f2, letter, first, second);
         }
 
         // Executed by both isolated GitHub Mac player processes. Require a

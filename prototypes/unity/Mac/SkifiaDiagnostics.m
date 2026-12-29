@@ -53,6 +53,11 @@ static void updateMonitor(void) {
 
 void SkifiaDiagnosticsFocus(int active) {
     atomic_store(&requested, active != 0);
+    if (!active) {
+        // Discard queued taps immediately, even when removal must be queued.
+        atomic_store(&pending[0], 0);
+        atomic_store(&pending[1], 0);
+    }
     if ([NSThread isMainThread]) updateMonitor();
     else dispatch_async(dispatch_get_main_queue(), ^{ updateMonitor(); });
 }
