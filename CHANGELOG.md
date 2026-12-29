@@ -1,5 +1,10 @@
 # Change history
 
+## 2026-12-29 · Unity interaction trials
+
+- Closed the [first F1 delay](docs/testing/UNITY_RECOVERY.md) on B3 build `06ff18b`. The physical keyboard and CGEvent trials on the M1 both drew diagnostics in the input frame and peaked at 16.67 ms around the toggle.
+- Started [B4 automated production](docs/testing/UNITY_WORKSHOP.md) in free play. A beach press makes fittings on the active clock, stops at a full crate, and saves its progress with the inventory. Starting it upgrades the trial snapshot at the existing path. Keep an untouched copy for B3.
+
 ## 2026-12-18 · Unity Personal on the hosted Mac
 
 - Restricted the manual Unity workflow to the `unity-personal` environment on `main`. The pinned macOS client can request a Personal seat with a Unity ID. Removed the local license file requirement.

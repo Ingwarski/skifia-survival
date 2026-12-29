@@ -90,7 +90,8 @@ def main():
             run = subprocess.run([binary(root / NAME), "-batchmode", "-nographics", "-logFile", log],
                                  timeout=90, env=env)
             trace = log.read_text(encoding="utf-8", errors="replace")
-            required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=13 portrait=1 labels=2",
+            required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=14 portrait=1 labels=2",
+                        "UNITY_B4_HUD_OK languages=2 states=4",
                         "UNITY_B3_DIAGNOSTICS_OK bundle=1 idle=1 merged=1 alternate=1 deferred=1",
                         "UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact",
                         "UNITY_B3_BAG_OK slot=5 cloth=5 scrap=5",
@@ -102,11 +103,13 @@ def main():
             frames = [line for line in trace.splitlines() if line.startswith("UNITY_B_FRAME ")]
             transitions_ok = valid_chest_cycles(frames)
             if stage == "interact":
+                required.append("UNITY_B4_PRESS_OK aim=1 start=1 pause=90 unloaded=1")
                 required.append("UNITY_B3_HUD_OK pending=1 languages=2 panel=1 hud=2 diagnostics=off")
                 required.append("UNITY_B3_HARBOUR_OK drowned=1 pack=returned torch=seabed minutes=18")
                 required.append("UNITY_BELT_OK wrap=2 chest=blocked shortcut=1")
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
             else:
+                required.append("UNITY_B4_RESTART_OK crate=2 collected=1 blanks=4 energy=0 near=away failure=retry")
                 required.append("UNITY_B3_EXPIRY_OK water=1 land=1 partial=1 queued=2 languages=2")
                 required.append("UNITY_B3_RESPAWN_OK choices=3 duplicate=blocked failure=retry suspend=drained expiry=preserved")
                 required.append("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3")

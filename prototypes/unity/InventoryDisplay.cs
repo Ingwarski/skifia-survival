@@ -12,9 +12,9 @@ namespace Skifia.Prototypes
         static readonly Color Cell = new Color32(27, 50, 52, 242);
         static readonly string[][] Names = {
             new[] { "Порожньо", "Кам’яна сокира", "Смолоскип", "Деревина", "Камінь", "Тканина", "Металобрухт",
-                "Шапка", "Маска", "Куртка", "Рукавиці", "Штани", "Чоботи", "Рюкзак" },
+                "Шапка", "Маска", "Куртка", "Рукавиці", "Штани", "Чоботи", "Рюкзак", "З’єднувач" },
             new[] { "Empty", "Stone hatchet", "Torch", "Wood", "Stone", "Cloth", "Scrap",
-                "Cap", "Mask", "Jacket", "Gloves", "Trousers", "Boots", "Backpack" }
+                "Cap", "Mask", "Jacket", "Gloves", "Trousers", "Boots", "Backpack", "Fitting" }
         };
         static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
         static readonly string[] Counts = StackCounts();
@@ -76,7 +76,14 @@ namespace Skifia.Prototypes
                     requests.Contains(("0123456789:", 32, false)) && requests.Contains(("0123456789", 30, true)) &&
                     PanelScale(2, 1160, 1800) == 1 && PanelScale(2, 2880, 790) == 1, "scaled panel text");
                 Debug.Log("UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2");
-                var icons = new Texture2D[(int)ItemId.Pack + 1];
+                Check(requests.Contains(("З’єднувач", 30, true)) && requests.Contains(("Fitting", 30, true)) &&
+                    requests.Contains(("Запустити прес", 30, true)) && requests.Contains(("Start press", 30, true)) &&
+                    requests.Contains(("Забрати 1 з’єднувач", 30, true)) && requests.Contains(("Take 1 fitting", 30, true)) &&
+                    requests.Contains(("Скриня заповнена", 30, true)) && requests.Contains(("Crate full", 30, true)) &&
+                    requests.Contains(("Немає енергії", 30, true)) && requests.Contains(("No power", 30, true)) &&
+                    requests.Contains(("30 с", 30, true)) && requests.Contains(("30 s", 30, true)), "workshop readouts");
+                Debug.Log("UNITY_B4_HUD_OK languages=2 states=4");
+                var icons = new Texture2D[(int)ItemId.Fitting + 1];
                 for (int i = 1; i < icons.Length; i++) icons[i] = hud.art.Icon((ItemId)i);
                 hud.PrepareInventoryDisplay(items);
                 Check(hud.mark == logo && hud.art.Survivor(items) == portrait, "portrait and logo");
@@ -105,7 +112,7 @@ namespace Skifia.Prototypes
         static string[] StackCounts()
         {
             int max = 0;
-            for (int i = 1; i <= (int)ItemId.Pack; i++) max = System.Math.Max(max, Limit((ItemId)i));
+            for (int i = 1; i <= (int)ItemId.Fitting; i++) max = System.Math.Max(max, Limit((ItemId)i));
             return Labels(max, "");
         }
 
@@ -251,6 +258,7 @@ namespace Skifia.Prototypes
                 {
                     Ukrainian = i == 0;
                     var walker = session.Build.Walker;
+                    PrepareWorkshop();
                     measure(StatsText(0, "—", walker.Position, 0, session), Mathf.RoundToInt(15 * scale), false);
                     measure("0123456789.-", Mathf.RoundToInt(15 * scale), false);
                     if (!session.Items.Dead) continue;
@@ -496,7 +504,7 @@ namespace Skifia.Prototypes
             string action = index >= Chest ? Text("Забрати", "Take") :
                 s.ChestOpen ? Text("Покласти в скриню", "Store in chest") :
                 index >= Belt && index < Bag ? Text("До інвентарю", "Move to inventory") :
-                item >= ItemId.Cap ? Text("Надіти", "Equip") : Text("На пояс", "Move to belt");
+                item >= ItemId.Cap && item <= ItemId.Pack ? Text("Надіти", "Equip") : Text("На пояс", "Move to belt");
             if (ActionKey(x, y + 226, 278, action, true)) s.Transfer(index);
         }
 

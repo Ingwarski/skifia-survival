@@ -254,7 +254,9 @@ namespace Skifia.Prototypes
                 home.Plan.Pieces.Count == 8 && home.Plan.Pieces[5].Open, "storage unchanged");
             Check(Convert.ToBase64String(File.ReadAllBytes(legacy)) == Convert.ToBase64String(original),
                 "legacy snapshot changed");
+            session.SetActive(false);
             recovery.Dispose();
+            session.Workshop.Dispose();
             session.Build.Dispose();
             Debug.Log("UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact");
         }

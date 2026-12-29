@@ -51,7 +51,7 @@ namespace Skifia.Prototypes
         public readonly RecoveryPoint Pack, Loose;
         public readonly ItemId Held;
         public int RemainingTicks => (int)Math.Max(0L, deadline - clock.Ticks);
-        public int Count(ItemId id) => id > ItemId.Empty && id <= ItemId.Pack ? units[(int)id] : 0;
+        public int Count(ItemId id) => id > ItemId.Empty && (int)id < units.Length ? units[(int)id] : 0;
 
         internal DeathRecord(RecoveryClock clock, int id, int ticks, bool water,
             RecoveryPoint pack, RecoveryPoint loose, ItemId held, int heldCount, int worn, int[] contents,
@@ -80,7 +80,7 @@ namespace Skifia.Prototypes
     public sealed partial class InventoryState
     {
         public const int RecoveryTicks = 30 * 60 * 60;
-        const int Kinds = (int)ItemId.Pack, MaxDeaths = 4096;
+        const int LegacyKinds = (int)ItemId.Pack, Kinds = (int)ItemId.Fitting, MaxDeaths = 4096;
         readonly RecoveryClock clock = new RecoveryClock();
         readonly List<DeathRecord> deaths = new List<DeathRecord>();
         readonly int[] expired = new int[Kinds + 1];
@@ -259,7 +259,7 @@ namespace Skifia.Prototypes
                     throw new InvalidDataException("Invalid death or recovery deadline");
                 lastId = d.Id;
                 lastTime = d.RemainingTicks;
-                if (d.Held < ItemId.Empty || d.Held > ItemId.Pack || d.HeldCount > Limit(d.Held) ||
+                if (d.Held < ItemId.Empty || (int)d.Held > Kinds || d.HeldCount > Limit(d.Held) ||
                     (d.HeldCount == 0) != (d.Held == ItemId.Empty) || d.Worn >= 1 << (Bag - Gear))
                     throw new InvalidDataException("Invalid held or worn item");
                 delta[(int)d.Held] += d.HeldCount;
@@ -272,7 +272,7 @@ namespace Skifia.Prototypes
                     outside = d.Contents();
                     foreach (var stack in d.BagSlots)
                     {
-                        if (stack.id < ItemId.Empty || stack.id >= ItemId.Pack ||
+                        if (stack.id < ItemId.Empty || stack.id == ItemId.Pack || (int)stack.id > Kinds ||
                             stack.count < 0 || stack.count > Limit(stack.id) ||
                             (stack.count == 0) != (stack.id == ItemId.Empty))
                             throw new InvalidDataException("Invalid backpack stack");
@@ -287,7 +287,7 @@ namespace Skifia.Prototypes
                     delta[i] += count;
                     if (outside != null) count = outside[i];
                     int slot = i - (int)ItemId.Cap;
-                    if (slot >= 0 && (d.Worn & (1 << slot)) != 0)
+                    if (slot >= 0 && slot < Bag - Gear && (d.Worn & (1 << slot)) != 0)
                     {
                         if (count == 0) throw new InvalidDataException("Missing worn item");
                         count--;
@@ -305,16 +305,19 @@ namespace Skifia.Prototypes
         // expired totals by ItemId, record count, then records. Bit 7 of
         // Worn appends twelve (id, count) pairs to that record. At most
         // one outstanding death can own the trial's single equipped pack.
-        const int RecordBytes = 36 + Kinds, LayoutFlag = 0x80, LayoutBytes = 2 * (Chest - Bag);
-        const int MaxRecoveryBytes = 4 + 1 + 24 + 4 * Kinds + 4 + MaxDeaths * RecordBytes + LayoutBytes;
+        // SKIB v4 adds a fitting counter to both the expired ledger and each
+        // death. Keep all thirteen old counters unmodified on v3 read/write.
+        const int RecordPrefix = 36, LayoutFlag = 0x80, LayoutBytes = 2 * (Chest - Bag);
+        const int MaxRecoveryBytes = 4 + 1 + 24 + 4 * Kinds + 4 + MaxDeaths * (RecordPrefix + Kinds) + LayoutBytes;
 
-        void WriteRecovery(BinaryWriter writer)
+        void WriteRecovery(BinaryWriter writer, int version)
         {
+            int kinds = version == 3 ? LegacyKinds : Kinds;
             writer.Write(deathSequence);
             writer.Write((byte)((Dead ? 1 : 0) | (Roll.HasValue ? 2 : 0) | (Bed.HasValue ? 4 : 0)));
             Roll?.Write(writer);
             Bed?.Write(writer);
-            for (int i = 1; i <= Kinds; i++) writer.Write(expired[i]);
+            for (int i = 1; i <= kinds; i++) writer.Write(expired[i]);
             writer.Write(deaths.Count);
             foreach (var d in deaths)
             {
@@ -326,7 +329,7 @@ namespace Skifia.Prototypes
                 writer.Write((byte)d.Held);
                 writer.Write((byte)d.HeldCount);
                 writer.Write((byte)(d.Worn | (d.BagSlots == null ? 0 : LayoutFlag)));
-                for (int i = 1; i <= Kinds; i++) writer.Write((byte)d.Count((ItemId)i));
+                for (int i = 1; i <= kinds; i++) writer.Write((byte)d.Count((ItemId)i));
                 if (d.BagSlots != null)
                     foreach (var stack in d.BagSlots)
                     {
@@ -336,21 +339,23 @@ namespace Skifia.Prototypes
             }
         }
 
-        void ReadRecovery(BinaryReader reader)
+        void ReadRecovery(BinaryReader reader, int version)
         {
             try
             {
+                int kinds = version == 3 ? LegacyKinds : Kinds;
                 deathSequence = reader.ReadInt32();
                 int flags = reader.ReadByte();
                 if (flags > 7) throw new InvalidDataException("Invalid recovery flags");
                 Dead = (flags & 1) != 0;
                 if ((flags & 2) != 0) Roll = RecoveryPoint.Read(reader);
                 if ((flags & 4) != 0) Bed = RecoveryPoint.Read(reader);
-                for (int i = 1; i <= Kinds; i++) expired[i] = reader.ReadInt32();
+                for (int i = 1; i <= kinds; i++) expired[i] = reader.ReadInt32();
                 int count = reader.ReadInt32();
                 if (count < 0 || count > MaxDeaths || count > deathSequence)
                     throw new InvalidDataException("Invalid number of deaths");
-                long extra = reader.BaseStream.Length - reader.BaseStream.Position - count * RecordBytes;
+                long extra = reader.BaseStream.Length - reader.BaseStream.Position - count * (RecordPrefix + kinds);
+                if (version == 4) extra -= WorkshopState.Bytes;
                 if (extra != 0 && extra != LayoutBytes)
                     throw new InvalidDataException("Invalid recovery record size");
                 var units = new int[Kinds + 1];
@@ -362,7 +367,7 @@ namespace Skifia.Prototypes
                     var loose = RecoveryPoint.Read(reader);
                     var held = (ItemId)reader.ReadByte();
                     int amount = reader.ReadByte(), worn = reader.ReadByte();
-                    for (int i = 1; i <= Kinds; i++) units[i] = reader.ReadByte();
+                    for (int i = 1; i <= kinds; i++) units[i] = reader.ReadByte();
                     IReadOnlyList<(ItemId id, int count)> layout = null;
                     if ((worn & LayoutFlag) != 0)
                     {
@@ -376,6 +381,7 @@ namespace Skifia.Prototypes
                     }
                     deaths.Add(new DeathRecord(clock, id, ticks, water != 0, pack, loose, held, amount, worn, units, layout));
                 }
+                if (version == 4) Workshop = WorkshopState.Read(reader);
             }
             catch (EndOfStreamException ex)
             {

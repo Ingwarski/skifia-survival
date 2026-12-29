@@ -7,7 +7,7 @@ namespace Skifia.Prototypes
     // left. Paint at twice the design size, then let the GPU sample it.
     public sealed class InventoryArt : IDisposable
     {
-        readonly Texture2D[] icons = new Texture2D[(int)ItemId.Pack + 1];
+        readonly Texture2D[] icons = new Texture2D[(int)ItemId.Fitting + 1];
         Texture2D portrait;
         Canvas body;
         int worn = -1;
@@ -61,6 +61,7 @@ namespace Skifia.Prototypes
                 case ItemId.Trousers: Trousers(c); break;
                 case ItemId.Boots: Boots(c); break;
                 case ItemId.Pack: Pack(c); break;
+                case ItemId.Fitting: Fitting(c); break;
             }
             return c.Upload(null, false);
         }
@@ -184,6 +185,28 @@ namespace Skifia.Prototypes
 
         const int Deep = 0x343a38, Cord = 0xe0bf86, Hide = 0x995d39, Brass = 0xdfa45a;
         const int Pine = 0x667868, Moss = 0x98a68a, Slate = 0x627580, Ice = 0xb5c2bf;
+
+        // The two flared brass sockets and steel band also identify the
+        // fittings on the press and the loose item after a death.
+        static void Fitting(Canvas c)
+        {
+            c.Oval(0x86502a, 45,23, 14,18);
+            c.Oval(Brass, 41,25, 14,18);
+            c.Poly(Cord, 31,12, 38,6, 47,5, 54,9, 42,10);
+            c.Poly(0x8f5429, 14,24, 37,11, 49,20, 48,36, 25,52);
+            c.Poly(Brass, 14,24, 37,11, 45,15, 50,26, 24,42);
+            c.Poly(0xffdf90, 19,24, 40,12, 43,14, 22,28);
+            c.Oval(Slate, 36,29, 12,16);
+            c.Oval(Ice, 32,31, 12,16);
+            c.Poly(0xf6f2d9, 26,17, 32,13, 40,14, 44,17, 37,21);
+            c.Oval(Brass, 29,33, 11,15);
+            c.Oval(0x9a5d32, 25,37, 15,18);
+            c.Poly(0xf7c777, 10,24, 19,19, 28,19, 35,23, 30,27, 21,23);
+            c.Oval(0xf4c879, 20,40, 15,18);
+            c.Oval(0x714222, 20,40, 11,14);
+            c.Oval(0x302b29, 22,39, 9,12);
+            c.Poly(0xffebb2, 6,35, 10,26, 18,22, 23,22, 13,28);
+        }
 
         static void Hatchet(Canvas c)
         {

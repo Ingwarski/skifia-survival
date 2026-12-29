@@ -56,6 +56,7 @@ class UnityTrialTests(unittest.TestCase):
                            "InteractionFrames", "InventoryDisplay", "InventoryArt",
                            "RecoveryState", "RecoverySession", "RecoveryCheck", "RecoveryDisplay",
                            "RecoveryWorld", "RecoveryArt",
+                           "WorkshopState", "WorkshopSession", "WorkshopSite", "WorkshopDisplay", "WorkshopCheck",
                            "Editor/IslandProbe", "Editor/BuildPrototype"):
                 self.assertTrue((project / f"Assets/{script}.cs").is_file())
             shaders = {p.stem for p in data.parent.glob("*.shader")}

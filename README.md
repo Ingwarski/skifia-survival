@@ -14,7 +14,7 @@
 
 | Project status | Current position |
 | --- | --- |
-| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B3 extends inventory and construction with death, respawn and timed recovery. |
+| Phase | [0.0 · Engine evaluation](docs/roadmap/DEVELOPMENT_ROADMAP.md#release-0-0). Godot movement works on the owner’s Mac. Unity Prototype B4 tests a workshop that keeps producing while the player is away. |
 | Engine | Open. Compare Godot 4.8 first, then Unity 6 URP in matched trials. |
 | Target | Native, offline macOS application for a 16 GB M1 MacBook Air. |
 | Size | Installed game and required content together must fit within **10 GB**. |
@@ -54,6 +54,12 @@ Collect wood on the beach. Press **B** and follow the bearing to the plot. Right
 [Death and recovery](docs/testing/UNITY_RECOVERY.md) · [Смерть і повернення речей](docs/testing/UNITY_RECOVERY_UK.md)
 
 In free play, place a sleeping bag with **J** or a bed with **Shift+J** on clear, dry ground. Select the torch and hold **K** for **1.5 seconds** while swimming to test a death in water. Respawn with **1** on a random beach, **2** at the bag or **3** at the bed. Press **G** to find the marker. Aim and tap **E** to collect the floating pack, then dive for the torch. Each death has its own **30 active minutes** across 15-minute sessions.
+
+## Prototype B4 · Unity 6 URP
+
+[Automated workshop](docs/testing/UNITY_WORKSHOP.md) · [Автоматизована майстерня](docs/testing/UNITY_WORKSHOP_UK.md)
+
+From the starting beach, face **135°** and walk about **3 m** towards the yellow press. Aim at it and tap **E** to start. Leave for five active minutes. The press should stop after filling the crate with two fittings, leaving enough charge for one more. Tap **E** to take one fitting and check **Tab** for the new item. The last batch takes a full minute.
 
 ## Test island · 1701
 

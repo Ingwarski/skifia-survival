@@ -49,6 +49,7 @@ namespace Skifia.Prototypes
         public InventoryState Items { get; private set; }
         public BuildSession Build { get; }
         internal RecoverySession Recovery { get; }
+        internal WorkshopSession Workshop { get; }
         internal readonly InteractionFrames Frames = new InteractionFrames();
         internal PlayCursor Pointer = PlayCursor.Live;
         public bool Open { get; private set; }
@@ -89,7 +90,10 @@ namespace Skifia.Prototypes
             supplies.Refresh(Items, false);
             Build = new BuildSession(this, parent, world);
             if (!locked && Path.GetExtension(file) == ".v3")
+            {
                 Recovery = new RecoverySession(this, parent, world);
+                Workshop = new WorkshopSession(this, parent, world);
+            }
         }
 
         static bool StorageError(Exception ex) => ex is IOException || ex is InvalidDataException ||
@@ -105,11 +109,13 @@ namespace Skifia.Prototypes
             }
             supplies.SetActive(value);
             Build.Stream(value);
+            Workshop?.Stream(value);
             active = value;
         }
 
         public void Close(bool capture = true)
         {
+            Workshop?.ClearInput();
             pressed = Target = Highlight = -1;
             if (!Open) { Build.Cancel(); return; }
             // Show already stowed the tool. A home chest or backpack did not
@@ -130,6 +136,7 @@ namespace Skifia.Prototypes
 
         void Show(bool chest)
         {
+            Workshop?.ClearInput();
             Recovery?.ClearInput();
             Build.Cancel();
             Open = true;
@@ -205,6 +212,7 @@ namespace Skifia.Prototypes
             try { (next, writeMs) = write.GetAwaiter().GetResult(); }
             catch (Exception ex) when (StorageError(ex)) { return SaveFailed(ex); }
             next.AdvanceRecovery(elapsed);
+            next.AdvanceWorkshop(elapsed);
             Commit(next);
             return true;
         }
@@ -294,6 +302,8 @@ namespace Skifia.Prototypes
         // cannot also affect the camera, start a timed run or open Pause.
         public bool InputFrame(Camera view, bool diagnose)
         {
+            Workshop?.Stream(true);
+            Workshop?.BeginFrame();
             if (Recovery != null && (Items.Dead || Recovery.MapOpen))
                 return Recovery.ModalInput();
             if (Open)
@@ -328,6 +338,8 @@ namespace Skifia.Prototypes
             }
             if (Build.InputFrame(view, diagnose)) { pressed = Target = -1; return true; }
             if (Build.Enabled || Build.OnDoor || Build.OnChest || Recovery?.Aiming == true) pressed = Target = -1;
+            else if (Workshop != null && Workshop.Aim(view, Input.GetKeyDown(KeyCode.E),
+                     Input.GetKey(KeyCode.E), Input.GetKeyUp(KeyCode.E))) pressed = Target = -1;
             else Aim(view, Input.GetKeyDown(KeyCode.E), Input.GetKeyUp(KeyCode.E));
             if (Open) return true;
             int shortcut = -1;
@@ -358,6 +370,7 @@ namespace Skifia.Prototypes
                 Debug.Log("UNITY_INVENTORY_RESTART_OK scrap=10 chest=3");
                 ConstructionCheck.Run(beach, true);
                 RecoveryCheck.Run(parent, world, beach, folder, true);
+                WorkshopCheck.Run(parent, world, folder, true);
                 return;
             }
             if (relaunch && Directory.Exists(folder)) throw new IOException("Expected a fresh test directory");
@@ -417,6 +430,7 @@ namespace Skifia.Prototypes
                 Debug.Log("UNITY_INVENTORY_OK targets=4 partial=2 remainder=3 restored=1");
                 ConstructionCheck.Run(session, false);
                 RecoveryCheck.Run(parent, world, session, folder, false);
+                WorkshopCheck.Run(parent, world, folder, false);
             }
             finally { if (!relaunch) Directory.Delete(folder, true); }
         }

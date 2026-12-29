@@ -237,6 +237,7 @@ if __name__ == "__main__":
     check_guide("UNITY_INVENTORY")
     check_guide("UNITY_CONSTRUCTION")
     check_guide("UNITY_RECOVERY")
+    check_guide("UNITY_WORKSHOP")
     if failures:
         sys.exit("\n".join(failures))
     print("Specification checks passed. No engine or gameplay exercised.")

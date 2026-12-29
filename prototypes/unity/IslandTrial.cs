@@ -394,6 +394,7 @@ namespace Skifia.Prototypes
         {
             diagnostics.Focus(false);
             inventory?.Recovery?.Dispose();
+            inventory?.Workshop?.Dispose();
             inventory?.Frames.Flush();
             inventory?.Build.Dispose();
             hud.DisposeBuildDisplay();

@@ -59,6 +59,17 @@ Check `source=appkit` for F1 or `f2=appkit` for F2. The startup request alone ca
 
 The first repaint prepares text for diagnostics and a restored player's HUD. The game saves the new life on a worker and keeps the choice screen active until the write succeeds. Timers continue. A failed write leaves the character dead and allows another choice. Pause and quit drain the write. Match the buffered `UNITY_B3_TRANSITION` entries to `UNITY_B_FRAME` by frame and to Metal by UTC. Request-to-result time includes polling. `worker_ms` measures the save itself on a successful write. Only the device can verify presentation.
 
+## First F1 stutter · closed on 29 December 2026
+
+On build `06ff18b`, one physical F1 press and one targeted CGEvent opened diagnostics through AppKit in separate launches on the M1. Both used the same disposable save, seed 1701, high detail, MetalDisplayLink and 60 Hz vSync. The first draw occurred in the input frame in both runs. Metal reported no interval reaching 32.5 ms during either measured segment.
+
+| Input | Seconds after HUD | Frame read → drawn | AppKit to Unity poll | Peak near F1 | Measured intervals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Physical keyboard | 4.60 | 282 → 282 | 10.76 ms | 16.67 ms | 3708 |
+| CGEvent | 10.14 | 618 → 618 | 6.22 ms | 16.67 ms | 3721 |
+
+Timing starts at the app callback. The peak comes from complete Metal windows overlapping the next 500 ms. Neither measure gives physical key-to-screen latency. An earlier attempt with no confirmed toggle had a 33.3 ms interval and was excluded. Thermal pressure remained nominal during both scored launches. These short stationary checks close the reported first-press problem for this build. Repeat after input, HUD or presentation changes and reopen if the hitch returns.
+
 ## What persists
 
 B3 writes `Application.persistentDataPath/InventoryTrial/seed-1701.v3`. On first use it reads an existing `seed-1701.v2` or, if absent, `seed-1701.v1`, leaving both untouched. Check inventory and buildings after migration. Saves include recovery sites, remaining times, respawn points and any pending respawn. A living player restarts on the beach. Placement, death, respawn, pickup and expiry trigger a save. Pending timer changes save on pause, normal exit or after 5 active minutes without a save.

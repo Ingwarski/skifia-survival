@@ -9,13 +9,13 @@ namespace Skifia.Prototypes
     // so taking an item, changing saves or expiring a marker leaves no prop.
     internal sealed class RecoveryArt : System.IDisposable
     {
-        enum Model { Pack, Hatchet, Torch, Wood, Shale, Linen, Scrap, Garment, Roll, Bed }
+        enum Model { Pack, Hatchet, Torch, Wood, Shale, Linen, Scrap, Garment, Roll, Bed, Fitting }
         enum Tint { Ochre, Canvas, Leather, Webbing, Brass, Nickel, Flax, Orange,
                     Indigo, Sea, Moss, Sage, Oak, Split, Slate, Rust }
 
         readonly Transform parent;
         readonly IslandLandscape land;
-        readonly Mesh[] models = new Mesh[(int)Model.Bed + 1];
+        readonly Mesh[] models = new Mesh[(int)Model.Fitting + 1];
         readonly Texture2D atlas;
         readonly Material cloth;
         readonly RenderParams draw;
@@ -39,6 +39,7 @@ namespace Skifia.Prototypes
                     case Model.Pack: Rucksack(g); break;
                     case Model.Roll: SleepingBag(g); break;
                     case Model.Bed: Cot(g); break;
+                    case Model.Fitting: g.Fitting(); break;
                     default: Loose(g, model); break;
                 }
                 models[i] = g.Finish(model.ToString());
@@ -73,6 +74,7 @@ namespace Skifia.Prototypes
                 case ItemId.Stone: return Model.Shale;
                 case ItemId.Cloth: return Model.Linen;
                 case ItemId.Scrap: return Model.Scrap;
+                case ItemId.Fitting: return Model.Fitting;
                 default: return Model.Garment;
             }
         }
@@ -274,7 +276,7 @@ namespace Skifia.Prototypes
             readonly List<Vector3> vertices = new List<Vector3>();
             readonly List<Vector2> uv = new List<Vector2>();
             readonly List<int> triangles = new List<int>();
-            readonly Vector3[] left = new Vector3[8], right = new Vector3[8];
+            readonly Vector3[] left = new Vector3[12], right = new Vector3[12];
             readonly Vector3[] start = new Vector3[8], end = new Vector3[8];
             Vector2 origin;
 
@@ -305,10 +307,50 @@ namespace Skifia.Prototypes
                     Quaternion.Euler(0, yaw, tilt), 8, round, blade);
             }
 
+            static Vector2 Swatch(Tint tint) =>
+                new Vector2((int)tint % 4, (int)tint / 4) * .25f + Vector2.one * .025f;
+
+            // Sweep the two brass flanges and the nickel band, then return
+            // through the bore so both ends are open from every viewpoint.
+            public void Fitting()
+            {
+                const int sides = 12;
+                void Ring(Vector3[] points, float x, float radius)
+                {
+                    for (int i = 0; i < sides; i++)
+                    {
+                        float angle = i * 2 * Mathf.PI / sides;
+                        points[i] = new Vector3(x, .11f + radius * Mathf.Cos(angle), radius * Mathf.Sin(angle));
+                    }
+                }
+                void Band(float x, float radius, Tint tint)
+                {
+                    origin = Swatch(tint);
+                    Ring(right, x, radius);
+                    for (int i = 0; i < sides; i++) Quad(left, right, i, (i + 1) % sides);
+                    right.CopyTo(left, 0);
+                }
+                Ring(left, -.117f, .055f);
+                Band(-.117f, .100f, Tint.Brass);
+                Band(-.107f, .110f, Tint.Brass);
+                Band(-.086f, .110f, Tint.Brass);
+                Band(-.081f, .085f, Tint.Brass);
+                Band(-.026f, .085f, Tint.Brass);
+                Band(-.021f, .094f, Tint.Nickel);
+                Band( .021f, .094f, Tint.Nickel);
+                Band( .026f, .085f, Tint.Nickel);
+                Band( .081f, .085f, Tint.Brass);
+                Band( .086f, .110f, Tint.Brass);
+                Band( .107f, .110f, Tint.Brass);
+                Band( .117f, .100f, Tint.Brass);
+                Band( .117f, .055f, Tint.Brass);
+                Band(-.117f, .055f, Tint.Slate);
+            }
+
             void Sweep(Vector3 centre, Vector3 radius, Tint tint, Quaternion rotation, int sides, bool round,
                 bool blade = false)
             {
-                origin = new Vector2((int)tint % 4, (int)tint / 4) * .25f + Vector2.one * .025f;
+                origin = Swatch(tint);
                 Vector3 axis = rotation * Vector3.right * radius.x;
                 for (int i = 0; i < sides; i++)
                 {

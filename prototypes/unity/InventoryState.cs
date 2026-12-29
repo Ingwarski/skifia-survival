@@ -9,7 +9,8 @@ namespace Skifia.Prototypes
     public enum ItemId
     {
         Empty = 0, StoneTool = 1, Torch = 2, Wood = 3, Stone = 4, Cloth = 5, Scrap = 6,
-        Cap = 7, Mask = 8, Jacket = 9, Gloves = 10, Trousers = 11, Boots = 12, Pack = 13
+        Cap = 7, Mask = 8, Jacket = 9, Gloves = 10, Trousers = 11, Boots = 12, Pack = 13,
+        Fitting = 14
     }
 
     public sealed partial class InventoryState
@@ -23,9 +24,10 @@ namespace Skifia.Prototypes
         public bool HomeActive { get; private set; }
         int selected;
 
-        InventoryState(BuildPlan plan)
+        InventoryState(BuildPlan plan, WorkshopState workshop = null)
         {
             Plan = plan;
+            Workshop = workshop ?? new WorkshopState();
             Deaths = deaths.AsReadOnly();
         }
 
@@ -46,7 +48,7 @@ namespace Skifia.Prototypes
 
         public InventoryState Copy()
         {
-            var copy = new InventoryState(Plan.Copy()) { Selected = Selected, HomeActive = HomeActive };
+            var copy = new InventoryState(Plan.Copy(), Workshop.Copy()) { Selected = Selected, HomeActive = HomeActive };
             slots.CopyTo(copy.slots, 0);
             CopyRecovery(copy);
             return copy;
@@ -99,6 +101,7 @@ namespace Skifia.Prototypes
                 case ItemId.Wood:
                 case ItemId.Stone: return 20;
                 case ItemId.Cloth:
+                case ItemId.Fitting:
                 case ItemId.Scrap: return 10;
                 default: return id > ItemId.Empty && id <= ItemId.Pack ? 1 : 0;
             }
@@ -155,7 +158,8 @@ namespace Skifia.Prototypes
             if (slot >= Chest) destination = Main;
             else if (chestOpen) destination = Chest;
             else if (slot >= Belt && slot < Bag) destination = Main;
-            else if (id >= ItemId.Cap) return Move(slot, Gear + (int)id - (int)ItemId.Cap, 1);
+            else if (id >= ItemId.Cap && id <= ItemId.Pack)
+                return Move(slot, Gear + (int)id - (int)ItemId.Cap, 1);
             else destination = Belt;
 
             int moved = 0;
@@ -182,7 +186,7 @@ namespace Skifia.Prototypes
 
         public void Sort()
         {
-            var totals = new int[(int)ItemId.Pack + 1];
+            var totals = new int[Kinds + 1];
             foreach (int i in Destinations(Main, true)) totals[(int)slots[i].id] += slots[i].count;
             int id = 1;
             foreach (int i in Destinations(Main, true))
@@ -319,12 +323,12 @@ namespace Skifia.Prototypes
         void Validate()
         {
             var initial = new InventoryState();
-            var delta = new long[(int)ItemId.Pack + 1];
+            var delta = new long[Kinds + 1];
             bool home = HasHomeChest();
             for (int i = 0; i < AllSlots; i++)
             {
                 var (id, count) = slots[i];
-                if (id < ItemId.Empty || id > ItemId.Pack || count < 0 || count > Limit(id) ||
+                if (id < ItemId.Empty || (int)id > Kinds || count < 0 || count > Limit(id) ||
                     (count == 0) != (id == ItemId.Empty))
                     throw new InvalidDataException($"Invalid stack at slot {i}");
                 bool fits = i >= End ? home : i < Ground ? Available(i) && Fits(i, id) :
@@ -343,6 +347,10 @@ namespace Skifia.Prototypes
                 delta[(int)ItemId.Stone] += material.stone;
             }
             ValidateRecovery(delta);
+            Workshop.Validate();
+            // Collected fittings can be carried, stored, dropped or expired.
+            // The workshop's unclaimed output has never entered these ledgers.
+            delta[(int)ItemId.Fitting] -= Workshop.Collected;
             foreach (long difference in delta)
                 if (difference != 0) throw new InvalidDataException("Inventory totals changed");
         }
@@ -350,8 +358,10 @@ namespace Skifia.Prototypes
         // SKIB, schema byte, little-endian seed, selected belt index, then (id, count) per slot.
         // Schema 2 appends the 12 home slots and the structural plan before the digest.
         // Schema 3 appends recovery data after the plan. Existing offsets stay stable.
+        // Schema 4 extends the recovery counts and appends workshop state.
+        // Keep the existing trial path, even after starting the workshop.
         const int Seed = 1701, LegacyPayload = 8 + 2 * End, PlanOffset = 8 + 2 * AllSlots, Digest = 32;
-        const int MaxPayload = PlanOffset + BuildPlan.MaxBytes + MaxRecoveryBytes;
+        const int MaxPayload = PlanOffset + BuildPlan.MaxBytes + MaxRecoveryBytes + WorkshopState.Bytes;
         static readonly byte[] Header = { (byte)'S', (byte)'K', (byte)'I', (byte)'B', 2, Seed & 255, Seed >> 8 };
 
         static bool IsVersion(string path, int version) =>
@@ -363,7 +373,7 @@ namespace Skifia.Prototypes
         {
             if (IsVersion(path, 3))
             {
-                try { return ReadSnapshot(path, 3); }
+                try { return ReadSnapshot(path, 3, 4); }
                 catch (FileNotFoundException) { path = Path.ChangeExtension(path, ".v2"); }
                 catch (DirectoryNotFoundException) { return new InventoryState(); }
             }
@@ -382,7 +392,7 @@ namespace Skifia.Prototypes
             catch (DirectoryNotFoundException) { return new InventoryState(); }
         }
 
-        static InventoryState ReadSnapshot(string path, int expectedVersion)
+        static InventoryState ReadSnapshot(string path, int expectedVersion, int alternateVersion = 0)
         {
             byte[] bytes;
             using (var input = new BinaryReader(File.OpenRead(path)))
@@ -397,7 +407,8 @@ namespace Skifia.Prototypes
             int payload = bytes.Length - Digest;
             if (payload < LegacyPayload || payload > MaxPayload) throw new InvalidDataException("Wrong snapshot size");
             int version = bytes[4];
-            if ((expectedVersion != 0 && version != expectedVersion) || version < 1 || version > 3)
+            if (version < 1 || version > 4 ||
+                (expectedVersion != 0 && version != expectedVersion && version != alternateVersion))
                 throw new InvalidDataException("Unsupported snapshot version");
             if (version == 1 ? payload != LegacyPayload : payload <= PlanOffset)
                 throw new InvalidDataException("Wrong snapshot size for version");
@@ -414,7 +425,7 @@ namespace Skifia.Prototypes
                 using var plan = new MemoryStream(bytes, PlanOffset, payload - PlanOffset, false);
                 using var reader = new BinaryReader(plan);
                 state = new InventoryState(BuildPlan.Read(reader));
-                if (version == 3) state.ReadRecovery(reader);
+                if (version >= 3) state.ReadRecovery(reader, version);
                 if (plan.Position != plan.Length) throw new InvalidDataException("Trailing snapshot data");
             }
             else state = new InventoryState();
@@ -429,14 +440,16 @@ namespace Skifia.Prototypes
         {
             Validate();
             path = Path.GetFullPath(path);
-            bool recovery = IsVersion(path, 3) || deathSequence > 0 || Roll.HasValue || Bed.HasValue;
+            bool recovery = Workshop.Started || IsVersion(path, 3) || deathSequence > 0 || Roll.HasValue || Bed.HasValue;
             if (IsVersion(path, 1) || (IsVersion(path, 2) && (recovery ||
                 string.Equals(Path.GetFileName(path), "seed-1701.v2", StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidDataException("Legacy trial saves are read only");
-            int version = recovery ? 3 : 2;
+            int version = Workshop.Started ? 4 : recovery ? 3 : 2;
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new ArgumentException("Expected a save file"));
             bool replacing = File.Exists(path);
-            if (replacing) ReadSnapshot(path, version); // Never rotate a corrupt or different schema into the backup.
+            // The only cross-schema replacement is activation on a valid B3
+            // snapshot. File.Replace retains the untouched earlier file as .bak.
+            if (replacing) ReadSnapshot(path, version, version == 4 ? 3 : 0);
             using var payload = new MemoryStream();
             using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, true))
             {
@@ -448,7 +461,8 @@ namespace Skifia.Prototypes
                     writer.Write((byte)slot.count);
                 }
                 Plan.Write(writer);
-                if (recovery) WriteRecovery(writer);
+                if (recovery) WriteRecovery(writer, version);
+                if (Workshop.Started) Workshop.Write(writer);
             }
             byte[] bytes = payload.ToArray();
             bytes[4] = (byte)version;

@@ -89,8 +89,10 @@ namespace Skifia.Prototypes
             {
                 Hud(walker, biome, tick, cells, guided, atStart, inventory);
                 if (inventory != null) QuickBar(inventory);
-                if (inventory != null && recovery?.Aiming != true) Construction(inventory.Build, inventory.Items);
-                if (recovery != null) RecoveryHud(recovery, inventory.Build.Enabled);
+                bool atPress = inventory?.Workshop?.Aiming == true;
+                if (atPress) WorkshopHud(inventory.Items.Workshop, inventory.Workshop.Inspecting);
+                else if (inventory != null && recovery?.Aiming != true) Construction(inventory.Build, inventory.Items);
+                if (recovery != null) RecoveryHud(recovery, inventory.Build.Enabled || atPress);
                 if (preview.HasValue) LightHint(preview.Value);
             }
         }

@@ -130,7 +130,7 @@ internal static class InventoryProbe
 
     internal static int[] Totals(InventoryState state)
     {
-        var totals = new int[(int)ItemId.Pack + 1];
+        var totals = new int[(int)ItemId.Fitting + 1];
         for (int i = 0; i < End; i++)
         {
             ItemId id = state.Item(i);
@@ -255,6 +255,7 @@ internal static class InventoryProbe
             Persistence(Path.Combine(folder, "snapshot.bin"));
             BuildProbe.Run(folder);
             RecoveryProbe.Run(folder);
+            WorkshopProbe.Run(folder);
             Console.WriteLine("CSHARP_INVENTORY_OK");
         }
         finally { Directory.Delete(folder, true); }

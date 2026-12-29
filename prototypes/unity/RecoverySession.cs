@@ -57,7 +57,7 @@ namespace Skifia.Prototypes
             return ukrainian ? site.uk : site.en;
         }
 
-        bool Notice(string ukrainian, string english)
+        internal bool Notice(string ukrainian, string english)
         {
             uk = ukrainian;
             en = english;
@@ -117,6 +117,11 @@ namespace Skifia.Prototypes
         {
             if (ticks <= 0) return;
             if (Spawning) spawnTicks += ticks;
+            // A single dirty clock covers both systems, even if expiry and
+            // the last batch occur on the same tick. No scene object is needed.
+            if (Items.Workshop.Running || Items.Deaths.Count > 0)
+                unsaved += ticks;
+            bool completed = Items.AdvanceWorkshop(ticks);
             // Give each site its own four active seconds, even when several
             // deadlines coincide. Don't spend them behind a warning or action.
             if (expiries.Count > 0 && !SavePending && Time.time >= noticeUntil && !holding && !Spawning &&
@@ -129,7 +134,6 @@ namespace Skifia.Prototypes
             }
             if (Items.Deaths.Count > 0)
             {
-                unsaved += ticks;
                 // Snapshot the same ordered prefix that AdvanceRecovery removes.
                 // Only the still-unclaimed drops belong in the notification.
                 var sites = Items.Deaths;
@@ -143,7 +147,7 @@ namespace Skifia.Prototypes
                 }
             }
             retry = Math.Max(0, retry - ticks);
-            if (retry == 0 && (SavePending || unsaved >= AutoSave)) Checkpoint();
+            if (completed || (retry == 0 && (SavePending || unsaved >= AutoSave))) Checkpoint();
         }
 
         internal void Step()
@@ -187,8 +191,14 @@ namespace Skifia.Prototypes
         {
             if (!Items.Dead || Spawning || choice < 1 || choice > 3) return false;
             RecoveryPoint? rest = choice == 3 ? Items.Bed : choice == 2 ? Items.Roll : null;
-            if ((choice != 1 && !rest.HasValue) || !Terrain.Spawn(rest, out var feet, Items))
+            if (choice != 1 && !rest.HasValue)
                 return Notice("Місце недоступне. Виберіть інше.", "Spawn unavailable. Choose another.");
+            owner.Workshop.PrepareSpawn(rest);
+            if (!Terrain.Spawn(rest, out var feet, Items))
+            {
+                owner.Workshop.Stream(true);
+                return Notice("Місце недоступне. Виберіть інше.", "Spawn unavailable. Choose another.");
+            }
             destination = feet;
             spawnChoice = choice;
             requestedAt = Time.realtimeSinceStartupAsDouble;
@@ -206,7 +216,7 @@ namespace Skifia.Prototypes
             if (!Spawning || (!suspend && !respawnWrite.IsCompleted)) return false;
             bool saved = owner.CommitRespawn(respawnWrite, spawnTicks, out double writeMs);
             respawnWrite = null;
-            if (saved && Items.Deaths.Count > 0) unsaved = spawnTicks;
+            if (saved && (Items.Deaths.Count > 0 || Items.Workshop.Started)) unsaved = spawnTicks;
             if (checkpointDue)
             {
                 checkpointDue = false;
@@ -217,6 +227,7 @@ namespace Skifia.Prototypes
             if (!saved) return Notice(SaveErrorUk, SaveErrorEn);
             World.Walker.Respawn(destination, 245f, -6f);
             owner.Build.Stream(true);
+            owner.Workshop.Stream(true);
             OnRespawn?.Invoke();
             if (!suspend) owner.OnClose?.Invoke();
             noticeUntil = 0;

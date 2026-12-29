@@ -31,6 +31,6 @@ The original B1 app saves to `Application.persistentDataPath/InventoryTrial/seed
 
 The project generates the beach props, 128 × 128 icons and a 256 × 512 portrait without external assets. The chest and bundles use small, fixed meshes at a single level of detail. Only the chest blocks movement.
 
-The [project licence](../../CONTENT_LICENSE.md) covers original art by Ingwarski (CC BY 4.0) and source (MIT). One world unit equals one metre. The chest collider measures 1.08 × 0.56 × 0.64 m. The five meshes total about 5 400 triangles. The shared prop texture, 13 icons and portrait use about 2.42 MiB of uncompressed texture data with mipmaps, before CPU copies and driver overhead. These are estimates.
+The [project licence](../../CONTENT_LICENSE.md) covers original art by Ingwarski (CC BY 4.0) and source (MIT). One world unit equals one metre. The chest collider measures 1.08 × 0.56 × 0.64 m. The five meshes total about 5 400 triangles. In B1, the shared prop texture, 13 icons and portrait use about 2.42 MiB of uncompressed texture data with mipmaps. The [B4 workshop](UNITY_WORKSHOP.md) adds a fitting icon, bringing the estimate to 14 icons and 2.50 MiB for the same set. These estimates exclude CPU copies, driver overhead and the press model.
 
 GitHub checks the item rules and 5 000 seeded operations. The packaged Mac player targets the four props without graphics, writes disposable saves and reads them in a second process. This leaves pointer input, presentation and sustained performance for the M1 playtest.

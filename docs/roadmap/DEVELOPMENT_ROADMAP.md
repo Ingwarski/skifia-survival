@@ -6,7 +6,7 @@
 
 The first playable promise is a trip home. Start on the beach, put food and a bed under a roof, risk a visit to the harbour and return with something worth keeping. Each later release gives that same home a new use. By the end, a storm that once forced the player indoors can supply water and power while they are away.
 
-**Now · 0.0.** The owner confirmed movement in Godot. The [Unity Prototype A Mac build](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243) passed physics checks and started headlessly. The Unity interaction trial now covers [inventory](../testing/UNITY_INVENTORY.md), [construction](../testing/UNITY_CONSTRUCTION.md) and [B3 death and recovery](../testing/UNITY_RECOVERY.md). The matched native comparison remains open. The owner will choose the engine and visual treatment after reviewing the evidence.
+**Now · 0.0.** The owner confirmed movement in Godot. The [Unity Prototype A Mac build](https://github.com/Ingwarski/skifia-survival/actions/runs/50180067243) passed physics checks and started headlessly. The Unity interaction trial now covers [inventory](../testing/UNITY_INVENTORY.md), [construction](../testing/UNITY_CONSTRUCTION.md), [B3 death and recovery](../testing/UNITY_RECOVERY.md) and the [B4 automated workshop](../testing/UNITY_WORKSHOP.md). The matched native comparison remains open. The owner will choose the engine and visual treatment after reviewing the evidence.
 
 The [release order and minimum scope](../decisions/03-release.md) come from Q129–Q147. The work breakdown, examples and order within each release are proposals. Estimate dates after measuring the first working builds, import costs and native test turnaround. Keep a missed feature visible until delivered or explicitly changed by the owner.
 
@@ -72,7 +72,7 @@ Run `python3 tools/check_island.py` from the repository root. Add `--schedule su
 
 **Prototype A.** The [Godot landscape and movement guide](../testing/GODOT_LANDSCAPE.md) describes the private arm64 build, controls and hosted checks. The [Unity guide](../testing/UNITY_LANDSCAPE.md) covers the same island and movement, activation and private builds.
 
-**Next.** On a disposable save, check the B3 harbour death and a second death on land across restarts on the M1. Account for every item and both deadlines. Check disk and thermal headroom before each session. Repeat the interaction checks in both engines under matching conditions before sustained testing.
+**Next.** Check disk space and thermal pressure before each M1 session. On disposable saves, run B4 beside the press and beyond its loading range. Pause and restart midway through the second batch. Compare energy, stock and output after 5 active minutes, take 1 fitting and check the final batch. Recheck the B3 harbour and land deaths across restarts, including both deadlines. Repeat the interaction checks in both engines under matching conditions before sustained testing.
 
 **Exit.** Show the owner paired gameplay, stills, recordings, late-session results, development overhead and visual compromises. Explain blockers before dropping either candidate. If neither qualifies, pause full production and revisit architecture. Record the chosen version, visual approval, exceptions and reasons to reopen the decision before starting 0.1.
 

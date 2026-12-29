@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "sky_register": "../sky/manifest.json",
   "alpine_register": "../alpine/manifest.json",
   "scan_register": "../scans/manifest.json",
@@ -165,6 +165,38 @@
       "lod": "One mesh per design. Submit each present pack and resting place within 48 m and loose items within 24 m. Omit all others. Tilt grounded props with the terrain. Only water packs bob, driven by the active clock. Skip graphics on null devices.",
       "collision": "None. RecoveryWorld tests surfaces, occlusion and reach separately. The floating pose leaves the saved surface target fixed.",
       "estimates": {"shared_meshes": 10, "shared_vertices": 8240, "triangles_per_mesh": [972, 360, 420, 300, 180, 300, 96, 300, 1032, 420], "mesh_bytes_with_uint16_indices": 289960, "atlas_bytes_with_mips": 349524, "additional_lights": 0},
+      "measured_runtime_bytes": null
+    },
+    {
+      "id": "workshop_press",
+      "stage": "B4",
+      "status": "prototype",
+      "author": "Ingwarski, Скіфія",
+      "provenance": "Original procedural bench with timber skids, enamel hydraulic press, battery, steel blank magazine, status indicator and slatted output tray. No imported textures or geometry.",
+      "files": ["WorkshopSite.cs"],
+      "license": "CC-BY-4.0",
+      "redistribution": "Credit author and project, link project and license, indicate changes.",
+      "materials": ["Two URP Lit materials sharing one mipmapped 256 × 128 RGBA32 atlas. The indicator changes colour without a local light."],
+      "dimensions": "2.68 m wide × 0.90 m deep × 2.12 m above the centre. Feet extend 0.25 m below the centre. Primary seed 1701 anchor X 790, Z −1284. Eight additional anchors at 6 m intervals east avoid overlapping pre-existing recovery items.",
+      "lod": "One pooled assembly. Enable within 70 m and disable beyond 80 m. Immutable meshes for the bench, ram, blanks, signal and one fitting instanced up to twice. Active ticks control the ram and stored balances determine visible stock.",
+      "collision": "Three solid boxes on the bench root, active only while loaded. The closest solid within 4.5 m determines focus.",
+      "estimates": {"shared_meshes": 5, "shared_vertices": 5428, "triangles_per_mesh": [1404, 100, 280, 44, 512], "mesh_bytes_with_uint16_indices": 187736, "atlas_bytes_with_mips": 174764, "max_visible_triangles": 2852, "additional_lights": 0},
+      "measured_runtime_bytes": null
+    },
+    {
+      "id": "workshop_fitting",
+      "stage": "B4",
+      "status": "prototype",
+      "author": "Ingwarski, Скіфія",
+      "provenance": "Original procedural loose flanged brass fitting with steel band and a matching inventory illustration. Additional cost relative to B3.",
+      "files": ["RecoveryArt.cs", "InventoryArt.cs"],
+      "license": "CC-BY-4.0",
+      "redistribution": "Credit author and project, link project and license, indicate changes.",
+      "materials": ["Shared B3 recovery atlas", "128 × 128 RGBA32 inventory icon with mipmaps"],
+      "dimensions": "Horizontal socket, 0.234 m long and 0.22 m across.",
+      "lod": "One mesh submitted within 24 m on land or on the seabed. One icon at native interface resolution.",
+      "collision": "No collider. The recovery system checks the saved position, sight line and reach.",
+      "estimates": {"shared_meshes": 1, "shared_vertices": 672, "triangles_per_mesh": [336], "mesh_bytes_with_uint16_indices": 23520, "icon_bytes_with_mips": 87380, "additional_lights": 0},
       "measured_runtime_bytes": null
     }
   ]
