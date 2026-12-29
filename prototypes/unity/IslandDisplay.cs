@@ -243,6 +243,8 @@ namespace Skifia.Prototypes
             Write(Area(40, y, w + 2, h), value, size, color);
         }
 
+        string RetrySaveLabel => Text("Прогрес не збережено. Повторити спробу", "Unsaved progress. Retry save");
+
         private void Menu(int tick, bool guided, bool atStart, bool ended, RecoverySession recovery)
         {
             if (mark == null) mark = Trident();
@@ -257,8 +259,7 @@ namespace Skifia.Prototypes
                 : Text("Пауза   /   Острів 1701", "Paused   /   Island 1701");
             if (recovery?.SavePending == true)
             {
-                if (Button(x + 108, y + 56, 480, Text("Час не збережено. Спробувати ще раз",
-                    "Timer not saved. Retry save"), true)) recovery.Suspend();
+                if (Button(x + 108, y + 56, 480, RetrySaveLabel, true)) recovery.Suspend();
             }
             else Write(Area(x + 110, y + 63, 480, 28), title, 19, Amber);
             x += 32;

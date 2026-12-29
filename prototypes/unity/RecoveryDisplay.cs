@@ -55,9 +55,9 @@ namespace Skifia.Prototypes
         bool RecoveryPrompt(InventorySession session)
         {
             var recovery = session.Recovery;
-            if (!recovery.SavePending && session.Notice == InventorySession.Result.SaveFailed) return false;
+            bool warning = recovery.SavePending || session.Notice == InventorySession.Result.SaveFailed;
             string text = recovery.Message(Ukrainian);
-            bool holding = !recovery.SavePending && recovery.DeathHold > 0;
+            bool holding = !warning && recovery.DeathHold > 0;
             if (holding) text = Text("Відпустіть K, щоб скасувати тестову смерть", "Release K to cancel test death");
             else if (string.IsNullOrEmpty(text) && recovery.Aiming)
             {
@@ -74,7 +74,7 @@ namespace Skifia.Prototypes
             if (string.IsNullOrEmpty(text)) return false;
             float x = width * .5f - 320, y = height * .5f + 32;
             Fill(Area(x, y, 640, 38), Cell);
-            Write(Area(x, y, 640, 38), text, 16, holding ? Amber : Paper, TextAnchor.MiddleCenter, true);
+            Write(Area(x, y, 640, 38), text, 16, warning || holding ? Amber : Paper, TextAnchor.MiddleCenter, true);
             if (holding) Fill(Area(x, y + 35, 640 * recovery.DeathHold, 3), Amber);
             return true;
         }

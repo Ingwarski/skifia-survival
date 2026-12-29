@@ -8,6 +8,7 @@ namespace Skifia.Prototypes
         // package checks and the Editor must never start an attended replay.
         public enum Mode { Free, Views, DetailViews, Smoke, Hour, HourVSync, Thermal, ThermalVSync, Invalid }
         public const string UnityKeys = "--skifia-unity-keys";
+        public const string UnityMovement = "--skifia-unity-movement";
 
         public static Mode Launch(string[] args, bool player)
         {
@@ -18,7 +19,7 @@ namespace Skifia.Prototypes
             {
                 if (!arg.StartsWith("--skifia-", System.StringComparison.Ordinal)) continue;
                 if (selected != Mode.Free || unityKeys) return Mode.Invalid;
-                if (arg == UnityKeys)
+                if (arg == UnityKeys || arg == UnityMovement)
                 {
                     unityKeys = true;
                     continue;

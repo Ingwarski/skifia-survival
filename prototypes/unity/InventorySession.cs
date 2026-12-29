@@ -6,6 +6,47 @@ using static Skifia.Prototypes.InventoryState;
 
 namespace Skifia.Prototypes
 {
+    // Never display exception text. It can contain the local account and save path.
+    // Build both outcomes once, since a failed checkpoint can stay on screen.
+    internal sealed class SaveProblem
+    {
+        internal static readonly SaveProblem Access = new SaveProblem("Перевірте права на запис.", "Check write access.");
+        internal static readonly SaveProblem Full = new SaveProblem("Звільніть місце на диску.", "Free up disk space.");
+        internal static readonly SaveProblem Invalid = new SaveProblem("Дані не пройшли перевірку.", "Save data failed validation.");
+        internal static readonly SaveProblem Other = new SaveProblem("Перевірте доступ до диска.", "Check the disk and permissions.");
+        internal static readonly SaveProblem[] All = { Access, Full, Invalid, Other };
+        readonly string retryUk, retryEn, cancelledUk, cancelledEn;
+
+        SaveProblem(string uk, string en)
+        {
+            retryUk = "Не вдалося зберегти. " + uk + " Повторимо спробу.";
+            retryEn = "Save failed. " + en + " Autosave will retry.";
+            cancelledUk = "Не вдалося зберегти. " + uk + " Зміну скасовано.";
+            cancelledEn = "Save failed. " + en + " Change cancelled.";
+        }
+
+        internal string Retrying(bool ukrainian) => ukrainian ? retryUk : retryEn;
+        internal string Cancelled(bool ukrainian) => ukrainian ? cancelledUk : cancelledEn;
+
+        internal static SaveProblem From(Exception ex)
+        {
+            if (ex is UnauthorizedAccessException || ex is System.Security.SecurityException) return Access;
+            if (ex is InvalidDataException) return Invalid;
+            // Only use unambiguous HRESULTs. A bare IOException on Mono does
+            // not tell us whether the disk is full, locked or unavailable.
+            if (ex is IOException)
+            {
+                switch (unchecked((uint)ex.HResult))
+                {
+                    case 0x80070005: return Access; // ERROR_ACCESS_DENIED
+                    case 0x80070027:                // ERROR_HANDLE_DISK_FULL
+                    case 0x80070070: return Full;   // ERROR_DISK_FULL
+                }
+            }
+            return Other;
+        }
+    }
+
     // Consult the live device at handoff. The OS can release the lock on focus loss.
     internal abstract class PlayCursor
     {
@@ -61,6 +102,7 @@ namespace Skifia.Prototypes
         public int Remaining { get; private set; }
         public ItemId LastItem { get; private set; }
         public Result Notice => locked || Time.unscaledTime < expires ? result : Result.None;
+        internal SaveProblem LastSaveProblem { get; private set; } = SaveProblem.Other;
         public bool Inspecting => pressed >= 0 && Time.unscaledTime - since >= .36f;
         public int WheelFrames { get; private set; }
         public int WheelSaved { get; private set; }
@@ -163,21 +205,38 @@ namespace Skifia.Prototypes
 
         internal bool Publish(InventoryState next)
         {
+            if (TryPublish(next, out var problem)) return true;
+            return CancelChange(problem);
+        }
+
+        // Automatic checkpoints have their own persistent warning. Only a
+        // rejected player action should show the short cancellation message.
+        internal bool TryPublish(InventoryState next, out SaveProblem problem)
+        {
+            problem = null;
             if (locked || Recovery?.Spawning == true) return false;
             double saveStart = Frames.Stamp();
             try { next.Save(file); }
             catch (Exception ex) when (StorageError(ex))
             {
-                return SaveFailed(ex);
+                problem = SaveFailed(ex);
+                return false;
             }
             finally { Frames.EndSave(saveStart); }
             Commit(next);
             return true;
         }
 
-        bool SaveFailed(Exception ex)
+        static SaveProblem SaveFailed(Exception ex)
         {
             Debug.LogWarning("Inventory save failed: " + ex.GetType().Name);
+            return SaveProblem.From(ex);
+        }
+
+        bool CancelChange(SaveProblem problem)
+        {
+            if (problem == null) return false; // locked or a respawn already owns the writer
+            LastSaveProblem = problem;
             Notify(Result.SaveFailed);
             return false;
         }
@@ -210,7 +269,7 @@ namespace Skifia.Prototypes
             InventoryState next;
             writeMs = 0;
             try { (next, writeMs) = write.GetAwaiter().GetResult(); }
-            catch (Exception ex) when (StorageError(ex)) { return SaveFailed(ex); }
+            catch (Exception ex) when (StorageError(ex)) { return CancelChange(SaveFailed(ex)); }
             next.AdvanceRecovery(elapsed);
             next.AdvanceWorkshop(elapsed);
             Commit(next);

@@ -72,7 +72,11 @@ namespace Skifia.Prototypes
         void Start()
         {
             if (inventory == null) return;
-            diagnostics.Start(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), TrialControls.UnityKeys) >= 0);
+            var args = System.Environment.GetCommandLineArgs();
+            diagnostics.Start(System.Array.IndexOf(args, TrialControls.UnityKeys) >= 0,
+                System.Array.IndexOf(args, TrialControls.UnityMovement) >= 0);
+            diagnostics.AllowWalk(!controls.Paused && CanWalk());
+            Movement.PrimeWalk();
             inventory.Frames.Prime();
             inventory.Build.Site.WarmDraws(View);
             Debug.Log($"UNITY_B_WARM submitted=3 frame={Time.frameCount}");
@@ -196,6 +200,7 @@ namespace Skifia.Prototypes
             }
             if (value)
             {
+                diagnostics.AllowWalk(false);
                 inventory?.Recovery?.Suspend();
                 inventory?.Close(false);
             }
@@ -226,8 +231,11 @@ namespace Skifia.Prototypes
 
         static bool Held(KeyCode key) => Input.GetKey(key);
         static bool Down(KeyCode key) => Input.GetKeyDown(key);
-        static int Axis(KeyCode positive, KeyCode negative) =>
-            (Held(positive) ? 1 : 0) - (Held(negative) ? 1 : 0);
+
+        // A single interaction can consume Update without opening a panel.
+        // Only an actual modal state should discard the held direction.
+        bool CanWalk() => inventory != null && !inventory.Items.Dead && !inventory.Open &&
+            !inventory.Build.Radial && inventory.Recovery?.MapOpen != true;
 
         void Update()
         {
@@ -249,6 +257,7 @@ namespace Skifia.Prototypes
                 (inventory.Recovery.Spawning || Down(KeyCode.Alpha1) || Down(KeyCode.Alpha2) || Down(KeyCode.Alpha3));
             frames?.PlayUpdate(interactive, hud.Diagnostics, respawn, keys);
             bool browsing = interactive && inventory.InputFrame(View, hud.Diagnostics);
+            diagnostics.AllowWalk(free && CanWalk());
             frames?.EndInput();
             if (!browsing && Down(KeyCode.Escape)) Pause(!controls.Paused);
             else if (!browsing && free)
@@ -286,8 +295,7 @@ namespace Skifia.Prototypes
         void ReadInput()
         {
             var walker = world.Walker;
-            bool manual = Down(KeyCode.W) || Down(KeyCode.S) || Down(KeyCode.A) ||
-                          Down(KeyCode.D) || Down(KeyCode.Space);
+            bool manual = diagnostics.WalkPressed() || Down(KeyCode.Space);
             bool guide = Down(KeyCode.T);
             controls.Press(guide, (walker.Position - spawn).sqrMagnitude < .15f * .15f, manual,
                 Down(KeyCode.LeftControl) || Down(KeyCode.RightControl) || Down(KeyCode.C),
@@ -342,14 +350,19 @@ namespace Skifia.Prototypes
             var recovery = trial == null && !controls.Guided ? inventory?.Recovery : null;
             bool browsing = inventory != null && (inventory.Open || inventory.Build.Radial || recovery?.MapOpen == true);
             bool ctrl = !browsing && (Held(KeyCode.LeftControl) || Held(KeyCode.RightControl));
-            var move = browsing ? Vector2.zero : new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
             SharedReplay.Frame? guide = controls.Guided ? world.Replay.Sample(controls.GuideTick) : null;
             if (inventory?.Items.Dead != true)
             {
+                bool local = false;
+                var move = browsing ? Vector2.zero : diagnostics.WalkDirection(out local);
+                var frames = inventory?.Frames;
+                bool first = frames != null && !frames.WalkRecorded && !guide.HasValue && move != Vector2.zero;
+                double start = first ? Time.realtimeSinceStartupAsDouble : 0;
                 world.Walker.Step(move, !browsing && Held(KeyCode.Space),
                     browsing ? world.Walker.Crouched : controls.Crouch(ctrl || Held(KeyCode.C)),
                     !browsing && controls.Sprint(Held(KeyCode.LeftShift) || Held(KeyCode.RightShift)), guide, !controls.FreeLook, ctrl);
-                inventory?.Frames.Step(world.Walker.Speed);
+                if (first) frames.FirstWalk(start, local);
+                frames?.Step(world.Walker.Speed);
             }
             recovery?.Step();
             controls.Advance(world.Walker.Swimming);

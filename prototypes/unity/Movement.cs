@@ -23,6 +23,17 @@ namespace Skifia.Prototypes
         public float Vertical { get; private set; }
         private bool spaceHeld;
 
+        // Idle ticks skip the rotated, nonzero wish and normalized acceleration.
+        // Exercise both on a throwaway model before any player input or save.
+        internal static Vector2 PrimeWalk()
+        {
+            var sample = new Movement();
+            sample.Aim(135f, 0f);
+            for (int i = 0; i < 9; i++)
+                sample.Advance(1f, 1f, true, false, Vector2.UnitY, false, false, false, false);
+            return sample.Travel(5f, -5f, 10f);
+        }
+
         public void Aim(float yaw, float pitch)
         {
             YawDeg = yaw % 360f;

@@ -93,6 +93,7 @@ def main():
             required = [marker, "UNITY_BUILD_READY", "UNITY_B_HUD_OK icons=14 portrait=1 labels=2",
                         "UNITY_B4_HUD_OK languages=2 states=4",
                         "UNITY_B3_DIAGNOSTICS_OK bundle=1 idle=1 merged=1 alternate=1 deferred=1",
+                        "UNITY_B4_MOVEMENT_OK axes=4 diagonal=1 opposed=1 inactive=1 warm=1",
                         "UNITY_B3_HOME_OK pieces=8 cloth=6 legacy=intact",
                         "UNITY_B3_BAG_OK slot=5 cloth=5 scrap=5",
                         "UNITY_B_PANEL_PLAN_OK passes=1 languages=2 chests=2",
@@ -110,6 +111,7 @@ def main():
                 required.append("UNITY_BUILD_OK parts=10 balcony=94 rail=HQM stream=1")
             else:
                 required.append("UNITY_B4_RESTART_OK crate=2 collected=1 blanks=4 energy=0 near=away failure=retry")
+                required.append("UNITY_B4_SAVE_OK causes=4 languages=2 retry=300 cancelled=1")
                 required.append("UNITY_B3_EXPIRY_OK water=1 land=1 partial=1 queued=2 languages=2")
                 required.append("UNITY_B3_RESPAWN_OK choices=3 duplicate=blocked failure=retry suspend=drained expiry=preserved")
                 required.append("UNITY_B3_RESTART_OK torch=18 land=30 prior=13 remaining=17 dive=1 respawns=3")

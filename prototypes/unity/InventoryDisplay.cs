@@ -174,7 +174,7 @@ namespace Skifia.Prototypes
             switch (notice)
             {
                 case Result.LoadFailed: return Text("Збереження не читається. Зміни заблоковано.", "Save unreadable. Inventory locked.");
-                case Result.SaveFailed: return Text("Не вдалося зберегти. Зміну скасовано.", "Save failed. Change cancelled.");
+                case Result.SaveFailed: return s.LastSaveProblem.Cancelled(Ukrainian);
                 case Result.Blocked: return Text("Немає місця або комірка не підходить", "No space or incompatible slot");
                 case Result.PackFull: return Text("Спершу спорожніть рюкзак", "Empty the backpack first");
                 case Result.Sorted: return Text("Речі впорядковано", "Inventory sorted");
@@ -205,7 +205,8 @@ namespace Skifia.Prototypes
                 else tip = PickupText(s.Items.Item(s.Target), s.Items.Count(s.Target), s.Inspecting);
             }
             if (tip == null) return;
-            var prompt = Area(x - 235, height / 2 + 32, 470, 38);
+            float promptWidth = s.Notice == Result.SaveFailed ? 640 : 470;
+            var prompt = Area(x - promptWidth * .5f, height / 2 + 32, promptWidth, 38);
             Fill(prompt, Shade);
             Write(prompt, tip, 16, Paper, TextAnchor.MiddleCenter, true);
         }
@@ -231,6 +232,26 @@ namespace Skifia.Prototypes
             label.normal.textColor = Color.clear;
             label.Draw(new Rect(-bounds.x - 64, -bounds.y - 64, bounds.x, bounds.y),
                 content, false, false, false, false);
+        }
+
+        void PrepareSaveWarnings(float panelScale)
+        {
+            // Normal text on the map and respawn screen, bold in inventory and HUD.
+            int panelSize = Mathf.RoundToInt(16 * panelScale), hudSize = Mathf.RoundToInt(16 * scale);
+            void Warm(string text)
+            {
+                preparingText(text, panelSize, false);
+                preparingText(text, panelSize, true);
+                if (hudSize == panelSize) return;
+                preparingText(text, hudSize, false);
+                preparingText(text, hudSize, true);
+            }
+            foreach (var problem in SaveProblem.All)
+            {
+                Warm(problem.Retrying(Ukrainian));
+                Warm(problem.Cancelled(Ukrainian));
+            }
+            preparingText(RetrySaveLabel, Mathf.RoundToInt(17 * scale), true);
         }
 
         void PreparePanel(InventorySession session, float panelScale, System.Action<string, int, bool> measure)
@@ -259,6 +280,7 @@ namespace Skifia.Prototypes
                     Ukrainian = i == 0;
                     var walker = session.Build.Walker;
                     PrepareWorkshop();
+                    PrepareSaveWarnings(panelScale);
                     measure(StatsText(0, "—", walker.Position, 0, session), Mathf.RoundToInt(15 * scale), false);
                     measure("0123456789.-", Mathf.RoundToInt(15 * scale), false);
                     if (!session.Items.Dead) continue;
@@ -298,6 +320,12 @@ namespace Skifia.Prototypes
             {
                 hud.Ukrainian = uk;
                 ok &= requests.Contains((hud.StatsText(0, "—", session.Build.Walker.Position, 0, session), 30, false));
+                ok &= requests.Contains((hud.RetrySaveLabel, 34, true));
+                foreach (var problem in SaveProblem.All)
+                    foreach (int size in new[] { 16, 32 })
+                        foreach (bool bold in new[] { true, false })
+                            ok &= requests.Contains((problem.Retrying(uk), size, bold)) &&
+                                requests.Contains((problem.Cancelled(uk), size, bold));
             }
             if (!ok || !hud.panelPrepared || hud.preparingText != null || hud.scale != 2 || hud.Diagnostics ||
                 hud.stats != null || session.Open || session.Items != items || !items.Dead ||

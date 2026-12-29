@@ -37,6 +37,22 @@ namespace Skifia.Prototypes
         bool active;
         double previous = -1;
         int awaitingDraw = -1;
+        bool walkPending, walkLocal;
+        int walkFrame;
+        double walkStart, beforeWalk, walkCost;
+        internal bool WalkRecorded { get; private set; }
+
+        // Capture the first manual physics step even with F1 off. Keep the
+        // gap before it separate from the time spent moving the controller.
+        internal void FirstWalk(double start, bool local)
+        {
+            walkCost = (Time.realtimeSinceStartupAsDouble - start) * 1000;
+            walkFrame = Time.frameCount;
+            walkStart = start - origin;
+            beforeWalk = previous < 0 ? -1 : (start - previous) * 1000;
+            walkLocal = local;
+            walkPending = WalkRecorded = true;
+        }
 
         internal double Stamp() => active ? Time.realtimeSinceStartupAsDouble : 0;
 
@@ -222,6 +238,13 @@ namespace Skifia.Prototypes
             previous = -1;
             if (active && current.keys.Any) Finish(Stamp(), GC.CollectionCount(0));
             active = false;
+            if (walkPending)
+            {
+                string source = walkLocal ? "appkit" : "unity";
+                string stamp = epoch.AddTicks((long)(walkStart * TimeSpan.TicksPerSecond)).ToString("O", CultureInfo.InvariantCulture);
+                Debug.Log(FormattableString.Invariant($"UNITY_B4_STEP frame={walkFrame} utc={stamp} source={source} before_step_ms={beforeWalk:F2} step_ms={walkCost:F2}"));
+                walkPending = false;
+            }
             if (total == 0) return;
             for (int i = 0; i < count; i++)
             {

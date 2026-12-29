@@ -48,7 +48,9 @@ namespace Skifia.Prototypes
 
         internal string Message(bool ukrainian)
         {
-            if (SavePending) return ukrainian ? SaveErrorUk : SaveErrorEn;
+            if (owner.Notice == InventorySession.Result.SaveFailed)
+                return owner.LastSaveProblem.Cancelled(ukrainian);
+            if (SavePending) return pendingProblem.Retrying(ukrainian);
             if (Spawning && Time.realtimeSinceStartupAsDouble - requestedAt > .25)
                 return ukrainian ? "Зберігаємо стан гри…" : "Saving respawn…";
             if (Time.time < noticeUntil) return ukrainian ? uk : en;
@@ -65,12 +67,13 @@ namespace Skifia.Prototypes
             return false;
         }
 
-        internal bool SavePending { get; private set; }
+        SaveProblem pendingProblem;
+        internal bool SavePending => pendingProblem != null;
 
         internal void Saved()
         {
             unsaved = retry = 0;
-            SavePending = false;
+            pendingProblem = null;
         }
 
         void Checkpoint()
@@ -80,18 +83,12 @@ namespace Skifia.Prototypes
                 checkpointDue = true;
                 return;
             }
-            if (Save(Items)) return;
-            SavePending = true;
+            if (owner.TryPublish(Items, out var problem)) return;
+            // The live clock already changed. Keep the checkpoint cause separate
+            // from any rejected inventory operation while awaiting the retry.
+            pendingProblem = problem ?? SaveProblem.Other;
             noticeUntil = 0; // SavePending owns the warning until a successful retry.
             retry = 5 * Hz;
-        }
-
-        const string SaveErrorUk = "Не вдалося зберегти. Перевірте вільне місце.";
-        const string SaveErrorEn = "Save failed. Check free disk space.";
-        bool Save(InventoryState next)
-        {
-            if (owner.Publish(next)) return true;
-            return Notice(SaveErrorUk, SaveErrorEn);
         }
 
         internal void ClearInput()
@@ -166,7 +163,7 @@ namespace Skifia.Prototypes
             var next = Items.Copy();
             if (!next.Die(pack, loose, water, !owner.Build.Enabled))
                 return Notice("Заберіть речі з попередніх місць", "Recover older drops first");
-            if (!Save(next)) return false;
+            if (!owner.Publish(next)) return false;
             owner.Close(false);
             MapOpen = false;
             air = BreathTicks;
@@ -182,7 +179,7 @@ namespace Skifia.Prototypes
             var next = Items.Copy();
             if (bed) next.Bed = anchor;
             else next.Roll = anchor;
-            if (!Save(next)) return false;
+            if (!owner.Publish(next)) return false;
             Notice(bed ? "Ліжко встановлено" : "Спальник розкладено", bed ? "Bed placed" : "Sleeping bag set");
             return true;
         }
@@ -224,7 +221,7 @@ namespace Skifia.Prototypes
             }
             owner.Frames.Respawn(spawnChoice, saved ? "committed" : "failed",
                 (Time.realtimeSinceStartupAsDouble - requestedAt) * 1000, writeMs);
-            if (!saved) return Notice(SaveErrorUk, SaveErrorEn);
+            if (!saved) return false;
             World.Walker.Respawn(destination, 245f, -6f);
             owner.Build.Stream(true);
             owner.Workshop.Stream(true);
@@ -244,7 +241,7 @@ namespace Skifia.Prototypes
             int moved = next.Recover(id, loose);
             if (moved == 0)
                 return Notice("Немає місця. Речі залишилися тут.", "No room. Items remain here.");
-            if (!Save(next)) return false;
+            if (!owner.Publish(next)) return false;
             Aiming = false;
             int left = 0;
             for (int i = 0; i < next.Deaths.Count; i++)

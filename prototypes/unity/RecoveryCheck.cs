@@ -151,6 +151,8 @@ namespace Skifia.Prototypes
                         "expiry write refused");
                     Check(recovery.Message(false)?.Contains("Save failed") == true &&
                         recovery.Message(true)?.Contains("Не вдалося зберегти") == true, "save warning takes priority");
+                    Check(recovery.Message(false) == SaveProblem.Invalid.Retrying(false) &&
+                        recovery.Message(true) == SaveProblem.Invalid.Retrying(true), "expiry save will retry");
                 }
                 finally { File.WriteAllBytes(path, beforeExpiry); }
                 recovery.Advance(5 * SharedReplay.TickHz);
@@ -224,6 +226,8 @@ namespace Skifia.Prototypes
                     Check(!Respawn(1) && session.Items.Dead && session.Items.Count(Belt) == 0 &&
                         walker.Position == position && recovery.Message(false)?.Contains("Save failed") == true &&
                         new FileInfo(path).Length == 1, "failed respawn must leave the choice open");
+                    Check(!recovery.SavePending && recovery.Message(false) == SaveProblem.Invalid.Cancelled(false) &&
+                        recovery.Message(true) == SaveProblem.Invalid.Cancelled(true), "respawn requires another choice");
                 }
                 finally { File.WriteAllBytes(path, pending); }
                 int remaining = session.Items.Deaths[0].RemainingTicks;

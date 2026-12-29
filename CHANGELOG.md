@@ -1,5 +1,10 @@
 # Change history
 
+## 2026-12-30 · Unity workshop interaction
+
+- Prepared walking calculations at startup and routed free-play movement through the Mac keyboard monitor. The [B4 comparison](docs/testing/UNITY_WORKSHOP.md) records the first step separately from the preceding delay. The effect on M1 frame times still needs measurement.
+- Distinguished automatic save retries from cancelled actions in English and Ukrainian. Added a recovery check that exercises two failed checkpoints and verifies the restored press contents.
+
 ## 2026-12-29 · Unity interaction trials
 
 - Closed the [first F1 delay](docs/testing/UNITY_RECOVERY.md) on B3 build `06ff18b`. The physical keyboard and CGEvent trials on the M1 both drew diagnostics in the input frame and peaked at 16.67 ms around the toggle.

@@ -239,16 +239,26 @@ internal static class MovementProbe
         Check(TrialControls.Launch(new[]{"--skifia-other"}, true) == TrialControls.Mode.Invalid, "Unknown option");
         Check(TrialControls.Launch(Array.Empty<string>(), true) == TrialControls.Mode.Free, "Ordinary launch");
         const string keys = "--skifia-unity-keys";
-        Check(TrialControls.Launch(new[]{keys}, true) == TrialControls.Mode.Free, "Free-play input comparison");
-        foreach (var conflict in new[]{keys, "--skifia-views", "--skifia-hour-vsync", "--skifia-other"})
+        const string walk = "--skifia-unity-movement";
+        foreach (var path in new[]{keys, walk})
         {
-            Check(TrialControls.Launch(new[]{keys, conflict}, true) == TrialControls.Mode.Invalid, "No combined control");
-            Check(TrialControls.Launch(new[]{conflict, keys}, true) == TrialControls.Mode.Invalid, "No reversed control");
+            Check(TrialControls.Launch(new[]{path}, true) == TrialControls.Mode.Free, "Free-play input comparison");
+            foreach (var conflict in new[]{keys, walk, "--skifia-views", "--skifia-hour-vsync", "--skifia-other"})
+            {
+                Check(TrialControls.Launch(new[]{path, conflict}, true) == TrialControls.Mode.Invalid, "No combined control");
+                Check(TrialControls.Launch(new[]{conflict, path}, true) == TrialControls.Mode.Invalid, "No reversed control");
+            }
         }
     }
 
     public static void Main()
     {
+        var idle = new Movement();
+        var step = Movement.PrimeWalk();
+        Near(step.Length(), 3.5f / 60f, "Prepared step");
+        Near(step.X + step.Y, 0f, "Prepared diagonal");
+        Check(step.X > 0f && step == Movement.PrimeWalk(), "Repeatable warm-up");
+        Check(idle.Stride == Vector2.Zero && idle.YawDeg == 0f, "No changes to the live walker");
         GameplayPacing();
         BenchmarkModes();
         Pace();

@@ -39,11 +39,24 @@ Start timing when the press starts. Each batch takes 60 active seconds (3 600 si
 - **Full inventory.** Leave the backpack unequipped. Fill all main and belt slots with other items. A failed pickup must leave the fitting in the crate. Free a slot, take one, then reopen and verify that it exists in exactly one place.
 - **First F1 press.** In a fresh launch, press **F1** once before any other input. Check the first diagnostics draw and surrounding Metal intervals against the [B3 procedure](UNITY_RECOVERY.md). Record the build revision, input method, resolution, frame timing, memory, free space and thermal state.
 
+## First step on the M1
+
+On `ed74d90`, peak Metal intervals around the first forward step were 83.33, 66.67 and 16.67 ms across three launches. No save was logged at either stall. Another preview was open but idle. The cause remains unknown.
+
+1. Close other previews. Repeat the preflight above and use the same build, save copy, camera and display settings. After the belt appears, wait 10 s without input, hold **W** for 1 s, then release. Run each mode in a fresh process, alternating the order on repeat. Keep physical keyboard trials separate from targeted CGEvent trials.
+2. Compare the default (app-local physical WASD via AppKit) with `--skifia-unity-movement` (Unity WASD, native F1). Use `--skifia-unity-keys` as a control with both routed through Unity. Confirm the actual path in the deferred `UNITY_B4_STEP` log after quitting. Record `source=appkit` or `source=unity` and flag any fallback.
+3. Match the event’s UTC timestamp to Metal windows spanning the preceding Update through 500 ms after the step. Report each peak and count intervals of at least 32.5 ms. The target is zero such intervals on the default path. `before_step_ms` measures time since the preceding Update. `step_ms` measures the controller call. Neither measures key-to-screen latency.
+4. After timing, check **W+D**, **W+S**, **Shift+W** and **Ctrl+W** for normal diagonal speed, cancellation, sprint and crouch. Release keys while in a menu or out of focus. Verify no movement in menus and no stuck keys on return. Confirm in the running Mac player before closing the issue.
+
 ## Save and failure checks
 
 B4 keeps `Application.persistentDataPath/InventoryTrial/seed-1701.v3`. Before the press starts, the game writes schema 3. Starting it switches the contents to schema 4 at the same path. Inventory, structures, recovery sites, completed batches, collected fittings and partial progress share one snapshot. Keep an untouched copy for earlier builds. Restarting the app cannot recharge this press or replenish its blanks.
 
-On a disposable copy, interrupt a save using a controlled write failure. Starting the press or collecting a fitting must wait for a successful save. A failed action must leave both sides unchanged. At a completed batch, look for a warning if the checkpoint fails. Restore access, allow the retry and verify the totals after restarting. Avoid filling the Mac’s disk to provoke a failure.
+Use only an isolated, disposable save folder. Record its permissions and restore them even if the test stops early. Never fill the disk. On separate copies, a denied start or pickup must show cancellation and leave the press and inventory unchanged.
+
+1. Start the press. After the first successful batch, record hashes of the save and `.bak`. Before the second finishes, deny writes to the test folder while keeping reads available. Use a timed helper so Unity retains focus.
+2. Leave the crate full and the game active. Look for “Check write access” and an automatic retry every 300 active ticks (5 s). Verify both files remain byte-identical through a failed retry. Check separate messages for lack of space, invalid data and other errors using simulated failures.
+3. Restore write access without pausing, collecting or quitting. The next retry must clear the warning and save the full crate. Verify the backup matches the previous save before quitting. Relaunch and confirm exactly 4 energy, 6 blanks, 2 in the crate and 0 taken.
 
 On GitHub, check for `CSHARP_WORKSHOP_OK` in the simulation tests and `UNITY_B4_HUD_OK`, `UNITY_B4_PRESS_OK` and `UNITY_B4_RESTART_OK` in the Unity checks. Record physical input, visibility and sustained performance separately in native play.
 
