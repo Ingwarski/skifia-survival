@@ -11,6 +11,10 @@ on:
         description: Optional owner public certificate in base64 PEM for a sealed one-day app
         type: string
         required: false
+      alternate_mac:
+        description: Use the standard macOS 26 arm64 runner when macOS 15 has no capacity
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +32,8 @@ jobs:
     environment:
       name: unity-personal
       deployment: false
-    runs-on: macos-15
+    # Restrict both paths to standard GitHub-hosted Apple Silicon images.
+    runs-on: ${{ inputs.alternate_mac && 'macos-26' || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - name: Check for both secrets and enough temporary runner space
@@ -45,6 +50,7 @@ jobs:
             printf '%s' "$REVIEW_CERT" | openssl base64 -A -d | openssl x509 -noout -checkend 86400
           fi
           test "$(uname -m)" = arm64
+          sw_vers -productVersion
           echo "Host architecture $(uname -m). Both secrets present $READY. Build requested $BUILD."
           if [[ "$BUILD" != true ]]; then
             echo 'Preflight only. No Unity sign-in, Editor installation or build.' >> "$GITHUB_STEP_SUMMARY"
